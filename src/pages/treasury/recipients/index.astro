@@ -63,14 +63,14 @@ const statCards: VitalCard[] = data
       {data.segments.length > 0 && (
         <section>
           <h2 class="tr-h2">Where the paid ada went</h2>
-          <ConcentrationBar segments={data.segments} labels={data.labels} />
+          <ConcentrationBar segments={data.segments} labels={data.labels} contractNames={data.contractNames} />
         </section>
       )}
 
       {data.quarters.length > 0 && (
         <section>
           <h2 class="tr-h2">Paid per quarter</h2>
-          <QuarterChart quarters={data.quarters} segments={data.segments} labels={data.labels} />
+          <QuarterChart quarters={data.quarters} segments={data.segments} labels={data.labels} contractNames={data.contractNames} />
           {data.undatedPayouts > 0 && <p class="tr-note">{data.undatedPayouts} payouts without an enactment epoch are not in the chart.</p>}
         </section>
       )}
@@ -88,7 +88,7 @@ const statCards: VitalCard[] = data
             <h2 class="tr-h2">Recipient addresses</h2>
             <a href="/treasury/recipients.csv" class="tr-csv">CSV</a>
           </div>
-          <RecipientTable summaries={data.summaries} labels={data.labels} slugs={data.slugs} />
+          <RecipientTable summaries={data.summaries} labels={data.labels} slugs={data.slugs} contractNames={data.contractNames} network={data.network} />
         </section>
       )}
     </>

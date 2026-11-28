@@ -17,7 +17,8 @@ import { formatEpochDate } from '@/lib/governance/view.js';
 import { recipientCardModel } from '@/lib/og/recipientsCard.js';
 import { ogCardVersion } from '@/lib/og/version.js';
 import { addressHistorySentence, historyFromSummary } from '@/lib/treasury/recipientHistory.js';
-import { loadRecipientPage } from '@/lib/treasury/recipientsPage.js';
+import { txExplorerUrl } from '@/lib/config/network.js';
+import { displayName, loadRecipientPage } from '@/lib/treasury/recipientsPage.js';
 
 Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600');
 
@@ -31,7 +32,10 @@ if (!page) {
 const s = page?.summary;
 const label = page?.label ?? null;
 const address = s?.address ?? '';
-const heading = label?.kind === 'proposal' ? label.label : address;
+const name = s ? displayName(s, label, page?.contract) : null;
+// The full address is the heading only when nothing names it.
+const heading = name && name.source !== 'address' ? name.text : address;
+const publishHref = name?.publishTx ? txExplorerUrl(netCfg.network, name.publishTx) : null;
 const sourceSlug = label?.kind === 'proposal' ? (page?.slugs.get(label.sourceActionId) ?? null) : null;
 const history = s ? historyFromSummary(s) : null;
 // Enacted shares without an enactment epoch have no payout date, so the year
@@ -49,7 +53,7 @@ const statCards: VitalCard[] = s
       },
     ]
   : [];
-const ogImage = s ? `/og/treasury/recipients/${address}.png?v=${ogCardVersion([JSON.stringify(recipientCardModel(s, label))])}` : '/og.jpg';
+const ogImage = s ? `/og/treasury/recipients/${address}.png?v=${ogCardVersion([JSON.stringify(recipientCardModel(s, label, page?.contract))])}` : '/og.jpg';
 ---
 
 {!s || !history ? (
@@ -75,8 +79,13 @@ const ogImage = s ? `/og/treasury/recipients/${address}.png?v=${ogCardVersion([J
     <span class="mono">{address}</span>
     <CopyButton value={address} label="Copy address" />
     {s.key?.credType === 'scriptHash' && <span class="ra-note">Script address</span>}
-    <LabelBadge label={label} sourceSlug={sourceSlug} />
+    <LabelBadge label={label} sourceSlug={sourceSlug} contractHref={name?.source === 'contract' ? publishHref : null} />
   </div>
+  {name?.source === 'proposal' && name.contractName && (
+    <p class="ra-onchain">
+      On chain: {publishHref ? <a href={publishHref}>{name.contractName}</a> : name.contractName}
+    </p>
+  )}
 
   <div class="drep-stats ra-stats">
     {statCards.map((c) => <DrepStatCard card={c} />)}
@@ -122,6 +131,11 @@ const ogImage = s ? `/og/treasury/recipients/${address}.png?v=${ogCardVersion([J
   }
   .ra-addr .mono {
     overflow-wrap: anywhere;
+  }
+  .ra-onchain {
+    margin: 0.4rem 0 0;
+    font-size: 0.8125rem;
+    color: var(--muted);
   }
   .ra-note {
     font-size: 0.75rem;

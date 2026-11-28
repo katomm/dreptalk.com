@@ -14,7 +14,7 @@ import {
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 const OTHER_DATUM = (() => {
-  const d = clone(HLABS_REGISTRY_DATUM) as { fields: { fields: { bytes: string }[] }[] };
+  const d = clone(HLABS_REGISTRY_DATUM) as unknown as { fields: { fields: { bytes: string }[] }[] };
   d.fields[0].fields[0].bytes = 'b'.repeat(56);
   return d;
 })();

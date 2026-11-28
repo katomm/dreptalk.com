@@ -19,6 +19,11 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
+/** Plutus JSON `constructor` as an own property, never the inherited Object.prototype.constructor. */
+function ctor(v: Record<string, unknown>): unknown {
+  return Object.hasOwn(v, 'constructor') ? (v as { constructor: unknown }).constructor : undefined;
+}
+
 /** `1694.instance` of the address's transactions, unique, first-seen order, 56-hex policy ids only, lowercased. */
 export function candidateInstances(txMetadata: { metadata: Record<string, unknown> | null }[]): string[] {
   const seen = new Set<string>();
@@ -38,12 +43,12 @@ export function candidateInstances(txMetadata: { metadata: Record<string, unknow
  * of storing a negative result.
  */
 export function registryTreasuryHash(datumValue: unknown): string | 'foreign' {
-  if (!isRecord(datumValue) || typeof datumValue.constructor !== 'number' || !Array.isArray(datumValue.fields)) {
+  if (!isRecord(datumValue) || typeof ctor(datumValue) !== 'number' || !Array.isArray(datumValue.fields)) {
     throw new DatumUnreadable('registry datum is not readable');
   }
-  if (datumValue.constructor !== 0) return 'foreign';
+  if (ctor(datumValue) !== 0) return 'foreign';
   const treasury = datumValue.fields[0];
-  if (!isRecord(treasury) || treasury.constructor !== 1 || !Array.isArray(treasury.fields)) return 'foreign';
+  if (!isRecord(treasury) || ctor(treasury) !== 1 || !Array.isArray(treasury.fields)) return 'foreign';
   const inner = treasury.fields[0];
   if (!isRecord(inner) || typeof inner.bytes !== 'string') return 'foreign';
   const hash = inner.bytes.toLowerCase();

@@ -64,14 +64,14 @@ describe('candidateInstances', () => {
 describe('registryTreasuryHash', () => {
   it('reads the treasury hash from a registry datum', () => {
     expect(registryTreasuryHash(clone(HLABS_REGISTRY_DATUM))).toBe(HLABS_SCRIPT_HASH);
-    const upper = clone(HLABS_REGISTRY_DATUM) as { fields: { fields: { bytes: string }[] }[] };
+    const upper = clone(HLABS_REGISTRY_DATUM) as unknown as { fields: { fields: { bytes: string }[] }[] };
     upper.fields[0].fields[0].bytes = HLABS_SCRIPT_HASH.toUpperCase();
     expect(registryTreasuryHash(upper)).toBe(HLABS_SCRIPT_HASH);
   });
 
   it('returns foreign for another layout', () => {
     expect(registryTreasuryHash({ constructor: 1, fields: [] })).toBe('foreign');
-    const keyCred = clone(HLABS_REGISTRY_DATUM) as { fields: { constructor: number }[] };
+    const keyCred = clone(HLABS_REGISTRY_DATUM) as unknown as { fields: { constructor: number }[] };
     keyCred.fields[0].constructor = 0;
     expect(registryTreasuryHash(keyCred)).toBe('foreign');
     expect(registryTreasuryHash({ constructor: 0, fields: [] })).toBe('foreign');

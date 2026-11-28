@@ -127,8 +127,8 @@ describe('page copy', () => {
   it('writes one CSV row per address with lovelace amounts', () => {
     const d = buildRecipientsPage({ rows: [row('enacted', pay([A, 7_000_000]))], balances: [], currentEpoch: null, cfg, nowSec: now, labels: [] });
     const lines = recipientsCsv(d).trim().split('\n');
-    expect(lines[0]).toBe('stake_address,credential_type,label,paid_lovelace,requested_not_paid_lovelace,withdrawals,first_payout,last_payout');
-    expect(lines[1]).toMatch(/^stake17\w+,scriptHash,,7000000,0,1,\d{4}-\d{2}-\d{2},\d{4}-\d{2}-\d{2}$/);
+    expect(lines[0]).toBe('stake_address,credential_type,label,contract_name,paid_lovelace,requested_not_paid_lovelace,withdrawals,first_payout,last_payout');
+    expect(lines[1]).toMatch(/^stake17\w+,scriptHash,,,7000000,0,1,\d{4}-\d{2}-\d{2},\d{4}-\d{2}-\d{2}$/);
   });
 });
 
@@ -151,8 +151,8 @@ describe('recipientsTeaser', () => {
     const { recipientsTeaser } = await import('./recipientsPage.js');
     const rows = [row('enacted', pay([A, 708_000_000], [B, 292_000_000])), row('expired', pay([B, 5]))];
     const t = recipientsTeaser(rows, cfg, [{ credType: 'scriptHash', hash: A, label: 'Big contract', sourceActionId: 'x#0', sourceQuote: A }]);
-    expect(t).toEqual({ totalPaid: 1_000_000_000n, addressCount: 2, topName: 'Big contract', topLabeled: true, topPct: 70.8 });
-    expect(recipientsTeaser(rows, cfg, [])?.topLabeled).toBe(false);
+    expect(t).toEqual({ totalPaid: 1_000_000_000n, addressCount: 2, topName: 'Big contract', topNamed: true, topPct: 70.8 });
+    expect(recipientsTeaser(rows, cfg, [])?.topNamed).toBe(false);
   });
 
   it('returns null when nothing is paid', async () => {
@@ -181,5 +181,68 @@ describe('incomplete data', () => {
     const d = buildRecipientsPage({ rows: [], balances: bal, currentEpoch: null, cfg, nowSec: now });
     expect(d.treasuryEpoch).toBe(670);
     expect(d.runway).toBeNull();
+  });
+});
+
+describe('contract names', () => {
+  const contract = (stakeAddress: string, label = 'Hlabs Treasury') => ({
+    stakeAddress,
+    status: 'named' as const,
+    instance: 'i'.repeat(56),
+    label,
+    publishTx: 'p'.repeat(64),
+    checkedAt: 0,
+  });
+
+  it('prefers the proposal label, then the contract name, then the address', async () => {
+    const { displayName } = await import('./recipientsPage.js');
+    const d = buildRecipientsPage({ rows: [row('enacted', pay([A, 1]))], balances: [], currentEpoch: null, cfg, nowSec: now, labels: [] });
+    const s = d.summaries[0];
+    const addr = s.address as string;
+    expect(displayName(s, null, undefined)).toMatchObject({ source: 'address', text: `${addr.slice(0, 12)}…${addr.slice(-6)}` });
+    expect(displayName(s, null, contract(addr))).toMatchObject({ source: 'contract', text: 'Hlabs Treasury', publishTx: 'p'.repeat(64) });
+    expect(displayName(s, { kind: 'proposal', label: 'From text', sourceActionId: 'x' }, contract(addr))).toMatchObject({
+      source: 'proposal',
+      text: 'From text',
+      contractName: 'Hlabs Treasury',
+    });
+    expect(displayName(s, { kind: 'proposer', name: 'Cardano Foundation' }, undefined).source).toBe('address');
+    expect(displayName(s, null, { ...contract(addr), status: 'none', label: null }).source).toBe('address');
+  });
+
+  it('shows contract names on preprod, where proposal labels are off', () => {
+    const pre = resolveNetwork('preprod');
+    const rows = [row('enacted', pay([A, 1]))];
+    const probe = buildRecipientsPage({ rows, balances: [], currentEpoch: null, cfg: pre, nowSec: now });
+    const addr = probe.summaries[0].address as string;
+    const d = buildRecipientsPage({ rows, balances: [], currentEpoch: null, cfg: pre, nowSec: now, contractNames: new Map([[addr, contract(addr)]]) });
+    expect(d.labels.get(d.summaries[0].id)).toBeNull();
+    expect(d.contractNames.get(addr)?.label).toBe('Hlabs Treasury');
+  });
+
+  it('builds the table row for a contract-named address', async () => {
+    const { recipientRowView } = await import('./recipientsPage.js');
+    const d = buildRecipientsPage({ rows: [row('enacted', pay([A, 1]))], balances: [], currentEpoch: null, cfg, nowSec: now, labels: [] });
+    const s = d.summaries[0];
+    const v = recipientRowView(s, null, contract(s.address as string), 'mainnet');
+    expect(v).toMatchObject({ name: 'Hlabs Treasury', showAddress: true, badge: { kind: 'contract', href: expect.stringContaining('p'.repeat(64)) } });
+    expect(recipientRowView(s, null, undefined, 'mainnet')).toMatchObject({ showAddress: false, badge: null });
+  });
+
+  it('writes contract_name in the CSV', () => {
+    const rows = [row('enacted', pay([A, 1]))];
+    const addr = buildRecipientsPage({ rows, balances: [], currentEpoch: null, cfg, nowSec: now, labels: [] }).summaries[0].address as string;
+    const d = buildRecipientsPage({ rows, balances: [], currentEpoch: null, cfg, nowSec: now, labels: [], contractNames: new Map([[addr, contract(addr, '=evil')]]) });
+    const lines = recipientsCsv(d).trim().split('\n');
+    expect(lines[0]).toBe('stake_address,credential_type,label,contract_name,paid_lovelace,requested_not_paid_lovelace,withdrawals,first_payout,last_payout');
+    expect(lines[1]).toContain(",'=evil,'=evil,");
+  });
+
+  it('says the for a contract-named top recipient in the teaser', async () => {
+    const { recipientsTeaser } = await import('./recipientsPage.js');
+    const rows = [row('enacted', pay([A, 9]))];
+    const addr = buildRecipientsPage({ rows, balances: [], currentEpoch: null, cfg, nowSec: now, labels: [] }).summaries[0].address as string;
+    const t = recipientsTeaser(rows, cfg, [], new Map([[addr, contract(addr)]]));
+    expect(t).toMatchObject({ topName: 'Hlabs Treasury', topNamed: true });
   });
 });

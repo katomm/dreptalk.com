@@ -1,6 +1,7 @@
 ---
 // Source badge of an address label: named in a proposal text (linked to the
-// citing action when it has a live topic) or the proposer's own address.
+// citing action when it has a live topic), named by its contract on chain
+// (linked to the publish transaction), or the proposer's own address.
 import type { AddressLabel } from '@/lib/treasury/labels.js';
 
 interface Props {
@@ -9,12 +10,15 @@ interface Props {
   sourceSlug?: string | null;
   /** Show the label text in front of the badge, where the address itself is the heading. */
   showName?: boolean;
+  /** Explorer link to the contract's publish transaction, when the contract name is the display name. */
+  contractHref?: string | null;
 }
-const { label, sourceSlug = null, showName = false } = Astro.props;
+const { label, sourceSlug = null, showName = false, contractHref = null } = Astro.props;
 ---
 
 {showName && label?.kind === 'proposal' && <span class="lname">{label.label}</span>}
 {label?.kind === 'proposal' && (sourceSlug ? <a class="lbadge" href={`/t/${sourceSlug}/`}>Named in proposal</a> : <span class="lbadge">Named in proposal</span>)}
+{label?.kind !== 'proposal' && contractHref && <a class="lbadge" href={contractHref}>Named by its contract</a>}
 {label?.kind === 'proposer' && <span class="lbadge">Same address as the proposer, {label.name}</span>}
 
 <style>
