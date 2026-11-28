@@ -212,6 +212,11 @@ export async function loadRecipientsTeaser(db: D1Database, cfg: NetworkConfig): 
   return recipientsTeaser(rows, cfg, undefined, contractNames);
 }
 
+/** "stake17x3n2kr…qmvjw": first 12 and last 6 characters. */
+export function shortAddress(address: string): string {
+  return `${address.slice(0, 12)}…${address.slice(-6)}`;
+}
+
 export interface DisplayName {
   text: string;
   source: 'proposal' | 'contract' | 'address';
@@ -230,7 +235,7 @@ export function displayName(s: RecipientSummary, label: AddressLabel | null, con
   const base = { contractName: named?.label ?? null, publishTx: named?.publishTx ?? null };
   if (label?.kind === 'proposal') return { ...base, text: label.label, source: 'proposal' };
   if (named?.label) return { ...base, text: named.label, source: 'contract' };
-  const text = s.address ? `${s.address.slice(0, 12)}…${s.address.slice(-6)}` : 'Unknown recipient';
+  const text = s.address ? shortAddress(s.address) : 'Unknown recipient';
   return { ...base, text, source: 'address' };
 }
 

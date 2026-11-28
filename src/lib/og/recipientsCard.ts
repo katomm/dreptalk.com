@@ -7,7 +7,7 @@ import { formatAda, formatAdaCompact } from '../format/ada.js';
 import type { StoredContractName } from '../db/treasuryContractNames.js';
 import type { AddressLabel } from '../treasury/labels.js';
 import { yearRows, type RecipientSummary } from '../treasury/recipients.js';
-import { addressName, pctText, type RecipientsPageData } from '../treasury/recipientsPage.js';
+import { addressName, pctText, shortAddress, type RecipientsPageData } from '../treasury/recipientsPage.js';
 import { accentForType } from './theme.js';
 
 // Light-theme values of the segment colors (satori cannot read CSS variables).
@@ -60,7 +60,7 @@ export function recipientCardModel(s: RecipientSummary, label: AddressLabel | nu
 export function emptyRecipientCardModel(address: string): RecipientCardModel {
   return {
     accent: accentForType('TreasuryWithdrawals'),
-    title: `${address.slice(0, 12)}…${address.slice(-6)}`,
+    title: shortAddress(address),
     paid: '0 ₳',
     notPaid: null,
     withdrawals: 0,

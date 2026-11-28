@@ -1146,12 +1146,7 @@ export function createKoiosClient(opts: KoiosClientOptions) {
 
     // The parsed value of a datum by hash, null when Koios has none.
     async datumValue(datumHash: string): Promise<unknown | null> {
-      const data = await request('/datum_info', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ _datum_hashes: [datumHash] }),
-      });
-      const row = z.array(z.object({ value: z.unknown().optional() }).passthrough()).parse(data)[0];
+      const row = await postSingleRow('/datum_info', '_datum_hashes', datumHash, z.object({ value: z.unknown().optional() }).passthrough());
       return row?.value ?? null;
     },
 

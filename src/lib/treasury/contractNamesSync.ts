@@ -9,9 +9,10 @@
 import type { NetworkConfig } from '../config/network.js';
 import { deferContractName, nextContractNameAddress, saveContractName } from '../db/treasuryContractNames.js';
 import { listAllTreasuryRows } from '../db/treasury.js';
-import { KoiosHttpError } from '../koios/client.js';
+import { KOIOS_PAGE_CAP, KoiosHttpError } from '../koios/client.js';
 import {
   candidateInstances,
+  tomInstance,
   DatumUnreadable,
   REGISTRY_ASSET_HEX,
   registryTreasuryHash,
@@ -22,7 +23,6 @@ import {
 import { groupRecipients } from './recipients.js';
 
 export const CONTRACT_NAMES_BUDGET = 16;
-const PAGE = 1000;
 const METADATA_CHUNK = 25;
 
 export interface ContractNameKoios {
@@ -83,11 +83,11 @@ export async function checkContractName(
   budget: CallBudget,
 ): Promise<ContractNameResult> {
   const hashes: string[] = [];
-  for (let offset = 0; ; offset += PAGE) {
+  for (let offset = 0; ; offset += KOIOS_PAGE_CAP) {
     budget.spend();
     const page = await koios.accountTxHashes(stakeAddress, offset);
     hashes.push(...page);
-    if (page.length < PAGE) break;
+    if (page.length < KOIOS_PAGE_CAP) break;
   }
   // An instance counts only when one of its transactions withdraws from this
   // stake account (the TOM initialize event). Such a withdrawal needs the
@@ -100,7 +100,7 @@ export async function checkContractName(
   for (let i = 0; i < hashes.length; i += METADATA_CHUNK) {
     budget.spend();
     const chunk = await koios.txMetadata(hashes.slice(i, i + METADATA_CHUNK));
-    const tom = chunk.filter((t) => candidateInstances([t]).length > 0);
+    const tom = chunk.filter((t) => tomInstance(t.metadata) != null);
     if (tom.length === 0) continue;
     budget.spend();
     const withdrawing = new Set(

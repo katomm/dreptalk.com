@@ -8,6 +8,8 @@
 // the recipient's own script hash, and its name is the `publish` label in the
 // REGISTRY mint metadata. Labels elsewhere (fund, disburse) name other things.
 
+import { isRecord } from '../util/isRecord.js';
+
 export const REGISTRY_ASSET_HEX = '5245474953545259';
 export const TOM_LABEL = '1694';
 const POLICY_RE = /^[0-9a-f]{56}$/;
@@ -15,23 +17,25 @@ const MAX_LABEL = 120;
 
 export class DatumUnreadable extends Error {}
 
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
-}
-
 /** Plutus JSON `constructor` as an own property, never the inherited Object.prototype.constructor. */
 function ctor(v: Record<string, unknown>): unknown {
   return Object.hasOwn(v, 'constructor') ? (v as { constructor: unknown }).constructor : undefined;
 }
 
-/** `1694.instance` of the address's transactions, unique, first-seen order, 56-hex policy ids only, lowercased. */
+/** `1694.instance` of one transaction's metadata (top level, next to `body`), lowercased, null unless a 56-hex policy id. */
+export function tomInstance(metadata: Record<string, unknown> | null): string | null {
+  const tom = metadata?.[TOM_LABEL];
+  if (!isRecord(tom) || typeof tom.instance !== 'string') return null;
+  const id = tom.instance.toLowerCase();
+  return POLICY_RE.test(id) ? id : null;
+}
+
+/** The instances of several transactions, unique, first-seen order. */
 export function candidateInstances(txMetadata: { metadata: Record<string, unknown> | null }[]): string[] {
   const seen = new Set<string>();
   for (const t of txMetadata) {
-    const tom = t.metadata?.[TOM_LABEL];
-    if (!isRecord(tom) || typeof tom.instance !== 'string') continue;
-    const id = tom.instance.toLowerCase();
-    if (POLICY_RE.test(id)) seen.add(id);
+    const id = tomInstance(t.metadata);
+    if (id) seen.add(id);
   }
   return [...seen];
 }
