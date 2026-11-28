@@ -1112,7 +1112,7 @@ export function createKoiosClient(opts: KoiosClientOptions) {
     // address's transaction hashes, oldest first.
     async accountTxHashes(stakeAddress: string, offset = 0): Promise<string[]> {
       const data = await request(
-        `/account_txs?_stake_address=${encodeURIComponent(stakeAddress)}&select=tx_hash,block_time&order=block_time.asc&limit=${KOIOS_PAGE_CAP}&offset=${offset}`,
+        `/account_txs?_stake_address=${encodeURIComponent(stakeAddress)}&select=tx_hash,block_time&order=block_time.asc,tx_hash.asc&limit=${KOIOS_PAGE_CAP}&offset=${offset}`,
         { method: 'GET' },
       );
       return z.array(z.object({ tx_hash: z.string() }).passthrough()).parse(data).map((r) => r.tx_hash);
@@ -1153,6 +1153,36 @@ export function createKoiosClient(opts: KoiosClientOptions) {
       });
       const row = z.array(z.object({ value: z.unknown().optional() }).passthrough()).parse(data)[0];
       return row?.value ?? null;
+    },
+
+    // Which stake accounts each transaction withdraws rewards from. Everything
+    // else tx_info could return is switched off to keep the response small.
+    async txWithdrawals(txHashes: string[]): Promise<{ tx_hash: string; stakeAddresses: string[] }[]> {
+      const data = await request('/tx_info', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          _tx_hashes: txHashes,
+          _inputs: false,
+          _metadata: false,
+          _assets: false,
+          _withdrawals: true,
+          _certs: false,
+          _scripts: false,
+          _bytecode: false,
+        }),
+      });
+      return z
+        .array(
+          z
+            .object({
+              tx_hash: z.string(),
+              withdrawals: z.array(z.object({ stake_addr: z.string() }).passthrough()).nullable().optional(),
+            })
+            .passthrough(),
+        )
+        .parse(data)
+        .map((r) => ({ tx_hash: r.tx_hash, stakeAddresses: (r.withdrawals ?? []).map((w) => w.stake_addr) }));
     },
 
     // The minting transaction of a (one-shot) asset and its metadata.

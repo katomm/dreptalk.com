@@ -127,8 +127,8 @@ describe('page copy', () => {
   it('writes one CSV row per address with lovelace amounts', () => {
     const d = buildRecipientsPage({ rows: [row('enacted', pay([A, 7_000_000]))], balances: [], currentEpoch: null, cfg, nowSec: now, labels: [] });
     const lines = recipientsCsv(d).trim().split('\n');
-    expect(lines[0]).toBe('stake_address,credential_type,label,contract_name,paid_lovelace,requested_not_paid_lovelace,withdrawals,first_payout,last_payout');
-    expect(lines[1]).toMatch(/^stake17\w+,scriptHash,,,7000000,0,1,\d{4}-\d{2}-\d{2},\d{4}-\d{2}-\d{2}$/);
+    expect(lines[0]).toBe('stake_address,credential_type,label,paid_lovelace,requested_not_paid_lovelace,withdrawals,first_payout,last_payout,contract_name');
+    expect(lines[1]).toMatch(/^stake17\w+,scriptHash,,7000000,0,1,\d{4}-\d{2}-\d{2},\d{4}-\d{2}-\d{2},$/);
   });
 });
 
@@ -234,8 +234,8 @@ describe('contract names', () => {
     const addr = buildRecipientsPage({ rows, balances: [], currentEpoch: null, cfg, nowSec: now, labels: [] }).summaries[0].address as string;
     const d = buildRecipientsPage({ rows, balances: [], currentEpoch: null, cfg, nowSec: now, labels: [], contractNames: new Map([[addr, contract(addr, '=evil')]]) });
     const lines = recipientsCsv(d).trim().split('\n');
-    expect(lines[0]).toBe('stake_address,credential_type,label,contract_name,paid_lovelace,requested_not_paid_lovelace,withdrawals,first_payout,last_payout');
-    expect(lines[1]).toContain(",'=evil,'=evil,");
+    expect(lines[0]).toBe('stake_address,credential_type,label,paid_lovelace,requested_not_paid_lovelace,withdrawals,first_payout,last_payout,contract_name');
+    expect(lines[1]).toMatch(/,'=evil,.*,'=evil$/);
   });
 
   it('says the for a contract-named top recipient in the teaser', async () => {

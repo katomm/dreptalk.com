@@ -51,4 +51,19 @@ describe('treasury contract Koios calls', () => {
     const none = client([]);
     expect(await none.koios.registryMint('pol', '5245')).toEqual({ mintTx: null, mintMetadata: null });
   });
+
+  it('reads which stake accounts a transaction withdraws from', async () => {
+    const { fetchImpl, koios } = client([
+      { tx_hash: 'a', withdrawals: [{ amount: '5', stake_addr: 'stake1x' }] },
+      { tx_hash: 'b', withdrawals: null },
+    ]);
+    expect(await koios.txWithdrawals(['a', 'b'])).toEqual([
+      { tx_hash: 'a', stakeAddresses: ['stake1x'] },
+      { tx_hash: 'b', stakeAddresses: [] },
+    ]);
+    const body = call(fetchImpl).body;
+    expect(body._tx_hashes).toEqual(['a', 'b']);
+    expect(body._withdrawals).toBe(true);
+    expect(body._inputs).toBe(false);
+  });
 });

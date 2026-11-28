@@ -120,6 +120,13 @@ describe('cleanLabel', () => {
     expect(cut).toHaveLength(120);
     expect(cut.endsWith('…')).toBe(true);
   });
+
+  it('removes format characters and never splits a surrogate pair', () => {
+    expect(cleanLabel('Hlabs\u202e Treasury\u200b')).toBe('Hlabs Treasury');
+    const cut = cleanLabel(`${'x'.repeat(118)}😀😀😀`) as string;
+    expect(Array.from(cut)).toHaveLength(120);
+    expect(cut).toBe(`${'x'.repeat(118)}😀…`);
+  });
 });
 
 describe('resolveContractName', () => {

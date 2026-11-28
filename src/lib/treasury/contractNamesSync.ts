@@ -3,10 +3,9 @@
 // for from a small budget, and the phase's Koios client does not retry, so the
 // budget bounds the real requests and the wall time of a cron tick.
 //
-// Outcomes: a complete check stores 'named' or 'none'. Exceeding the budget or
-// a permanent 4xx stores 'deferred', so one heavy address never blocks the
-// queue. A transient failure or an unreadable datum writes nothing and the
-// address comes back on the next run.
+// Outcomes: a complete check stores 'named' or 'none'. Any failure (budget,
+// Koios error, unreadable datum) stores 'deferred', retried after a day, so
+// one address that keeps failing never blocks the queue.
 import type { NetworkConfig } from '../config/network.js';
 import { deferContractName, nextContractNameAddress, saveContractName } from '../db/treasuryContractNames.js';
 import { listAllTreasuryRows } from '../db/treasury.js';
@@ -22,7 +21,7 @@ import {
 } from './contractNames.js';
 import { groupRecipients } from './recipients.js';
 
-export const CONTRACT_NAMES_BUDGET = 12;
+export const CONTRACT_NAMES_BUDGET = 16;
 const PAGE = 1000;
 const METADATA_CHUNK = 25;
 
@@ -31,6 +30,7 @@ export interface ContractNameKoios {
   txMetadata(txHashes: string[]): Promise<{ tx_hash: string; metadata: Record<string, unknown> | null }[]>;
   assetUtxos(policyId: string, assetNameHex: string): Promise<{ datum_hash: string | null; inline_datum: unknown | null }[]>;
   datumValue(datumHash: string): Promise<unknown | null>;
+  txWithdrawals(txHashes: string[]): Promise<{ tx_hash: string; stakeAddresses: string[] }[]>;
   registryMint(policyId: string, assetNameHex: string): Promise<{ mintTx: string | null; mintMetadata: Record<string, unknown> | null }>;
 }
 
@@ -89,17 +89,24 @@ export async function checkContractName(
     hashes.push(...page);
     if (page.length < PAGE) break;
   }
-  // Chronological scan: a contract's own instance appears in its first
-  // transactions (initialize), so the scan stops at the first candidate whose
-  // registry names this script. That keeps large, growing contracts inside the
-  // budget, and an instance that only shows up later can never win.
+  // An instance counts only when one of its transactions withdraws from this
+  // stake account (the TOM initialize event). Such a withdrawal needs the
+  // treasury script itself to validate, so nobody else can attach an instance
+  // to the address. Only verified instances are looked up, and the
+  // chronological scan stops at the first one whose registry names the script.
   const hash = scriptHash.toLowerCase();
   const seen = new Set<string>();
   const facts: CandidateFacts[] = [];
   for (let i = 0; i < hashes.length; i += METADATA_CHUNK) {
     budget.spend();
     const chunk = await koios.txMetadata(hashes.slice(i, i + METADATA_CHUNK));
-    for (const instance of candidateInstances(chunk)) {
+    const tom = chunk.filter((t) => candidateInstances([t]).length > 0);
+    if (tom.length === 0) continue;
+    budget.spend();
+    const withdrawing = new Set(
+      (await koios.txWithdrawals(tom.map((t) => t.tx_hash))).filter((w) => w.stakeAddresses.includes(stakeAddress)).map((w) => w.tx_hash),
+    );
+    for (const instance of candidateInstances(tom.filter((t) => withdrawing.has(t.tx_hash)))) {
       if (seen.has(instance)) continue;
       seen.add(instance);
       facts.push(await candidateFacts(koios, instance, budget));
@@ -140,14 +147,16 @@ export async function syncContractNames(deps: SyncContractNamesDeps): Promise<{ 
     console.log(`[contract-names] ${next}: ${result.status}${result.status === 'named' ? ` "${result.label}"` : ` (${result.reason})`}, ${budget.used} requests`);
     return { checked: next, failed: 0 };
   } catch (e) {
-    if (e instanceof BudgetExceeded || isPermanentKoiosError(e)) {
-      await deferContractName(deps.db, next, deps.now);
-      console.warn(`[contract-names] ${next}: deferred (${e instanceof Error ? e.message : String(e)})`);
-    } else if (e instanceof DatumUnreadable) {
-      console.warn(`[contract-names] ${next}: registry datum not readable, retry next run`);
-    } else {
-      console.warn(`[contract-names] ${next}: ${e instanceof Error ? e.message : String(e)}, retry next run`);
-    }
+    // Every failure defers the address for a day, so one address that keeps
+    // failing (a slow Koios, an odd datum) can never hold up the others.
+    await deferContractName(deps.db, next, deps.now);
+    const why =
+      e instanceof BudgetExceeded ? 'request budget used up'
+      : e instanceof DatumUnreadable ? 'registry datum not readable'
+      : isPermanentKoiosError(e) ? `permanent Koios error (${(e as Error).message})`
+      : e instanceof Error ? e.message
+      : String(e);
+    console.warn(`[contract-names] ${next}: deferred, ${why}`);
     return { checked: next, failed: 1 };
   }
 }

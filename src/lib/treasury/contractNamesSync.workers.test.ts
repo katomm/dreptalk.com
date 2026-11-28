@@ -20,11 +20,17 @@ async function seed(id: string, hash: string, lovelace: number) {
 }
 
 function koios(over: Partial<ContractNameKoios> = {}): ContractNameKoios {
+  // The initialize transaction withdraws from whichever address is being checked.
+  let checking = '';
   return {
-    accountTxHashes: vi.fn(async () => ['t1']),
+    accountTxHashes: vi.fn(async (a: string) => {
+      checking = a;
+      return ['t1'];
+    }),
     txMetadata: vi.fn(async () => [{ tx_hash: 't1', metadata: clone(HLABS_INIT_TX_METADATA).metadata as Record<string, unknown> }]),
     assetUtxos: vi.fn(async () => [{ datum_hash: 'dh', inline_datum: null }]),
     datumValue: vi.fn(async () => clone(HLABS_REGISTRY_DATUM)),
+    txWithdrawals: vi.fn(async (txs: string[]) => txs.map((t) => ({ tx_hash: t, stakeAddresses: [checking] }))),
     registryMint: vi.fn(async () => ({ mintTx: HLABS_REGISTRY_ASSET.minting_tx_hash, mintMetadata: clone(HLABS_REGISTRY_ASSET.minting_tx_metadata) as Record<string, unknown> })),
     ...over,
   };
@@ -40,20 +46,21 @@ describe('syncContractNames', () => {
     expect(await syncContractNames({ db: env.DB, koios: koios(), cfg, now: NOW })).toEqual({ checked: null, failed: 0 });
   });
 
-  it('writes nothing on a transient failure and picks the same address again', async () => {
+  it('defers on a transient failure, so the next run takes another address', async () => {
     await seed('a#0', HLABS_SCRIPT_HASH, 9_000_000);
+    await seed('b#0', OTHER, 1_000_000);
     const failing = koios({ datumValue: vi.fn(async () => { throw new KoiosHttpError(503, null); }) });
     const first = await syncContractNames({ db: env.DB, koios: failing, cfg, now: NOW });
     expect(first.failed).toBe(1);
-    expect((await listContractNames(env.DB)).size).toBe(0);
+    expect((await listContractNames(env.DB)).get(first.checked as string)?.status).toBe('deferred');
     const second = await syncContractNames({ db: env.DB, koios: koios(), cfg, now: NOW });
-    expect(second.checked).toBe(first.checked);
+    expect(second.checked).not.toBe(first.checked);
   });
 
-  it('writes nothing for an unreadable datum', async () => {
+  it('defers an unreadable datum instead of storing no name', async () => {
     await seed('a#0', HLABS_SCRIPT_HASH, 9_000_000);
     await syncContractNames({ db: env.DB, koios: koios({ datumValue: vi.fn(async () => null) }), cfg, now: NOW });
-    expect((await listContractNames(env.DB)).size).toBe(0);
+    expect([...(await listContractNames(env.DB)).values()][0]?.status).toBe('deferred');
   });
 
   it('defers an address over budget and checks the next one on the following run', async () => {

@@ -9,7 +9,6 @@ import {
   HLABS_REGISTRY_DATUM,
   HLABS_SCRIPT_HASH,
   INTERSECT1_FUND_TX_METADATA,
-  INTERSECT1_INSTANCE,
 } from './contractNames.fixtures.js';
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -28,6 +27,7 @@ function fakeKoios(over: Partial<ContractNameKoios> = {}, txCount = 3): Contract
     ),
     assetUtxos: vi.fn(async (policy: string) => [{ datum_hash: `dh-${policy}`, inline_datum: null }]),
     datumValue: vi.fn(async (h: string) => clone(h === `dh-${HLABS_INSTANCE}` ? HLABS_REGISTRY_DATUM : OTHER_DATUM)),
+    txWithdrawals: vi.fn(async (txs: string[]) => txs.map((t) => ({ tx_hash: t, stakeAddresses: Number(t.slice(2)) % 2 === 0 ? ['stake1x'] : [] }))),
     registryMint: vi.fn(async () => ({
       mintTx: HLABS_REGISTRY_ASSET.minting_tx_hash,
       mintMetadata: clone(HLABS_REGISTRY_ASSET.minting_tx_metadata) as Record<string, unknown>,
@@ -41,8 +41,10 @@ describe('checkContractName', () => {
     const budget = new CallBudget(12);
     const r = await checkContractName(fakeKoios(), 'stake1x', HLABS_SCRIPT_HASH, budget);
     expect(r).toEqual({ status: 'named', instance: HLABS_INSTANCE, label: 'Hlabs Treasury', publishTx: HLABS_REGISTRY_ASSET.minting_tx_hash });
-    // 1 account page, 1 metadata chunk, 2 x (utxos + datum), 1 mint.
-    expect(budget.used).toBe(7);
+    // 1 account page, 1 metadata chunk, 1 withdrawal check, utxos + datum of the
+    // verified instance only, 1 mint. The fund instance never withdraws, so it
+    // is not even looked up.
+    expect(budget.used).toBe(6);
   });
 
   it('pages account transactions and chunks metadata by 25', async () => {
@@ -69,9 +71,22 @@ describe('checkContractName', () => {
     expect(budget.used).toBeLessThanOrEqual(7);
   });
 
-  it('throws DatumUnreadable for a null datum, also when another candidate would match', async () => {
-    const k = fakeKoios({ datumValue: vi.fn(async (h: string) => (h === `dh-${INTERSECT1_INSTANCE}` ? null : clone(HLABS_REGISTRY_DATUM))) });
+  it('throws DatumUnreadable for a null datum of a verified instance', async () => {
+    const k = fakeKoios({ datumValue: vi.fn(async () => null) });
     await expect(checkContractName(k, 'stake1x', HLABS_SCRIPT_HASH, new CallBudget(12))).rejects.toThrow(DatumUnreadable);
+  });
+
+  it('ignores an instance whose transactions never withdraw from the address', async () => {
+    // A forged registry naming the hash, sent early in a plain transaction: it
+    // cannot withdraw from the treasury's stake account, so it never counts.
+    const k = fakeKoios({
+      txMetadata: vi.fn(async (txs: string[]) => txs.map((t) => ({ tx_hash: t, metadata: clone(INTERSECT1_FUND_TX_METADATA).metadata as Record<string, unknown> }))),
+      datumValue: vi.fn(async () => clone(HLABS_REGISTRY_DATUM)),
+      txWithdrawals: vi.fn(async (txs: string[]) => txs.map((t) => ({ tx_hash: t, stakeAddresses: [] }))),
+    });
+    const r = await checkContractName(k, 'stake1x', HLABS_SCRIPT_HASH, new CallBudget(12));
+    expect(r).toEqual({ status: 'none', instance: null, reason: 'no-candidate' });
+    expect(k.assetUtxos).not.toHaveBeenCalled();
   });
 
   it('throws DatumUnreadable for a registry UTxO without any datum', async () => {

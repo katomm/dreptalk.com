@@ -55,11 +55,16 @@ export function registryTreasuryHash(datumValue: unknown): string | 'foreign' {
   return POLICY_RE.test(hash) ? hash : 'foreign';
 }
 
-/** Control characters out, whitespace collapsed, at most 120 characters. Null when nothing is left. */
+/**
+ * Control and format characters (bidi overrides, zero-width) out, whitespace
+ * collapsed, at most 120 code points so a cut never splits a surrogate pair.
+ * Null when nothing is left.
+ */
 export function cleanLabel(raw: string): string | null {
-  const s = raw.replace(/\p{Cc}/gu, ' ').replace(/\s+/g, ' ').trim();
+  const s = raw.replace(/\p{Cf}/gu, '').replace(/\p{Cc}/gu, ' ').replace(/\s+/g, ' ').trim();
   if (!s) return null;
-  return s.length > MAX_LABEL ? `${s.slice(0, MAX_LABEL - 1)}…` : s;
+  const points = Array.from(s);
+  return points.length > MAX_LABEL ? `${points.slice(0, MAX_LABEL - 1).join('')}…` : s;
 }
 
 /** The `publish` label from REGISTRY mint metadata, cleaned. Strings over 64 bytes arrive as arrays. */

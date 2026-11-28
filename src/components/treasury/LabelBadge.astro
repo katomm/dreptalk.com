@@ -19,7 +19,7 @@ const { label, sourceSlug = null, showName = false, contractHref = null } = Astr
 {showName && label?.kind === 'proposal' && <span class="lname">{label.label}</span>}
 {label?.kind === 'proposal' && (sourceSlug ? <a class="lbadge" href={`/t/${sourceSlug}/`}>Named in proposal</a> : <span class="lbadge">Named in proposal</span>)}
 {label?.kind !== 'proposal' && contractHref && <a class="lbadge" href={contractHref}>Named by its contract</a>}
-{label?.kind === 'proposer' && <span class="lbadge">Same address as the proposer, {label.name}</span>}
+{label?.kind === 'proposer' && !contractHref && <span class="lbadge">Same address as the proposer, {label.name}</span>}
 
 <style>
   .lname {

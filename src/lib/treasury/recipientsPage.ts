@@ -288,7 +288,7 @@ function isoDay(sec: number | null): string {
 
 /** One row per address, amounts in lovelace. */
 export function recipientsCsv(data: RecipientsPageData): string {
-  const lines = ['stake_address,credential_type,label,contract_name,paid_lovelace,requested_not_paid_lovelace,withdrawals,first_payout,last_payout'];
+  const lines = ['stake_address,credential_type,label,paid_lovelace,requested_not_paid_lovelace,withdrawals,first_payout,last_payout,contract_name'];
   for (const s of data.summaries) {
     const label = data.labels.get(s.id) ?? null;
     const n = displayName(s, label, data.contractNames.get(s.address ?? ''));
@@ -298,12 +298,12 @@ export function recipientsCsv(data: RecipientsPageData): string {
         s.address ?? 'unknown',
         s.key?.credType ?? '',
         csvField(labelText),
-        csvField(n.contractName ?? ''),
         s.paid.toString(),
         s.notPaid.toString(),
         String(s.withdrawals),
         isoDay(s.firstPaidAt),
         isoDay(s.lastPaidAt),
+        csvField(n.contractName ?? ''),
       ].join(','),
     );
   }
