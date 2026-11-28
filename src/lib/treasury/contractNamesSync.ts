@@ -57,6 +57,25 @@ function parsedInline(inline: unknown): unknown | null {
   return typeof v === 'object' && v !== null && 'fields' in v ? v : null;
 }
 
+async function candidateFacts(koios: ContractNameKoios, instance: string, budget: CallBudget): Promise<CandidateFacts> {
+  budget.spend();
+  const utxos = await koios.assetUtxos(instance, REGISTRY_ASSET_HEX);
+  let treasuryHash: CandidateFacts['treasuryHash'] = null;
+  if (utxos.length === 1) {
+    const [u] = utxos;
+    let datum: unknown | null;
+    if (u.datum_hash) {
+      budget.spend();
+      datum = await koios.datumValue(u.datum_hash);
+    } else {
+      datum = parsedInline(u.inline_datum);
+    }
+    // Throws DatumUnreadable for null: retry later rather than store a negative.
+    treasuryHash = registryTreasuryHash(datum);
+  }
+  return { instance, registryUtxos: utxos.length, treasuryHash, mintTx: null, mintMetadata: null };
+}
+
 export async function checkContractName(
   koios: ContractNameKoios,
   stakeAddress: string,
@@ -70,33 +89,24 @@ export async function checkContractName(
     hashes.push(...page);
     if (page.length < PAGE) break;
   }
-  const metadata: { metadata: Record<string, unknown> | null }[] = [];
+  // Chronological scan: a contract's own instance appears in its first
+  // transactions (initialize), so the scan stops at the first candidate whose
+  // registry names this script. That keeps large, growing contracts inside the
+  // budget, and an instance that only shows up later can never win.
+  const hash = scriptHash.toLowerCase();
+  const seen = new Set<string>();
+  const facts: CandidateFacts[] = [];
   for (let i = 0; i < hashes.length; i += METADATA_CHUNK) {
     budget.spend();
-    metadata.push(...(await koios.txMetadata(hashes.slice(i, i + METADATA_CHUNK))));
-  }
-
-  const facts: CandidateFacts[] = [];
-  for (const instance of candidateInstances(metadata)) {
-    budget.spend();
-    const utxos = await koios.assetUtxos(instance, REGISTRY_ASSET_HEX);
-    let treasuryHash: CandidateFacts['treasuryHash'] = null;
-    if (utxos.length === 1) {
-      const [u] = utxos;
-      let datum: unknown | null;
-      if (u.datum_hash) {
-        budget.spend();
-        datum = await koios.datumValue(u.datum_hash);
-      } else {
-        datum = parsedInline(u.inline_datum);
-      }
-      // Throws DatumUnreadable for null: retry later rather than store a negative.
-      treasuryHash = registryTreasuryHash(datum);
+    const chunk = await koios.txMetadata(hashes.slice(i, i + METADATA_CHUNK));
+    for (const instance of candidateInstances(chunk)) {
+      if (seen.has(instance)) continue;
+      seen.add(instance);
+      facts.push(await candidateFacts(koios, instance, budget));
     }
-    facts.push({ instance, registryUtxos: utxos.length, treasuryHash, mintTx: null, mintMetadata: null });
+    if (facts.some((f) => f.registryUtxos === 1 && f.treasuryHash === hash)) break;
   }
 
-  const hash = scriptHash.toLowerCase();
   const matches = facts.filter((f) => f.registryUtxos === 1 && f.treasuryHash === hash);
   if (matches.length === 1) {
     budget.spend();

@@ -46,15 +46,27 @@ describe('checkContractName', () => {
   });
 
   it('pages account transactions and chunks metadata by 25', async () => {
-    const k = fakeKoios({}, 1001);
+    // No candidate matches, so the scan reads every chunk.
+    const k = fakeKoios({ txMetadata: vi.fn(async (txs: string[]) => txs.map((t) => ({ tx_hash: t, metadata: clone(INTERSECT1_FUND_TX_METADATA).metadata as Record<string, unknown> }))) }, 1001);
     const budget = new CallBudget(200);
     await checkContractName(k, 'stake1x', HLABS_SCRIPT_HASH, budget);
     expect(k.accountTxHashes).toHaveBeenCalledTimes(2);
     expect(k.txMetadata).toHaveBeenCalledTimes(Math.ceil(1001 / 25));
   });
 
-  it('throws BudgetExceeded past the cap', async () => {
-    await expect(checkContractName(fakeKoios({}, 400), 'stake1x', HLABS_SCRIPT_HASH, new CallBudget(12))).rejects.toThrow(BudgetExceeded);
+  it('throws BudgetExceeded past the cap when no candidate matches', async () => {
+    const k = fakeKoios({ txMetadata: vi.fn(async (txs: string[]) => txs.map((t) => ({ tx_hash: t, metadata: clone(INTERSECT1_FUND_TX_METADATA).metadata as Record<string, unknown> }))) }, 400);
+    await expect(checkContractName(k, 'stake1x', HLABS_SCRIPT_HASH, new CallBudget(12))).rejects.toThrow(BudgetExceeded);
+  });
+
+  it('stops at the first matching candidate in chronological order', async () => {
+    // 400 transactions, the own instance in the first chunk: the scan ends there.
+    const k = fakeKoios({}, 400);
+    const budget = new CallBudget(12);
+    const r = await checkContractName(k, 'stake1x', HLABS_SCRIPT_HASH, budget);
+    expect(r.status).toBe('named');
+    expect(k.txMetadata).toHaveBeenCalledTimes(1);
+    expect(budget.used).toBeLessThanOrEqual(7);
   });
 
   it('throws DatumUnreadable for a null datum, also when another candidate would match', async () => {
