@@ -1,0 +1,94 @@
+// Names that SundaeSwap treasury contracts publish for themselves on chain
+// (TOM metadata standard, transaction metadata label 1694). Pure: the sync
+// phase gathers the Koios facts, this module decides.
+//
+// A contract instance is the policy of a one-shot REGISTRY token. Its UTxO
+// holds the script registry datum, whose field 0 is the treasury script
+// credential. An instance belongs to a recipient only when that credential is
+// the recipient's own script hash, and its name is the `publish` label in the
+// REGISTRY mint metadata. Labels elsewhere (fund, disburse) name other things.
+
+export const REGISTRY_ASSET_HEX = '5245474953545259';
+export const TOM_LABEL = '1694';
+const POLICY_RE = /^[0-9a-f]{56}$/;
+const MAX_LABEL = 120;
+
+export class DatumUnreadable extends Error {}
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+/** `1694.instance` of the address's transactions, unique, first-seen order, 56-hex policy ids only, lowercased. */
+export function candidateInstances(txMetadata: { metadata: Record<string, unknown> | null }[]): string[] {
+  const seen = new Set<string>();
+  for (const t of txMetadata) {
+    const tom = t.metadata?.[TOM_LABEL];
+    if (!isRecord(tom) || typeof tom.instance !== 'string') continue;
+    const id = tom.instance.toLowerCase();
+    if (POLICY_RE.test(id)) seen.add(id);
+  }
+  return [...seen];
+}
+
+/**
+ * Treasury script hash (lowercased) from a registry datum as Koios datum_info
+ * returns it. 'foreign' for a parsed datum of another layout. Throws for null
+ * or anything that is not a parsed datum, so the caller retries later instead
+ * of storing a negative result.
+ */
+export function registryTreasuryHash(datumValue: unknown): string | 'foreign' {
+  if (!isRecord(datumValue) || typeof datumValue.constructor !== 'number' || !Array.isArray(datumValue.fields)) {
+    throw new DatumUnreadable('registry datum is not readable');
+  }
+  if (datumValue.constructor !== 0) return 'foreign';
+  const treasury = datumValue.fields[0];
+  if (!isRecord(treasury) || treasury.constructor !== 1 || !Array.isArray(treasury.fields)) return 'foreign';
+  const inner = treasury.fields[0];
+  if (!isRecord(inner) || typeof inner.bytes !== 'string') return 'foreign';
+  const hash = inner.bytes.toLowerCase();
+  return POLICY_RE.test(hash) ? hash : 'foreign';
+}
+
+/** Control characters out, whitespace collapsed, at most 120 characters. Null when nothing is left. */
+export function cleanLabel(raw: string): string | null {
+  const s = raw.replace(/\p{Cc}/gu, ' ').replace(/\s+/g, ' ').trim();
+  if (!s) return null;
+  return s.length > MAX_LABEL ? `${s.slice(0, MAX_LABEL - 1)}…` : s;
+}
+
+/** The `publish` label from REGISTRY mint metadata, cleaned. Strings over 64 bytes arrive as arrays. */
+export function publishLabel(mintMetadata: Record<string, unknown> | null, policyId: string): string | null {
+  const tom = mintMetadata?.[TOM_LABEL];
+  if (!isRecord(tom)) return null;
+  if (typeof tom.instance === 'string' && tom.instance.toLowerCase() !== policyId.toLowerCase()) return null;
+  const body = tom.body;
+  if (!isRecord(body) || body.event !== 'publish') return null;
+  const label = body.label;
+  const text = typeof label === 'string' ? label : Array.isArray(label) && label.every((p) => typeof p === 'string') ? label.join('') : null;
+  return text == null ? null : cleanLabel(text);
+}
+
+export interface CandidateFacts {
+  instance: string;
+  registryUtxos: number;
+  treasuryHash: string | 'foreign' | null;
+  mintTx: string | null;
+  mintMetadata: Record<string, unknown> | null;
+}
+
+export type ContractNameResult =
+  | { status: 'named'; instance: string; label: string; publishTx: string }
+  | { status: 'none'; instance: string | null; reason: 'no-candidate' | 'no-match' | 'ambiguous' | 'no-label' };
+
+export function resolveContractName(scriptHash: string, candidates: CandidateFacts[]): ContractNameResult {
+  if (candidates.length === 0) return { status: 'none', instance: null, reason: 'no-candidate' };
+  const hash = scriptHash.toLowerCase();
+  const kept = candidates.filter((c) => c.registryUtxos === 1 && c.treasuryHash === hash);
+  if (kept.length === 0) return { status: 'none', instance: null, reason: 'no-match' };
+  if (kept.length > 1) return { status: 'none', instance: null, reason: 'ambiguous' };
+  const [c] = kept;
+  const label = publishLabel(c.mintMetadata, c.instance);
+  if (label == null || c.mintTx == null) return { status: 'none', instance: c.instance, reason: 'no-label' };
+  return { status: 'named', instance: c.instance, label, publishTx: c.mintTx };
+}
