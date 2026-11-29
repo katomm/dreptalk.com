@@ -86,6 +86,7 @@ const ogImage = s ? `/og/treasury/recipients/${address}.png?v=${ogCardVersion([J
       On chain: {publishHref ? <a href={publishHref}>{name.contractName}</a> : name.contractName}
     </p>
   )}
+  <p class="ra-help"><a href="/help/treasury-recipients/#how-addresses-get-their-names">How addresses get their names</a></p>
 
   <div class="drep-stats ra-stats">
     {statCards.map((c) => <DrepStatCard card={c} />)}
@@ -132,7 +133,8 @@ const ogImage = s ? `/og/treasury/recipients/${address}.png?v=${ogCardVersion([J
   .ra-addr .mono {
     overflow-wrap: anywhere;
   }
-  .ra-onchain {
+  .ra-onchain,
+  .ra-help {
     margin: 0.4rem 0 0;
     font-size: 0.8125rem;
     color: var(--muted);
