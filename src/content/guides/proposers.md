@@ -4,7 +4,7 @@ description: "How DRepTalk shows who proposed a governance action, and how propo
 cardLabel: "Proposers"
 category: "Understanding governance"
 order: 5
-updated: 2026-09-18
+updated: 2026-11-30
 ---
 
 Every governance action has a proposer, identified on-chain by the reward
@@ -23,7 +23,9 @@ The overview has one small slot per row, so it shows a single best label:
 
 - **Actions whose metadata names authors** are shown with the first declared
   author's name. These names are self-declared in the action document and
-  unverified.
+  unverified. If one of them is the name of a known organization but the
+  reward address is not that organization's, the row falls back to the
+  identicon and address.
 
 - **Everyone else** is shown with a deterministic identicon
   generated from the reward address, plus the address itself. The same address

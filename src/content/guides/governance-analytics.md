@@ -4,7 +4,7 @@ description: "What the governance analytics page shows, where its numbers come f
 cardLabel: "Analytics page"
 category: "Understanding governance"
 order: 90
-updated: 2026-11-24
+updated: 2026-11-30
 faqs:
   - q: "Why do some charts start later than others?"
     a: "Each chart starts at the first epoch its metric can be measured. Delegator counts, for example, exist only from when DRepTalk began recording them."
@@ -38,7 +38,7 @@ Changes between epochs are shown as net change. If a chart shows 2,000 more dele
 
 The "voted in the last 12 epochs" figure counts DReps with at least one on-chain vote in that window, including votes that were later changed. Twelve epochs is roughly two months, long enough that a quiet stretch between governance actions does not make the whole network look inactive. The trend chart applies that window to every epoch it shows, so each point looks back twelve epochs from its own epoch and the chart itself spans the full history.
 
-The silent counterpart uses the same window but a different base: it counts the DReps that held delegated power in an epoch and cast no vote in the twelve epochs up to it. The two charts are deliberately not each other's mirror. A DRep that voted and has since retired still counts as having voted in the window, but it holds no power and so is never silent. The share chart next to them reads the silent count against the power holders of the same epoch, so it is the cleaner participation rate of the two.
+The silent counterpart uses the same window but a different base: it counts the DReps that held delegated power in an epoch and cast no vote in the twelve epochs up to it. The two charts are deliberately not each other's mirror. A DRep that voted in the window is never silent there, even if it has since lost its power or retired. The share chart next to them shows how many of each epoch's power-holding DReps voted in the window, so it is the cleaner participation rate of the two.
 
 The default options also get a share chart: the two predefined options together, as a percentage of everything delegated to them and to representative DReps. It is the per-epoch version of the bar under the two option cards, which splits the current delegated total into representative DReps, always abstain and always no confidence.
 
@@ -46,7 +46,7 @@ The "DRep activity" section reads the current registrations rather than a trend.
 
 ## Voting concentration in practice
 
-The effective-representation panel and the Positions tab of a governance action also read how concentrated the cast votes were. These numbers describe exercised power, the voting power that actually voted, not the distribution of all delegated power. The half-count says how few of the largest voters together cast at least half of the voted power. The action page adds the largest voter's share, the combined top-5 share, and, where the action has an approval threshold, how many of the largest voters together held as much power as the threshold required in yes votes. That reading is arithmetic on cast votes, it does not claim those voters coordinated or voted the same way.
+The effective-representation panel and the Votes tab of a governance action also read how concentrated the cast votes were. These numbers describe exercised power, the voting power that actually voted, not the distribution of all delegated power. The half-count says how few of the largest voters together cast at least half of the voted power. The action page adds the largest voter's share, the combined top-5 share, and, where the action has an approval threshold, how many of the largest voters together held as much power as the threshold required in yes votes. That reading is arithmetic on cast votes, it does not claim those voters coordinated or voted the same way.
 
 These stats only appear when the voting power behind every single vote on the action is recorded. An action with incomplete per-vote power shows no concentration numbers at all rather than a misleading partial sum.
 

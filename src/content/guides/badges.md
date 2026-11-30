@@ -4,7 +4,7 @@ description: "How achievement badges work on DRepTalk: earned automatically from
 cardLabel: "Badges"
 category: "About DRepTalk"
 order: 4
-updated: 2026-08-10
+updated: 2026-11-30
 ---
 
 Badges recognize governance participation. They are earned automatically. There is
@@ -16,7 +16,7 @@ badge and how many participants have earned it.
   reactions). Several badges reward doing both: discussing an action in its thread
   and voting on it on-chain.
 
-- **Never the direction of a vote.** No badge depends on voting Yes,
+- **Never the direction of a vote.** No badge favors voting Yes,
   No, or Abstain. Participation, transparency, and consistency are rewarded.
   Positions are not.
 
@@ -35,7 +35,8 @@ badge and how many participants have earned it.
 
 Awards are recalculated about once an hour from synced on-chain data, so a fresh
 vote can take a little while to show up. Deleted or hidden forum posts never count
-toward badges.
+toward badges, and neither do vote rationales cross-posted into a discussion,
+which count as on-chain rationales instead.
 
 ## Related
 

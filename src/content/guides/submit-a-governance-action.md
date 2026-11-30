@@ -4,7 +4,7 @@ description: "How to put a Cardano governance action on-chain with DRepTalk: pic
 cardLabel: "Submit a governance action"
 category: "Understanding governance"
 order: 7
-updated: 2026-10-19
+updated: 2026-11-30
 faqs:
   - q: "Who can submit a governance action on DRepTalk?"
     a: "Anyone who is signed in. You do not need to be a DRep, an SPO or a committee member. Any ada holder can propose a governance action on Cardano."
@@ -50,24 +50,29 @@ action** card on your home page.
    on it. [Governance action types](/help/governance-action-types/) explains
    them in detail.
 2. **Fill in the type's details.** A motion of no confidence, a hard fork, a
-   new constitution and a committee update each build on the last action of
-   their kind, and DRepTalk fills in that previous action for you. A hard fork
+   new constitution, a committee update and a parameter change each build on
+   the previous action in their chain, and DRepTalk fills in that previous
+   action for you. A motion of no confidence and a committee update share one
+   chain, because either one replaces the sitting committee. A hard fork
    asks for the protocol version, a new constitution for the constitution
    document, a committee update for the members and the quorum, a treasury
    withdrawal for its recipients, and a parameter change for the new values.
 3. **Write the metadata.** Every action carries a title (up to 80 characters),
    an abstract, a motivation and a rationale, plus up to ten references. Link
    your Proposal Drafts thread with **Link a Proposal Draft**, so DRepTalk
-   connects the draft to the action once it is on-chain.
-4. **Sign as author.** This is on by default. Your wallet signs the metadata,
-   which makes your authorship verifiable. Enter the name you want to appear
+   connects the draft to the action once it is on-chain. If the action comes
+   with a [CIP-179 survey](/help/cip-179-surveys/), paste its reference or a
+   link to it into **Linked CIP-179 survey (optional)**.
+4. **Sign as author.** This is on by default. When you submit, your wallet
+   signs the metadata, which makes your authorship verifiable. Enter the name you want to appear
    as the author, or turn it off to publish without an author.
-5. **Review.** **Review** shows the action exactly as its page on DRepTalk will
-   render it. Check the text, the links and the on-chain changes.
-6. **Sign and submit.** Pick your wallet and connect it. DRepTalk shows the
-   deposit next to your wallet's balance. On mainnet you also tick a box
-   confirming that the deposit stays locked until the action is finalized.
-   Then it publishes the metadata on IPFS, checks that the published file
+5. **Connect your wallet.** Under **Sign and submit**, pick your wallet and
+   connect it. DRepTalk shows the deposit next to your wallet's balance.
+6. **Review and submit.** **Review and submit** opens the action exactly as
+   its page on DRepTalk will render it. Check the text, the links and the
+   on-chain changes. On mainnet you also tick a box confirming that the
+   deposit stays locked until the action is finalized. Then **Sign and
+   submit** publishes the metadata on IPFS, checks that the published file
    matches its hash, builds the transaction and asks your wallet to sign it.
 
 Your form is saved in your browser as you type, so you can leave and come back.
@@ -87,7 +92,8 @@ addresses.
   connects it for you.
 - The constitution's guardrails script checks every treasury withdrawal. DRepTalk
   runs that check before your wallet signs. If the script rejects the
-  withdrawal, nothing is signed. The page says the script rejected it and,
+  withdrawal, no transaction is signed and no deposit is paid. Your author
+  signature and the published metadata may already exist by then. The page says the script rejected it and,
   when the script reports an error, shows it under **Details**.
 - The transaction needs about 5 ada in plain ada UTxOs as collateral. It is only
   spent if the script check fails on-chain, which the check before signing is
@@ -109,8 +115,9 @@ rewards, and for the UTxO cost per byte.
   stakers. They are a model at full block production and before fees, so read
   them as an estimate.
 - The UTxO cost per byte sets the minimum ada every new output must hold. It
-  can range from 3,000 to 6,500 lovelace per byte, and today it is 4,310, so a
-  wallet asks for about 1 ada when you send plain ada. Its impact panel shows
+  can range from 3,000 to 6,500 lovelace per byte, and the form shows the
+  current value. At 4,310 lovelace per byte, a wallet asks for about 1 ada
+  when you send plain ada. Its impact panel shows
   the minimum ada of four example outputs, now and with your value, and the
   minimum ada of a 10 KB reference script. Existing UTxOs keep their ada.
 - DReps and the Constitutional Committee decide these changes. Stake pools also
@@ -123,11 +130,13 @@ rewards, and for the UTxO cost per byte.
   recommendation, so you can still submit earlier.
 - The constitution's guardrails script checks every parameter change. DRepTalk
   runs that check before your wallet signs. If the script rejects the change,
-  nothing is signed. The page says the script rejected it and, when the
+  no transaction is signed and no deposit is paid. Your author signature and
+  the published metadata may already exist by then. The page says the script rejected it and, when the
   script reports an error, shows it under **Details**.
-- **Add the changes to the abstract** is an optional button that adds a
-  "Changes" paragraph with the old and new values to your abstract. After you
-  change a value, the same button replaces that paragraph with the new values.
+- **Add to abstract** is an optional button that adds a "Changes" paragraph
+  with the old and new values to your abstract. After you change a value, the
+  button reads **Update in abstract** and replaces that paragraph with the new
+  values.
 
 ## After you submit
 

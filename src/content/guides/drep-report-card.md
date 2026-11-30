@@ -4,7 +4,7 @@ description: "What the participation percentile, rationale coverage, vote timing
 cardLabel: "Governance record"
 category: "Understanding governance"
 order: 92
-updated: 2026-09-18
+updated: 2026-11-30
 faqs:
   - q: "Why does one DRep show percentiles and another none?"
     a: "Percentiles need a fair comparison basis. A DRep with fewer than five eligible actions, or one that is not currently active, has no cohort to be measured against, so the card shows its plain numbers without a percentile rather than one drawn from too small or too uneven a group."
@@ -28,11 +28,15 @@ A vote can carry a rationale, a linked document explaining the decision. Coverag
 
 The rationale percentile uses the same active, five-eligible-action cohort as participation, with one more requirement: only DReps who cast at least one vote get a rationale percentile, since coverage is only meaningful once there is something to cover. A cohort member with zero votes still shows a participation row, just no rationale figures.
 
+## Voting pattern
+
+The card also splits the DRep's votes into Yes, No and Abstain, counted per vote with no weighting by voting power. Below that, "Changed vote on N actions" counts the actions where the DRep switched its choice, with the total number of switches next to it. A re-vote that keeps the same choice, for example to update the rationale, is not a change.
+
 ## Vote timing
 
 Vote timing reports the median day after an action's submission that a DRep casts its vote, counted only over votes that carry both a submission and a vote timestamp. A vote whose timestamp predates the action's own submission is a data anomaly and is skipped as well. Where not every vote was usable, the card says how many of the total went into the median.
 
-This number describes a style, not a quality. Earlier is not better. A DRep that tends to vote late in a window may be waiting for discussion to develop before committing, one that votes early may already hold a firm position from prior review. Both are legitimate ways to participate, and the card makes no attempt to rank one above the other.
+This number describes a voting style and says nothing about quality, and voting early does not score better. A DRep that tends to vote late in a window may be waiting for discussion to develop before committing, one that votes early may already hold a firm position from prior review. Both are legitimate ways to participate, and the card makes no attempt to rank one above the other.
 
 ## Power and delegator trend
 

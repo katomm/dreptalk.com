@@ -4,7 +4,7 @@ description: "Posts on DRepTalk have a permanent, verifiable version you can cit
 cardLabel: "Citing a post"
 category: "About DRepTalk"
 order: 6
-updated: 2026-09-18
+updated: 2026-11-30
 faqs:
   - q: "How do I cite a DRepTalk post so the quote cannot change?"
     a: "Use Cite on the post and link a version from its version list. A version's address is derived from its text, so the text behind it never changes."
@@ -39,8 +39,8 @@ linked it.
 
 Posts stay quietly editable for a grace window right after posting, and the
 Cite action does not appear until that window has closed. A post you just
-wrote will not have it yet: it appears a little later on its own, so there
-is no need to sit and wait for it.
+wrote will not have it yet: it shows up a little later, the next time the
+page is loaded, so there is no need to sit and wait for it.
 
 ## What the address proves, and what it does not
 

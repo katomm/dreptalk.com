@@ -4,7 +4,7 @@ description: "How any ada holder hands their Cardano voting power to a DRep, wha
 cardLabel: "Delegating to a DRep"
 category: "Start here"
 order: 2
-updated: 2026-11-15
+updated: 2026-11-30
 ---
 
 Every ada holder on Cardano has voting power in the governance system. If you
@@ -66,9 +66,10 @@ first group when all of these are true:
 
 The first group is shown in an order that changes every day, so no DRep holds
 the top position. Every other DRep follows below, ordered by the share of
-actions voted on.
+actions voted on, with higher voting power first on a tie and DReps without a
+report card last.
 
-Voting power does not decide the order. A large DRep and a small one have the
+Within the first group, voting power does not decide the order. A large DRep and a small one have the
 same chance of being at the top on a given day. If you want the rankings, the
 control above the list switches to **Voting power** or **Delegators**, and the
 list remembers your choice in this browser.
@@ -82,8 +83,11 @@ every condition above.
 You can delegate directly on DRepTalk, or from inside your wallet. Both
 paths end the same way: your wallet signs and submits a delegation
 certificate, and once it confirms on-chain your voting power is delegated.
-There is no deposit. You pay only a small network fee, similar to a
-standard Cardano transaction.
+Your wallet needs a registered stake key. Most wallets register it when you
+first delegate your ada to a stake pool, and that registration is a separate
+transaction with its own refundable deposit. The vote delegation itself has
+no deposit. You pay only a small network fee, similar to a standard Cardano
+transaction.
 
 **On DRepTalk:**
 

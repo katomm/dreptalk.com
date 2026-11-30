@@ -4,16 +4,16 @@ description: "How to link to any Cardano DRep, governance action, or individual 
 cardLabel: "Linking to pages"
 category: "About DRepTalk"
 order: 5
-updated: 2026-09-18
+updated: 2026-11-30
 faqs:
   - q: "How do I link to a governance action without knowing its DRepTalk URL?"
     a: "Put the action id after `dreptalk.com/ga/`, in bech32 or hex form, and DRepTalk redirects to its page."
   - q: "How do I link to a DRep profile with just the DRep ID?"
     a: "Use `dreptalk.com/dreps/` plus the `drep1` id. It redirects to the DRep's named profile URL if there is one."
-  - q: "What happens when the id is unknown?"
-    a: "DRepTalk opens search with the id filled in."
+  - q: "What happens when a governance action id is unknown?"
+    a: "DRepTalk opens search with the id filled in. An unknown DRep ID shows a not-found page instead."
   - q: "Can I link to one specific vote?"
-    a: "Yes, with the copy-link button in an expanded row on the Votes tab. Votes with a rationale also have their own page."
+    a: "Yes, with the Share button in an expanded row on the Votes tab. Votes with a rationale also have their own page."
   - q: "Can another site link to the discussion for every governance action?"
     a: "Yes. Build `dreptalk.com/ga/` plus the action id, with no key and no lookup. Until the discussion page opens, the link leads to search."
 ---
@@ -48,16 +48,17 @@ Append a DRep ID to `dreptalk.com/dreps/`:
 Every registered DRep has a profile at that address, whether or not they
 have ever used DRepTalk. DReps with a display name get a friendlier profile
 URL, and the id form then redirects permanently to it, so an id link never
-goes stale. You can copy a DRep ID from any wallet, from an explorer, or
+goes stale. An id that matches no registered DRep shows a not-found page.
+You can copy a DRep ID from any wallet, from an explorer, or
 with the copy button on the profile itself.
 
 ## Individual votes
 
 Sometimes you want to point at one specific vote rather than a whole
 action. On an action's **Votes** tab, rows with a rationale or a vote
-history expand, and the expanded part has a copy-link button that gives you
+history expand, and the expanded part has a **Share** button that gives you
 a direct link to that vote. Rows without either do not expand and have no
-copy-link button. For votes with a rationale, the link
+**Share** button. For votes with a rationale, the link
 leads to the vote's own page showing the vote, the full rationale, and the
 on-chain reference, and it renders a rich preview card when shared on
 social platforms and in messengers.
@@ -71,7 +72,7 @@ DRep](/help/promoting-your-drep/).
 
 The resolver also works in the other direction. When you paste a
 `gov_action1…` id into a post or a vote rationale on DRepTalk, it is
-rendered as a compact linked chip with a copy button, pointing at the
+rendered as a compact linked chip pointing at the
 action's page. The hex forms work too: the 64-character transaction hash
 with `#` and the action index, and the CIP-129 hex form. You do not need to
 build a link by hand, the raw id is enough.
@@ -104,7 +105,7 @@ Two properties make this safe to render unconditionally:
   read, not when someone first writes a comment. Until then the link leads to
   search. A link built from any valid action id always leads somewhere, so you
   never need to check first whether a discussion exists.
-- **Unknown ids do not break.** An id that does not resolve opens search
+- **Unknown ids do not break.** An action id that does not resolve opens search
   with the id prefilled instead of an error page.
 
 Each deployment serves one network, so use ids from the network that
@@ -113,7 +114,8 @@ deployment covers.
 A plain link like this is enough when a click is all you need. If your tool
 instead needs to quote a post's exact words in a way that stays verifiable
 even after the post is edited, see [Citing a post](/help/citing-a-post/):
-every public post has its own permanent, content-addressed version for that.
+public forum posts get their own permanent, content-addressed versions for
+that, with the exceptions listed there.
 
 If you want a logo or a badge to go with the link, the [brand
 page](/brand/) has ready-made snippets and the colors and marks to use.

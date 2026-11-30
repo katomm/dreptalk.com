@@ -4,13 +4,13 @@ description: "How to sign in to DRepTalk on a phone or tablet by approving a pai
 cardLabel: "Pair a device"
 category: "Start here"
 order: 5
-updated: 2026-09-02
+updated: 2026-11-30
 ---
 
 Signing in to DRepTalk normally means connecting a Cardano wallet or signing a
-challenge with a key. Phones and tablets have no wallet extension to do
-either of these with, so there is no way to sign anything there. Pairing
-solves this: you approve the phone from a computer where you are already
+challenge with a key. A regular mobile browser and the installed app have no
+wallet extension to do either of these with. Only your wallet's in-app
+browser can sign on a phone. Pairing solves this for everywhere else: you approve the phone from a computer where you are already
 signed in, and the phone becomes signed in too, without ever handling a key
 itself.
 
@@ -59,8 +59,10 @@ Revocation can take a short moment to reach every device, because the change
 has to propagate to all of them rather than applying instantly everywhere.
 
 Sessions also end on their own: after 30 days without use, and after 90 days
-in any case, however often you visit. Signing in again takes one wallet
-signature, or one pairing code on a device without a wallet.
+in any case, however often you visit. A paired device keeps the 90-day end of
+the session that approved it, so pairing again from that same session does
+not extend it. Signing in again takes one wallet signature, or one pairing
+code approved from a freshly signed-in computer.
 
 ## What a paired device can do
 
