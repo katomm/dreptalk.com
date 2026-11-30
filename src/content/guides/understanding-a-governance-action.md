@@ -4,7 +4,7 @@ description: "A tour of a Cardano governance action page on DRepTalk: the Overvi
 cardLabel: "Reading a governance action"
 category: "Understanding governance"
 order: 1
-updated: 2026-09-18
+updated: 2026-11-30
 faqs:
   - q: "Who can post in a governance action's discussion?"
     a: "Anyone can read. Posting needs a sign-in with an on-chain governance role, and delegators can only read."
@@ -13,7 +13,7 @@ faqs:
   - q: "Why is a vote marked as not counted?"
     a: "It was cast after the action was already ratified, so it did not change the outcome."
   - q: "Are the vote numbers on the page live?"
-    a: "They sync from the chain every few minutes, and each page shows the time of its data."
+    a: "No. Tallies sync from the chain about every 15 minutes and vote lists about every 20 minutes while an action is open, and each page shows the time of its data."
 ---
 
 Every Cardano governance action has its own page on DRepTalk, whether or not
@@ -54,12 +54,14 @@ The sidebar next to the content answers the status questions:
   and, while it is open, when the voting window ends. The labels are
   explained in [Governance action statuses](/help/governance-statuses/).
 - **Voting information.** One row per voting body (DReps, SPOs, the
-  Constitutional Committee). Each row reads "X% yes of the counted stake":
-  the same basis the chain uses for ratification, where abstaining stake is
-  excluded and stake that did not vote is folded into the No side. Actions
-  with an on-chain approval threshold show the threshold as a marker on the
-  bar and a Met or Not met verdict. An "excluded" line under the bar expands
-  to a full-stake breakdown of what the tally counts and what it leaves out.
+  Constitutional Committee). The DRep and SPO rows read "X% yes of the
+  counted stake": the same basis the chain uses for ratification, where
+  abstaining stake is excluded and stake that did not vote is folded into the
+  No side. The Constitutional Committee row counts seats instead and reads
+  "of the counted seats". Actions with an on-chain approval threshold show
+  the threshold as a marker on the bar and a Met or Not met verdict. Where a
+  stake breakdown is available, an "excluded" line under the bar expands to
+  a full-stake breakdown of what the tally counts and what it leaves out.
   Not every body votes on every action: [Governance action
   types](/help/governance-action-types/) lists who votes on what.
 - **Proposer** and **Authors.** Who submitted the action and who signed its
@@ -91,9 +93,12 @@ discussion copy cannot be edited either: what you read is exactly what was
 committed, with a link to the on-chain record. You can reply to a frozen
 rationale like any other post.
 
-If the DRep later changes their vote, the frozen copy does not linger: it is
-replaced by the new rationale, or removed if the DRep did not cross-post
-again.
+If the DRep votes again on DRepTalk with a new rationale, the frozen copy is
+replaced by the new one, or removed if they leave the cross-post box
+unchecked this time. A re-vote without a rationale, or one cast outside
+DRepTalk, leaves the copy in place. When that re-vote switched position, the
+copy carries a note that the author has since changed their vote, with a
+link to their current position.
 
 <a href="https://dreptalk.com/t/withdraw-120-000-000-ada-for-alphagrowth-s-cardano-prime-a59c03bc/?tab=discussion#post-61669166-a308-47dd-bf1b-f53e3daf7f75"><img class="shot" src="/help/shots/ga-frozen.webp" alt="A frozen rationale post in a discussion thread: a DRep's cross-posted vote rationale with Voted Yes and Rationale badges and a frozen notice linking to the on-chain record" width="844" height="290" loading="lazy" /></a>
 
@@ -104,11 +109,14 @@ discussion](https://dreptalk.com/t/withdraw-120-000-000-ada-for-alphagrowth-s-ca
 
 The Votes tab lists every DRep and SPO vote on the action, with a toggle to
 switch between the two bodies. A third **CC** segment appears when the action
-has Constitutional Committee votes. DRep votes are ordered by the DRep's
-current voting power, SPO votes by the newest vote first. Rows with a
-rationale expand in place so you can read the reasoning without leaving the
-page. A vote that links a rationale DRepTalk could not read shows **Rationale
-unavailable**. Above
+has Constitutional Committee votes. DRep votes show the newest first by
+default, and a **Voting power** option sorts them by the DRep's current
+voting power instead. SPO votes are ordered by the newest vote first. Rows
+with a rationale expand in place so you can read the reasoning without
+leaving the page. Rationales of votes cast outside DRepTalk are loaded only
+for DReps with at least 10,000 ada of voting power, so a smaller DRep's
+linked rationale shows **Rationale not loaded**. A vote that links a
+rationale DRepTalk could not read shows **Rationale unavailable**. Above
 the list, a short concentration strip reads how few voters cast half of the
 voted power, the largest voter's share, the combined top 5, and how many of
 the largest voters together held as much power as the threshold required.
@@ -124,15 +132,16 @@ Two markers are worth knowing:
   ratified, but the tally was frozen at ratification. Late votes appear in
   the list and are marked as not counted in the outcome.
 
-<a href="https://dreptalk.com/t/net-change-limit-cardano-treasury-epochs-613-713-7ac0d510/?tab=positions#voter-drep1y2csyxt7u2hl4674pl9cef5lknafaw5nraxvyx033kmd0es3awuv0"><img class="shot" src="/help/shots/ga-votes.webp" alt="A vote row on the Votes tab, expanded to show the DRep's rationale, with a Changed badge, the superseded earlier vote, and a copy-link button" width="840" height="269" loading="lazy" /></a>
+<a href="https://dreptalk.com/t/net-change-limit-cardano-treasury-epochs-613-713-7ac0d510/?tab=positions#voter-drep1y2csyxt7u2hl4674pl9cef5lknafaw5nraxvyx033kmd0es3awuv0"><img class="shot" src="/help/shots/ga-votes.webp" alt="A vote row on the Votes tab, expanded to show the DRep's rationale, with a Changed badge, the superseded earlier vote, and a Share button" width="840" height="269" loading="lazy" /></a>
 
 The row above is a real example. [See this vote live on the action's Votes
 tab](https://dreptalk.com/t/net-change-limit-cardano-treasury-epochs-613-713-7ac0d510/?tab=positions#voter-drep1y2csyxt7u2hl4674pl9cef5lknafaw5nraxvyx033kmd0es3awuv0),
 including the earlier vote it replaced.
 
-Every vote row has a copy-link button, so you can share a link that opens
-the page with exactly that vote expanded and highlighted. Votes with a
-rationale also have their own shareable page. See [Linking to DReps,
+Rows that expand, because they carry a rationale or earlier votes, have a
+**Share** button. For a vote with a rationale it shares the vote's own page,
+otherwise it shares a link that opens this tab at that vote. See [Linking
+to DReps,
 governance actions, and votes](/help/linking/).
 
 ## On-chain Data

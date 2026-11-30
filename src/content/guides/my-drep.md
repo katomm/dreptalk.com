@@ -4,7 +4,7 @@ description: "What the private My DRep page shows delegators: the actions, ratio
 cardLabel: "My DRep"
 category: "Start here"
 order: 7
-updated: 2026-09-18
+updated: 2026-11-30
 faqs:
   - q: "Why does my page say the delegation start is still being looked up?"
     a: "DRepTalk has not read your latest delegation certificate yet, which normally happens within a day. Until then the page shows no figures."
@@ -20,13 +20,13 @@ Every fact on the page is public blockchain data. Signing in does not unlock pri
 
 Every figure on the page counts from one epoch: the epoch of your latest vote-delegation certificate. That is the certificate that set your current delegation, so the page describes the arrangement you are in right now, not an older one.
 
-Re-delegating restarts the clock, including a re-delegation to the same DRep. That is why the page says "since your latest delegation in epoch N" rather than "since you first delegated". The epoch is read once from the on-chain history of your account and refreshed daily for accounts that do not have it yet. Until it is on record, the page shows nothing that would count from it and says so. If several lookups in a row come back empty, with no delegation certificate in the account history, the page stops waiting and says the start is not on record, pointing you to the all-time record on your DRep's profile or, for a default option, listing the most recent decided actions without a window. A lookup that fails to run at all does not count toward this, only one that completes and comes back empty does.
+Switching to a different DRep or default option restarts the clock. Delegating again to the same DRep keeps the start already on record, since your delegation itself did not change. That is why the page says "since your latest delegation in epoch N" rather than "since you first delegated". The epoch is read once from the on-chain history of your account and refreshed daily for accounts that do not have it yet. Until it is on record, the page shows nothing that would count from it and says so. If several lookups in a row come back empty, with no delegation certificate in the account history, the page stops waiting and says the start is not on record, pointing you to the all-time record on your DRep's profile or, for a default option, listing the most recent decided actions without a window. A lookup that fails to run at all does not count toward this, only one that completes and comes back empty does.
 
 ## What the page shows for a DRep delegation
 
 **Participation since then.** The decided governance actions your DRep could have voted on from your start epoch onward, and how many of them carry its vote. An action counts as decided once it was enacted, ratified, expired or closed, and it only enters the basis once at least one DRep voted on it. Actions decided before your start epoch are never counted against your DRep on your behalf.
 
-**Rationale coverage since then.** How many of those votes carry a linked rationale document. Coverage counts the actions your DRep actually voted on, not every eligible action, and it measures whether a rationale is attached, not whether its reasoning convinces you.
+**Rationale coverage since then.** How many of those votes carry a rationale document that DRepTalk could load. Coverage counts the actions your DRep actually voted on, not every eligible action, and it measures whether a readable rationale exists, not whether its reasoning convinces you.
 
 **Vote changes since then.** How often your DRep replaced one of its own votes with a later one on the same action. Changing a vote while an action is still open is normal and allowed. The count is informational, a high number is not a fault and a zero is not a virtue.
 

@@ -4,7 +4,7 @@ description: "Always abstain and always no confidence explained: what each optio
 cardLabel: "Default options"
 category: "Understanding governance"
 order: 91
-updated: 2026-09-18
+updated: 2026-11-30
 faqs:
   - q: "Is always abstain the same as not delegating at all?"
     a: "No. Always abstain is delegated stake that stays out of the yes and no count, and it satisfies the delegation requirement for withdrawing staking rewards."
@@ -30,6 +30,7 @@ It is a standing protest vote: choose it if you believe the current constitution
 
 ## Why they matter for the numbers
 
-Both options hold real voting weight, so they change what it takes for governance actions to pass. A treasury withdrawal, for example, needs a share of the participating stake, and stake parked in always abstain shrinks that pool while stake in always no confidence pushes against every action. The [analytics page](/analytics/#hub-defaults-title) keeps both visible next to the DRep statistics, as their own layer, so you can see how much of Cardano's governance weight sits in defaults rather than with representatives.
+Both options hold real voting weight, so they change what it takes for governance actions to pass. A treasury withdrawal, for example, needs a share of the participating stake, and stake parked in always abstain shrinks that pool while stake in always no confidence pushes against every action except a motion of
+no confidence, which it supports. The [analytics page](/analytics/#hub-defaults-title) keeps both visible next to the DRep statistics, as their own layer, so you can see how much of Cardano's governance weight sits in defaults rather than with representatives.
 
 If you would rather have a person represent you, [find a DRep that matches your views](/match/) or read [delegating your voting power](/help/delegate-to-a-drep/).

@@ -5,7 +5,7 @@ cardLabel: "DRepTalk as an app"
 category: "About DRepTalk"
 order: 8
 featured: true
-updated: 2026-09-18
+updated: 2026-11-30
 ---
 
 You can install DRepTalk as an app on your home screen: it opens in its own
@@ -27,8 +27,8 @@ limitation.
 4. Confirm the name and tap **Add**.
 
 DRepTalk now appears on your home screen like an app and opens in its own
-window. To receive push notifications, open it from there and sign in. On a
-phone there is no wallet extension to sign with, so use
+window. To receive push notifications, open it from there and sign in. The
+installed app has no wallet to sign with, so use
 [Pair a phone or tablet](/help/pair-a-device/): the app shows a code that you
 approve from a computer where you are already signed in. Pair from inside the
 installed app: it keeps its own sign-in. On iOS and iPadOS 17.2 and later your
@@ -57,7 +57,8 @@ Adding to the home screen is optional on Android: push notifications also
 work from the normal browser. If you prefer an app-like window, open the
 browser menu and choose **Add to home screen** (or **Install app**).
 
-Either way, there is no wallet extension on a phone to sign in with, so use
+Either way, the normal browser and the installed app have no wallet to sign
+in with (only your wallet's in-app browser does), so use
 [Pair a phone or tablet](/help/pair-a-device/) to sign in: it shows a code
 that you approve from a computer where you are already signed in. Pair from
 whichever surface you will actually use day to day, the installed app or the

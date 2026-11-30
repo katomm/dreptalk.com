@@ -4,7 +4,7 @@ description: "How moderation works on DRepTalk: community flagging today, with a
 cardLabel: "Moderation"
 category: "About DRepTalk"
 order: 3
-updated: 2026-09-18
+updated: 2026-11-30
 ---
 
 DRepTalk keeps moderation light and transparent. There are no appointed
@@ -26,14 +26,16 @@ silence a discussion.
 ## Hidden is not deleted
 
 Hiding and deleting are different, and the difference is not cosmetic. A
-hidden post is out of sight but still stored, and it comes back unchanged if
-the flags are withdrawn. A deleted post leaves the forum at once, and once 30
+hidden post is out of sight for other readers but still stored. Its author can
+still read it, though not edit it while it is hidden, and it comes back
+unchanged if the flags are withdrawn. A deleted post leaves the forum at once, and once 30
 days have passed its text is erased: the post itself, every earlier version
 of it, and its entry in the search index. Deletion is not a member action:
 only the site operator deletes a post, on request or to deal with abuse. Two
 exceptions happen automatically. A vote rationale cross-posted to a
 discussion is removed on its own when the on-chain vote behind it never
-confirms, and when its author votes again with the cross-post turned off.
+confirms, and when its author votes again on DRepTalk with a new rationale
+and the cross-post turned off.
 
 The 30 days exist so that abusive content can still be dealt with after it
 has been taken down. Anything that has to be kept on record needs to stay

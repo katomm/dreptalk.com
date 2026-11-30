@@ -4,7 +4,7 @@ description: "How to choose a Cardano DRep with the Find your DRep quiz: how que
 cardLabel: "How DRep matching works"
 category: "Start here"
 order: 6
-updated: 2026-09-18
+updated: 2026-11-30
 ---
 
 [Find your DRep](/match/) is a short quiz built entirely from completed
@@ -28,8 +28,8 @@ answers, so only share it with people you are fine seeing them.
 
 ## How questions are selected
 
-The question pool starts from the 100 most recently completed governance
-actions that received at least one DRep vote. Completed means voting has
+The question pool starts from the 100 completed governance actions with the
+latest expiry epochs that received at least one DRep vote. Completed means voting has
 ended, whether the action was ratified, enacted, dropped, expired, or closed. Actions
 still in their voting window are never used, since their outcome and vote
 counts are not final yet.
@@ -58,8 +58,14 @@ question separates DReps who agree from DReps who do not.
 Questions are ordered by that score, from most evenly split to least. Ties
 go to the newer action. To keep the set varied, at most 4 questions may
 share the same governance action type. Up to 10 questions make the final
-set. If fewer than 5 qualifying actions are available, the quiz shows a
-not-enough-data notice instead of a short quiz.
+set. If fewer than 5 qualifying actions are available, or fewer than three
+DReps qualify for results, the quiz shows a not-enough-data notice instead
+of a short quiz.
+
+The numbers on this page are the mainnet values. On the preprod test
+network, where far fewer DReps vote, an action needs only 3 combined Yes and
+No votes, the set holds up to 6 questions, the quiz needs at least 4, and
+the voting power floor is 1,000 ada.
 
 ## Which DReps can appear in results
 

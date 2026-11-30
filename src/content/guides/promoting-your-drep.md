@@ -4,7 +4,7 @@ description: "Practical ways for a Cardano DRep to become more visible: a comple
 cardLabel: "Promoting your DRep"
 category: "For DReps"
 order: 4
-updated: 2026-09-18
+updated: 2026-11-30
 faqs:
   - q: "Can I pay to promote my DRep on DRepTalk?"
     a: "No. There is no paid placement on DRepTalk."
@@ -46,8 +46,12 @@ A vote says what you decided, a rationale says why, and the why is what earns
 trust. Rationales are shown next to your vote on the action page. The rationale
 highlights on the action overview are picked by voting power, two Yes and two
 No, so a well written rationale from a smaller DRep is still found on the
-**Votes** tab and on its own vote page. A few clear sentences beat a long
-essay. [Writing a vote rationale](/help/writing-a-vote-rationale/) covers
+**Votes** tab and on its own vote page. One limit applies: rationales of
+votes cast outside DRepTalk are loaded only for DReps with at least 10,000
+ada of voting power. Below that, the vote shows **Rationale not loaded**,
+with no text and no vote page. A rationale you write when voting on DRepTalk
+is always shown. A few clear sentences beat a long essay. [Writing a vote
+rationale](/help/writing-a-vote-rationale/) covers
 what to include.
 
 ## Be present in the discussions
@@ -67,19 +71,23 @@ Your DRepTalk profile page collects your record in one link: votes, rationales,
 delegator count, badges, and posts. Share it in your social bios and include it
 in the reference links of your on-chain metadata. The page renders a rich
 preview card when the link is shared, so it works as a landing page for anyone
-deciding whether to delegate to you.
+deciding whether to delegate to you. Under **Share your votes** in your
+[drep.link settings](/settings/drep-link/) you find a ready share text for
+your bios and badges for your own website.
 
 ## Link to individual votes and rationales
 
 When you explain one specific decision, link the vote itself rather than your
-whole profile. Every vote you cast with a rationale has its own shareable
-page showing your vote, your full rationale, and a **Delegate** button, and
+whole profile. Every vote with a rationale shown on DRepTalk has its own
+shareable page showing your vote, your full rationale, and a **Delegate**
+button, and
 the link renders a preview card with your vote on it when shared on social
 platforms and in messengers. It is the strongest single link you can post
 after voting: readers see your reasoning first and can act on it in place.
 
-Getting the link takes one click: open the action's **Votes** tab and use
-the copy-link button on your row, or copy the URL from your vote's page. You
+Getting the link takes one click: open the action's **Votes** tab, expand
+your row and use **Share**, which opens your device's share menu or copies
+the link, or copy the URL from your vote's page. You
 can also link any action or profile from a raw on-chain id. [Linking to
 DReps, governance actions, and votes](/help/linking/) shows all the
 patterns, including how a pasted `gov_action1…` id inside a post becomes a

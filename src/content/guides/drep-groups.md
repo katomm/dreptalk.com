@@ -4,7 +4,7 @@ description: "How DRep groups work on DRepTalk: open and permissioned groups, fo
 cardLabel: "DRep groups"
 category: "For DReps"
 order: 7
-updated: 2026-11-10
+updated: 2026-11-30
 faqs:
   - q: "Does a DRep group vote?"
     a: "No. A group records which DReps belong together. Every member votes with their own DRep and their own rationale, and joining or leaving a group changes no delegation."
@@ -101,7 +101,11 @@ founders also sign the founding, without becoming members. After you sign,
 DRepTalk gives you a signing link to share with the other founders.
 
 The profile needs a name, a description and an image (JPG or PNG, up to
-256 KB). A website and a link to the group's charter are optional. A later
+256 KB). A website and a link to the group's charter are optional. A website
+gets the mark **Website verified** once it serves, over HTTPS, a file
+`/.well-known/cardano-drep-groups.json` that lists the group id under the
+network name, for example `{"mainnet": ["<group id>"]}`. The mark confirms
+that the website links back to the group, nothing more. A later
 change of the profile keeps all three required fields. DRepTalk hosts the
 profile document and the founding transaction records its hash, so anyone can
 check that the profile shown is the one the group signed.
@@ -172,7 +176,10 @@ policy in force before the update. The next admission would propose 5 of 6,
 then 6 of 7. Rounding up can raise the share over time, so check the number
 before you continue.
 
-You can untick the update and approve alone. The policy then stays as it was,
+If your key may also approve on its own, you can untick the update and approve
+alone. A key that is in the management policy but not in a separate admission
+policy may approve only together with the update, and the form says so. When
+you approve alone, the policy stays as it was,
 and the group page shows a notice to members and admins in permissioned groups:
 "The group is still managed by: Alice, Bob, Carol, Dave. Members not in the
 policy: Erin." Its **Update the policy** button starts an update with every
@@ -226,7 +233,7 @@ it again from the current state.
 
 ## Cancel, and cancel for real
 
-The person who started an action can **cancel the signing link**. That stops
+The person who started an action can use **Cancel this signing link**. That stops
 the link on DRepTalk. Signatures that were already handed out stay usable until
 the 48 hours have passed, so someone holding a fully signed copy could still
 submit it. For that reason a cancelled management action keeps the group's
@@ -276,7 +283,8 @@ then update its policy to keys of active members.
 
 ## Notifications
 
-Under **DRep groups** in your notification settings, DRepTalk sends join
+Under **DRep groups** in the **As a DRep** section of your notification
+settings, DRepTalk sends join
 requests to the admins in a group's admission policy and signature requests to
 every selected signer except the person who started the action, by browser push
 or Telegram. The setting is on by default.

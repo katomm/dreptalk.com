@@ -8,7 +8,7 @@ faqs:
   - q: "What is a CIP-179 survey?"
     a: "A poll published on the Cardano chain. Its rules and every answer are on chain, so anyone can read and count them."
   - q: "Why do only some surveys appear on DRepTalk?"
-    a: "Every survey a governance action discussed here links shows up on that action's page. Only surveys that DReps may answer also get a thread of their own."
+    a: "A survey that a governance action discussed here links shows up on that action's page when its definition is valid and any encryption it uses is one the site can decrypt. Only surveys that DReps may answer also get a thread of their own."
   - q: "Does DRepTalk show the result of a survey?"
     a: "No. The survey card shows an informational tally under the generic CIP-179 rules, which is a reading and not a result."
   - q: "What does answering put on chain?"
@@ -16,8 +16,8 @@ faqs:
   - q: "Can I change my answer?"
     a: "Yes, while the survey is open. The new answer replaces the old one and costs another network fee."
   - q: "Can I answer after the closing epoch?"
-    a: "No. A late response is not counted, although the network fee is still spent."
-updated: 2026-10-28
+    a: "No. Once the closing epoch has passed, the answer form is gone. A response that still arrives late, for example one confirmed after the deadline, is not counted, although the network fee is spent."
+updated: 2026-11-30
 ---
 
 [CIP-179](https://github.com/cardano-foundation/CIPs/tree/master/CIP-0179) puts
@@ -47,7 +47,8 @@ That last condition is what keeps the category useful. The Surveys category
 lists the surveys attached to proposals under discussion here, not every survey
 that exists on the chain.
 
-Whatever its roles, a linked survey also shows as a banner at the top of the
+Whatever its roles, a linked survey with a valid definition and readable
+encryption also shows as a banner at the top of the
 governance action that links it, on every tab. For a survey DReps may answer the
 banner leads to its thread. A survey meant for others, SPOs or anyone with a
 Cardano key, gets no thread here, so its banner leads to the survey's own site
@@ -86,14 +87,17 @@ You can answer again while the survey is open. The later response replaces the
 earlier one in full, so it does not add to the participation count, and it costs
 another network fee.
 
-Answers are accepted through the closing epoch, inclusive. A response that
-arrives after that is not counted, although the transaction is still built and
-the fee still spent, so answer while the card still shows the survey as open.
+Answers are accepted through the closing epoch, inclusive. After that the card
+shows the survey as closed and no longer offers the form. A response that still
+arrives late, for example one confirmed after the deadline or sent from another
+tool, is not counted, although the fee is spent, so answer while the card still
+shows the survey as open.
 
 Once submitted you get the transaction hash with a link to an explorer. The
 figures on the page do not move on their own. They change after the index has
 seen your transaction and the next mirror run has picked it up, so reload the
-page a few minutes later.
+page a few minutes later. When the data line says the source read only part of
+the records, the counts may be low even on a fresh snapshot.
 
 ## Answering is not voting
 

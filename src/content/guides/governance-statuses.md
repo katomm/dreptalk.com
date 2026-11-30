@@ -4,13 +4,13 @@ description: "What each Cardano governance action status label means: active, ra
 cardLabel: "Governance action statuses"
 category: "Understanding governance"
 order: 3
-updated: 2026-08-02
+updated: 2026-11-30
 ---
 
 Each governance action carries a status label derived from its on-chain lifecycle.
 The labels differ by action type: enactable actions can be ratified and enacted, while
-info actions only signal and never enact. All values are synced on a schedule and shown
-with an "as of" time (see [data freshness](/help/data-freshness/)).
+info actions only signal and never enact. All values are synced on a schedule, and the
+tallies show an "as of" time (see [data freshness](/help/data-freshness/)).
 
 ## While we are catching up
 
@@ -20,7 +20,7 @@ Our own sync state, not on-chain.
 
 ## Enactable actions
 
-Treasury withdrawals, parameter changes, new constitution, new committee, hard-fork initiation.
+Treasury withdrawals, parameter changes, new constitution, new committee, motions of no confidence, hard-fork initiation.
 
 **Active:** Voting is open. The action has not been decided yet.
 

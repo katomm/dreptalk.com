@@ -4,7 +4,7 @@ description: "Who can sign in to DRepTalk and with which Cardano keys: DReps (CI
 cardLabel: "Signing in"
 category: "Start here"
 order: 4
-updated: 2026-09-18
+updated: 2026-11-30
 ---
 
 DRepTalk has no passwords and no accounts to create. You sign in with your Cardano
@@ -29,7 +29,9 @@ capable wallet extension: Brave users should install one of the wallets above.
 You sign with your **DRep key**.
 We derive your DRep ID from that signature and confirm on-chain that it belongs to a
 registered, active DRep. If your wallet is not yet a registered DRep, you can
-[register as a DRep](/register-drep/) first.
+[register as a DRep](/register-drep/) first. One exception: a retired or
+inactive DRep key that belongs to an active DRep group can still sign in, but
+only to sign that group's actions.
 
 <img class="shot" src="/help/shots/signin-drep.webp" alt="The sign-in screen with the DRep role selected: connected wallet, the sign-in methods, and the multisig / script DRep toggle" width="650" height="510" loading="lazy" />
 
@@ -83,13 +85,16 @@ above. Signing in also records when your delegation started and unlocks the priv
 
 ## On a phone or tablet
 
-Mobile browsers have no wallet extension, so there is nothing there to sign
-the challenge with. Instead, sign in on a computer first, then pair the
+A regular mobile browser has no wallet extension, so there is nothing there
+to sign the challenge with, unless you open DRepTalk in your wallet's in-app
+browser. Otherwise, sign in on a computer first, then pair the
 phone: the phone shows a short code, and you approve that code on the
 computer. See [Pair a phone or tablet](/help/pair-a-device/).
 
-A paired device is a normal signed-in device: it can read, post and comment,
-and it can receive push notifications. Voting still needs a wallet
+A paired device is a normal signed-in device with the rights of the role you
+signed in with: a writer role can post and comment from it, a delegator
+session stays read-only, and every paired device can receive push
+notifications. Voting still needs a wallet
 signature, and a paired session has no wallet to sign with. A phone can vote
 when you open DRepTalk inside your wallet's in-app browser, otherwise votes are
 cast from a computer.

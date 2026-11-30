@@ -4,7 +4,7 @@ description: "Share a draft governance action with DReps on DRepTalk, collect fe
 cardLabel: "Feedback on a proposal"
 category: "Understanding governance"
 order: 6
-updated: 2026-09-18
+updated: 2026-11-30
 faqs:
   - q: "Can I get feedback on a Cardano governance action before I submit it?"
     a: "Yes. Open a thread in Proposal Drafts, and anyone with a governance role can reply before anything is on-chain."
@@ -58,7 +58,9 @@ reply. Not sure which action type fits? See
 
 ## Connect the draft to your governance action
 
-When you are ready to submit, add the link to your draft thread to the
+If you [submit the action on DRepTalk](/help/submit-a-governance-action/), pick
+your draft under **Link a Proposal Draft** in the form. DRepTalk adds it as a
+reference for you. With another tool, add the link to your draft thread to the
 references of the action's metadata document. They sit inside `body`, as
 CIP-108 describes, next to the title, abstract and rationale:
 
@@ -103,8 +105,9 @@ reference the same draft. Both actions appear on it.
 
 The references are free text, so anyone can put your draft's link into their
 own action. As the draft's author you see **Not your action? Unlink** next to
-each connected action. Unlinking detaches that action permanently, and the
-draft reopens once no connected action remains.
+each connected action. For a draft you opened as a co-proposer, that needs the
+same mandate to be still active. Unlinking detaches that action permanently,
+and the draft reopens once no connected action remains.
 
 ## Related
 

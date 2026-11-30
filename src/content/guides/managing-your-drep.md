@@ -4,7 +4,7 @@ description: "How to register as a Cardano DRep, change your on-chain metadata (
 cardLabel: "Managing your DRep"
 category: "For DReps"
 order: 1
-updated: 2026-09-25
+updated: 2026-11-30
 faqs:
   - q: "How do I register as a DRep on Cardano?"
     a: "Use Register as a DRep with a CIP-95 capable wallet. It locks a refundable 500 ada deposit plus a network fee."
@@ -55,7 +55,8 @@ DRepTalk with the next metadata re-read, which runs every six hours.
 ## Your drep.link
 
 Every DRep with a name in its metadata gets a short link to its DRepTalk
-profile, like `drep.link/yourname`. Share it in your bio, your posts or your
+profile, like `drep.link/yourname`, as long as that name makes a valid handle
+that nobody else holds yet. Share it in your bio, your posts or your
 slides. It is built from your name when you first appear with one, and it keeps
 working when you rename yourself later.
 
