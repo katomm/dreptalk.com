@@ -4,7 +4,7 @@
 
 import { describe, it, expect } from 'vitest';
 import type { VotingProcedures, GovernanceAction } from '@evolution-sdk/evolution';
-import { Anchor, Url } from '@evolution-sdk/evolution';
+import { Anchor, Url, VotingProcedures as VP } from '@evolution-sdk/evolution';
 import { METADATA_LABEL } from 'cip-179';
 import {
   buildRegisterDrepParts,
@@ -16,6 +16,7 @@ import {
   queueDelegateVotesOps,
   buildGovActionId,
   queueVotesOps,
+  sortVotesCanonically,
   castDRepVotes,
   queueSurveyResponseOps,
 } from './drepTx.js';
@@ -301,6 +302,46 @@ describe('queueVotesOps (multi-vote)', () => {
   it('rejects an empty vote list', () => {
     const { stub } = makeStub();
     expect(() => queueVotesOps(stub, { drepKeyHash, votes: [] })).toThrow();
+  });
+
+  it('encodes the gov action keys in canonical CBOR order regardless of input order', () => {
+    // Two real mainnet actions, in the out-of-order sequence a wallet rejected.
+    const late = buildGovActionId('b00571244ed277b36ca18a5b9bfffb87e098e803600d199ea7885cfc0d1f7f37#0');
+    const early = buildGovActionId('0d9a034453e6629bec902c7415452bdd65425d1fb33196dbda1d26b28bfa7955#0');
+    const { stub, calls } = makeStub();
+    queueVotesOps(stub, {
+      drepKeyHash,
+      votes: [
+        { govActionId: late, vote: 'no', anchor: null },
+        { govActionId: early, vote: 'no', anchor: null },
+      ],
+    });
+    const voteArg = calls.vote[0] as { votingProcedures: VotingProcedures.VotingProcedures };
+    const hex = VP.toCBORHex(voteArg.votingProcedures);
+    expect(hex.indexOf('0d9a0344')).toBeGreaterThan(-1);
+    expect(hex.indexOf('0d9a0344')).toBeLessThan(hex.indexOf('b0057124'));
+  });
+});
+
+describe('sortVotesCanonically', () => {
+  const v = (key: string) => ({ govActionId: buildGovActionId(key) });
+  const keys = (list: Array<{ govActionId: GovernanceAction.GovActionId }>) =>
+    list.map((x) => `${bytesToHex(x.govActionId.transactionId.hash).slice(0, 2)}#${x.govActionId.govActionIndex}`);
+
+  it('orders by tx hash bytes, then index', () => {
+    const sorted = sortVotesCanonically([v(`${'b'.repeat(64)}#0`), v(`${'a'.repeat(64)}#3`), v(`${'a'.repeat(64)}#1`)]);
+    expect(keys(sorted)).toEqual(['aa#1', 'aa#3', 'bb#0']);
+  });
+
+  it('puts keys with a shorter index encoding first', () => {
+    const sorted = sortVotesCanonically([v(`${'0'.repeat(64)}#24`), v(`${'f'.repeat(64)}#0`)]);
+    expect(keys(sorted)).toEqual(['ff#0', '00#24']);
+  });
+
+  it('leaves the input array untouched', () => {
+    const input = [v(`${'b'.repeat(64)}#0`), v(`${'a'.repeat(64)}#0`)];
+    sortVotesCanonically(input);
+    expect(keys(input)).toEqual(['bb#0', 'aa#0']);
   });
 });
 

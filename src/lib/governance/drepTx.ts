@@ -316,6 +316,39 @@ function voteValue(vote: 'yes' | 'no' | 'abstain') {
   return vote === 'yes' ? VotingProcedures.yes() : vote === 'no' ? VotingProcedures.no() : VotingProcedures.abstain();
 }
 
+/** Byte length of a CBOR unsigned integer head for `n`. */
+function cborUintLength(n: bigint): number {
+  if (n < 24n) return 1;
+  if (n < 0x100n) return 2;
+  if (n < 0x10000n) return 3;
+  if (n < 0x100000000n) return 5;
+  return 9;
+}
+
+/**
+ * Orders votes the way their GovActionId keys must appear in a canonical CBOR
+ * map (RFC 7049 section 3.9: shorter encoded key first, then bytewise). The
+ * SDK encodes the map in insertion order, and wallets and hardware signers
+ * (CIP-21) that require canonical CBOR refuse to sign a voting_procedures
+ * map whose keys are out of canonical order. A key
+ * encodes as [bytes32 txHash, uint index], so only the index head can change
+ * its length, and with equal lengths the txHash bytes decide, then the index.
+ */
+export function sortVotesCanonically<T extends { govActionId: GovernanceAction.GovActionId }>(votes: T[]): T[] {
+  return [...votes].sort((x, y) => {
+    const a = x.govActionId;
+    const b = y.govActionId;
+    const lenDiff = cborUintLength(a.govActionIndex) - cborUintLength(b.govActionIndex);
+    if (lenDiff !== 0) return lenDiff;
+    const ha = a.transactionId.hash;
+    const hb = b.transactionId.hash;
+    for (let i = 0; i < ha.length; i++) {
+      if (ha[i] !== hb[i]) return ha[i] - hb[i];
+    }
+    return a.govActionIndex < b.govActionIndex ? -1 : a.govActionIndex > b.govActionIndex ? 1 : 0;
+  });
+}
+
 /**
  * Queues one voting-procedures op carrying ALL of this DRep's votes, the
  * DRep-key required signer, and the CIP-20 attribution tag. All votes MUST go
@@ -342,7 +375,7 @@ export function queueVotesOps(
   });
   const votingProcedures = VotingProcedures.multiVote(
     voter,
-    parts.votes.map((v): [GovernanceAction.GovActionId, VotingProcedures.VotingProcedure] => [
+    sortVotesCanonically(parts.votes).map((v): [GovernanceAction.GovActionId, VotingProcedures.VotingProcedure] => [
       v.govActionId,
       new VotingProcedures.VotingProcedure({ vote: voteValue(v.vote), anchor: v.anchor }),
     ]),
