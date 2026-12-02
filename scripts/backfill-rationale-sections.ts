@@ -7,10 +7,11 @@
 // be fetched or verified any more keeps its stored text. It never writes to D1
 // itself: it prints a report and writes a SQL file to apply by hand. Usage:
 //   npm run rationale-sections:backfill -- --network preprod|mainnet --out <dir> [--limit N]
-// Set PINATA_GATEWAY_URL and PINATA_GATEWAY_KEY to read IPFS anchors through the
-// dedicated gateway first, as the sync does.
+// PINATA_GATEWAY_URL and PINATA_GATEWAY_KEY (environment, else --dev-vars <path>,
+// default .dev.vars) read IPFS anchors through the dedicated gateway first, as
+// the sync does.
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { dedicatedGatewayFromEnv, fetchAnchorDoc } from '../src/lib/governance/metadata.js';
@@ -25,6 +26,7 @@ const { values } = parseArgs({
     out: { type: 'string' },
     limit: { type: 'string' },
     concurrency: { type: 'string' },
+    'dev-vars': { type: 'string' },
   },
 });
 const network = values.network;
@@ -62,7 +64,17 @@ const raw = execFileSync('npx', ['wrangler', ...wranglerArgs, '--command', sql],
 });
 const rows = JSON.parse(raw)[0].results as Row[];
 
-const gateway = dedicatedGatewayFromEnv(process.env.PINATA_GATEWAY_URL, process.env.PINATA_GATEWAY_KEY);
+// The gateway pair comes from the environment, else from a .dev.vars file.
+function devVar(name: string): string | undefined {
+  if (process.env[name]) return process.env[name];
+  if (!existsSync(values['dev-vars'] ?? '.dev.vars')) return undefined;
+  const line = readFileSync(values['dev-vars'] ?? '.dev.vars', 'utf8')
+    .split('\n')
+    .find((l) => l.startsWith(`${name}=`));
+  return line?.slice(name.length + 1).trim().replace(/^"(.*)"$/, '$1') || undefined;
+}
+const gateway = dedicatedGatewayFromEnv(devVar('PINATA_GATEWAY_URL'), devVar('PINATA_GATEWAY_KEY'));
+console.error(gateway ? 'Dedicated gateway: on' : 'Dedicated gateway: off, public gateways only');
 const DISCUSSIONS = ['precedentDiscussion', 'counterargumentDiscussion'] as const;
 
 /** The document as the previous extractor saw it: without the two discussions. */
