@@ -127,11 +127,17 @@ describe('onchainOldValuesJson', () => {
   const row = { optimal_pool_count: 400 };
   it('keeps the current parameters for an active change and other types', () => {
     expect(onchainOldValuesJson('ParameterChange', 'active', null, rawJson)).toBe(rawJson);
-    expect(onchainOldValuesJson('HardForkInitiation', 'enacted', null, rawJson)).toBe(rawJson);
+    expect(onchainOldValuesJson('HardForkInitiation', 'active', null, rawJson)).toBe(rawJson);
+    expect(onchainOldValuesJson('TreasuryWithdrawals', 'enacted', null, rawJson)).toBe(rawJson);
   });
   it('uses the basis row for a decided change, or nothing', () => {
     expect(onchainOldValuesJson('ParameterChange', 'enacted', row, rawJson)).toBe(JSON.stringify(row));
     expect(onchainOldValuesJson('ParameterChange', 'enacted', null, rawJson)).toBeNull();
+  });
+  it('uses the basis row for a decided hard fork, or nothing', () => {
+    const before = { protocol_major: 9, protocol_minor: 0 };
+    expect(onchainOldValuesJson('HardForkInitiation', 'enacted', before, '{"protocol_major":10}')).toBe(JSON.stringify(before));
+    expect(onchainOldValuesJson('HardForkInitiation', 'enacted', null, '{"protocol_major":10}')).toBeNull();
   });
 });
 
@@ -143,7 +149,8 @@ describe('inForceRow', () => {
   });
   it('parses the current parameters for an active change and other types', () => {
     expect(inForceRow('ParameterChange', 'active', '{"a":1}', row)).toEqual({ a: 1 });
-    expect(inForceRow('HardForkInitiation', 'enacted', '{"a":1}', row)).toEqual({ a: 1 });
+    expect(inForceRow('HardForkInitiation', 'active', '{"a":1}', row)).toEqual({ a: 1 });
+    expect(inForceRow('TreasuryWithdrawals', 'enacted', '{"a":1}', row)).toEqual({ a: 1 });
   });
   it('treats a pending ParameterChange like an active one', () => {
     expect(inForceRow('ParameterChange', 'pending', '{"a":1}', null)).toEqual({ a: 1 });

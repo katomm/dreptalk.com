@@ -217,6 +217,13 @@ describe('decodeOnchainChanges', () => {
     expect(decodeOnchainChanges(p, EP, 'preprod')).toEqual({ kind: 'hardfork', fromVersion: '10.0', toVersion: '11.0' });
   });
 
+  it('reads the old version from a logged parameter row, where whole numbers are digit strings', () => {
+    const p = JSON.stringify({ tag: 'HardForkInitiation', contents: [null, { major: 10, minor: 0 }] });
+    const logged = JSON.stringify({ protocol_major: '9', protocol_minor: '0' });
+    expect(decodeOnchainChanges(p, logged, 'preprod')).toEqual({ kind: 'hardfork', fromVersion: '9.0', toVersion: '10.0' });
+    expect(decodeOnchainChanges(p, null, 'preprod')).toEqual({ kind: 'hardfork', fromVersion: null, toVersion: '10.0' });
+  });
+
   it('decodes a TreasuryWithdrawals with total', () => {
     const p = JSON.stringify({
       tag: 'TreasuryWithdrawals',

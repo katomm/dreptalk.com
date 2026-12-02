@@ -277,6 +277,8 @@ const compareSlug = tab === 'history' ? Astro.url.searchParams.get('compare') : 
 // Parameters in force for a decided ParameterChange come from the log as of the
 // action's basis epoch, never from the current epoch. Overview only.
 const isParamChange = tab === 'overview' && govAction?.type === 'ParameterChange';
+// A decided hard fork reads the protocol version it replaced from the same log.
+const isHardFork = tab === 'overview' && govAction?.type === 'HardForkInitiation';
 const basis = govAction ? basisEpoch(govAction) : null;
 
 // Round two. Every promise starts here, the single awaitAll settles them all.
@@ -434,7 +436,7 @@ const round2 = await awaitAll({
   // path to pass. Only while the action is open, ratifies against a threshold, has
   // the DRep stake buckets the card needs and is not already above its threshold.
   passCandidates: db && govAction && needsPassCandidates(govAction) ? listPassCandidates(db, govAction.id) : Promise.resolve(null),
-  basisData: db && isParamChange && basis !== null ? loadBasisData(db, basis) : Promise.resolve(null),
+  basisData: db && (isParamChange || isHardFork) && basis !== null ? loadBasisData(db, basis) : Promise.resolve(null),
   // Committee member names for the Overview's "On-chain changes" block, only
   // for the action types whose payload adds or removes members.
   committeeNameRows:
