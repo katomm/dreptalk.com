@@ -1,7 +1,7 @@
 /// <reference types="@cloudflare/workers-types" />
 // CC-only vote-meta ingestion: for constitutional-committee votes that carry an
-// anchor but have no stored rationale yet, fetch the anchor once and store both
-// the rendered rationale (action_rationale, read by the Positions tab), the
+// anchor but have no stored rationale yet, fetch the anchor once and store the
+// rendered rationale (action_rationale, read by the Positions tab), the
 // member's internal vote when the document states one, and the member's
 // self-declared name (cc_member_name). CC votes are excluded from the
 // DRep rationale queue (power-gated, role='DRep'), so they need their own pass.

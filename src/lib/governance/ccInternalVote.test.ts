@@ -14,6 +14,10 @@ describe('internalVoteFromDoc', () => {
     const doc = { body: { internalVote: { constitutional: '5', unconstitutional: -1, abstain: 1.5, didNotVote: 1000 } } };
     expect(internalVoteFromDoc(doc)).toBeNull();
   });
+  it('returns null when one count is unreadable, never a partial count', () => {
+    const doc = { body: { internalVote: { constitutional: 3, unconstitutional: '2' } } };
+    expect(internalVoteFromDoc(doc)).toBeNull();
+  });
   it('returns null when the document states no internal vote', () => {
     expect(internalVoteFromDoc({ body: { summary: 'S.' } })).toBeNull();
     expect(internalVoteFromDoc({ body: { internalVote: { constitutional: 0, unconstitutional: 0 } } })).toBeNull();

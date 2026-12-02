@@ -1,7 +1,8 @@
 // The internal vote of a committee member: CIP-136 body.internalVote, the count
 // of how the people behind one seat voted. Pure, no I/O. The document is
-// untrusted, so only whole numbers in a sane range are kept. againstVote is not
-// read: the CIP words it unclearly and real documents leave it at zero.
+// untrusted, so a count is kept only when every number it states is a whole
+// number in a sane range: a partial count would read as the full one. againstVote
+// is not read: the CIP words it unclearly and real documents leave it at zero.
 import { jsonLdValue } from './metadata.js';
 
 export interface CcInternalVote {
@@ -24,20 +25,22 @@ function asRecord(v: unknown): Record<string, unknown> {
   return v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
 }
 
-function count(v: unknown): number {
+/** One count: 0 when the field is absent, null when it holds anything but a whole number in range. */
+function count(v: unknown): number | null {
   const u = jsonLdValue(v);
-  return typeof u === 'number' && Number.isInteger(u) && u > 0 && u <= MAX_COUNT ? u : 0;
+  if (u == null) return 0;
+  return typeof u === 'number' && Number.isInteger(u) && u >= 0 && u <= MAX_COUNT ? u : null;
 }
 
-/** The counts in an internalVote object, or null when none is above zero. */
+/** The counts in an internalVote object, or null when none is above zero or one is unreadable. */
 function countsFrom(v: unknown): CcInternalVote | null {
   const iv = asRecord(v);
-  const out = {
-    constitutional: count(iv.constitutional),
-    unconstitutional: count(iv.unconstitutional),
-    abstain: count(iv.abstain),
-    didNotVote: count(iv.didNotVote),
-  };
+  const constitutional = count(iv.constitutional);
+  const unconstitutional = count(iv.unconstitutional);
+  const abstain = count(iv.abstain);
+  const didNotVote = count(iv.didNotVote);
+  if (constitutional == null || unconstitutional == null || abstain == null || didNotVote == null) return null;
+  const out = { constitutional, unconstitutional, abstain, didNotVote };
   return FIELDS.some(([key]) => out[key] > 0) ? out : null;
 }
 
