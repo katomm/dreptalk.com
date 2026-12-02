@@ -286,7 +286,7 @@ const selfDelta = selfDrep ? computeVotingPowerDelta(selfDrep.votingPowerSnapsho
 
 {/* wide: all four primary-nav destinations share the wide shell, so the content
     column keeps one width while moving through the main nav. */}
-<Layout title="Cardano DReps - Delegate Representatives - DRepTalk" description={metaDescription} ogImage="/og-dreps.jpg" wide>
+<Layout title="Cardano DRep list: every DRep with voting record - DRepTalk" description={metaDescription} ogImage="/og-dreps.jpg" wide>
   <SortPrefRestore storageKey="dreptalk:dreps-sort" sorts={DREP_LIST_SORTS.map((s) => s.mode)} defaultSort={DEFAULT_DREP_LIST_SORT} />
   <div class="dreps-head">
     <h1>DReps</h1>
