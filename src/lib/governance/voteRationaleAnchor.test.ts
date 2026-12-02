@@ -62,8 +62,8 @@ describe('extractVoteRationaleComment', () => {
     });
     expect(text).toBe('S.\n\nR.\n\nP.\n\nA.\n\nC.');
   });
-  it('leaves out a discussion that only says None, N/A or NA', () => {
-    for (const none of ['None', 'N/A', 'NA']) {
+  it('leaves out a discussion that only says None, N/A, NA or a dash', () => {
+    for (const none of ['None', 'N/A', 'NA', '-', '--']) {
       const body = { summary: 'S.', precedentDiscussion: none, conclusion: 'C.' };
       expect(extractVoteRationaleComment({ body })).toBe('S.\n\nC.');
     }
