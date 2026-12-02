@@ -699,7 +699,7 @@ describe('SubmitGovAction', () => {
       submitGovActionMock.mockResolvedValue({ txHash: 'f'.repeat(64) });
       await submitAndReachSuccess();
 
-      expect(screen.getByText(/at the latest at the start of epoch 507/)).toBeTruthy();
+      expect(screen.getByText(/at the latest at the start of epoch 508/)).toBeTruthy();
       expect(screen.getByText(/the ledger sends the deposit to the treasury instead/)).toBeTruthy();
     });
 
