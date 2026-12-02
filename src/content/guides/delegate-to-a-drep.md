@@ -1,15 +1,16 @@
 ---
-title: "How to delegate your voting power to a Cardano DRep"
-description: "How any ada holder hands their Cardano voting power to a DRep, what Abstain and No Confidence mean, and how to switch DReps later."
+title: "Cardano voting power delegation: how to delegate to a DRep"
+description: "How ada holders delegate Cardano voting power to a DRep in their wallet or on DRepTalk, why it is needed to withdraw staking rewards, and how to switch later."
 cardLabel: "Delegating to a DRep"
 category: "Start here"
 order: 2
-updated: 2026-11-30
+updated: 2026-12-02
 ---
 
 Every ada holder on Cardano has voting power in the governance system. If you
 do not want to vote yourself, you can hand that power to a DRep (delegated
-representative) who will vote on your behalf. This guide explains how
+representative) who will vote on your behalf. This step is called voting power
+delegation. This guide explains how
 delegation works, how to choose a DRep, and what your options are if you
 prefer not to delegate to a specific person.
 
@@ -100,11 +101,24 @@ transaction.
 
 **In your wallet:**
 
-1. Open the governance or voting section of your wallet (Lace, Eternl, and
-   Typhon all have one).
+1. Open the governance or voting section of your wallet (Lace, Eternl, Yoroi
+   and Typhon all have one).
 2. Find the DRep you want to delegate to. You can search by DRep ID, which
    you can copy from their profile on the [DRep directory](/dreps/).
 3. Select the DRep and confirm the delegation transaction.
+
+## Why your wallet asks for a DRep before withdrawing rewards
+
+Since the Plomin hard fork in January 2025, a wallet can only withdraw staking
+rewards if its stake key has a voting power delegation. Rewards keep
+accumulating either way, only the withdrawal is blocked. If you try without a
+delegation, the transaction fails, and some wallets show the ledger error
+`ConwayWdrlNotDelegatedToDRep`.
+
+Any of the three choices satisfies the rule: a specific DRep, Always Abstain or
+No Confidence. Delegate once, and the withdrawal works from then on. A proposal
+to drop this requirement exists as CIP-0181, but until a hard fork includes it,
+the rule applies.
 
 ## Abstain and No Confidence
 
