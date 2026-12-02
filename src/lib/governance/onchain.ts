@@ -437,9 +437,9 @@ function decodeParams(contents: unknown[], ep: Record<string, unknown>): Onchain
 function decodeHardFork(contents: unknown[], ep: Record<string, unknown>): OnchainChanges {
   const ver = findObjByKey<{ major: number; minor?: number }>(contents, 'major');
   const toVersion = ver ? `${ver.major}.${ver.minor ?? 0}` : '';
-  const maj = ep.protocol_major;
-  const fromVersion =
-    typeof maj === 'number' ? `${maj}.${typeof ep.protocol_minor === 'number' ? ep.protocol_minor : 0}` : null;
+  // A row rebuilt from the parameter log holds whole numbers as digit strings.
+  const maj = wholeAmount(ep.protocol_major);
+  const fromVersion = maj !== null ? `${maj}.${wholeAmount(ep.protocol_minor) ?? '0'}` : null;
   return { kind: 'hardfork', fromVersion, toVersion };
 }
 
