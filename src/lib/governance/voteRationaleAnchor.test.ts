@@ -50,6 +50,24 @@ describe('extractVoteRationaleComment', () => {
     expect(text).toContain('Summary.');
     expect(text).toContain('Statement.');
   });
+  it('adds the precedent and counterargument discussions before the conclusion', () => {
+    const text = extractVoteRationaleComment({
+      body: {
+        summary: 'S.',
+        rationaleStatement: 'R.',
+        precedentDiscussion: 'P.',
+        counterargumentDiscussion: 'A.',
+        conclusion: 'C.',
+      },
+    });
+    expect(text).toBe('S.\n\nR.\n\nP.\n\nA.\n\nC.');
+  });
+  it('leaves out a discussion that only says None, N/A or NA', () => {
+    for (const none of ['None', 'N/A', 'NA']) {
+      const body = { summary: 'S.', precedentDiscussion: none, conclusion: 'C.' };
+      expect(extractVoteRationaleComment({ body })).toBe('S.\n\nC.');
+    }
+  });
   it('ignores a non-string @value', () => {
     expect(extractVoteRationaleComment({ body: { comment: { '@value': 7 } } })).toBeNull();
   });
