@@ -572,6 +572,14 @@ describe('parameterChangeScope', () => {
     });
   });
 
+  it('counts the execution unit and collateral input limits toward the network group', () => {
+    // CIP-1694 lists all three in the network group, only the block limit is security-relevant.
+    const units = { memory: 16_500_000, steps: 10_000_000_000 };
+    expect(parameterChangeScope(pc({ maxTxExecutionUnits: units }))).toEqual({ groups: ['network'], touchesSecurity: false });
+    expect(parameterChangeScope(pc({ maxBlockExecutionUnits: units }))).toEqual({ groups: ['network'], touchesSecurity: true });
+    expect(parameterChangeScope(pc({ maxCollateralInputs: 3 }))).toEqual({ groups: ['network'], touchesSecurity: false });
+  });
+
   it('collects every touched group; security is true if any parameter qualifies', () => {
     const s = parameterChangeScope(pc({ committeeMinSize: 5, maxTxSize: 16384 }))!;
     expect([...s.groups].sort()).toEqual(['governance', 'network']);
