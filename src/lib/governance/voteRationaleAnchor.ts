@@ -31,7 +31,7 @@ function textField(v: unknown): string | null {
   return typeof u === 'string' && u.trim().length > 0 ? u : null;
 }
 
-const NO_DISCUSSION = /^(?:none|n\/?a)\.?$/i;
+const NO_DISCUSSION = /^(?:none|n\/?a|-+)\.?$/i;
 
 /** A discussion field, or null when it is missing or only says there is none. */
 function discussionField(v: unknown): string | null {
