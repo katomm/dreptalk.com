@@ -39,6 +39,7 @@ function govCtx(
       ? { groupId: 'grp', jwt: 'jwt', otherNetworkKoios: { anchoredHashes: async () => new Set<string>() } }
       : null,
     site: opts.site ? { fetch: async () => new Response() } : null,
+    contractNamesKoios: {} as GovernanceSyncContext['contractNamesKoios'],
   };
 }
 
@@ -140,6 +141,14 @@ describe('governancePhases', () => {
     expect(activePhaseNames(governancePhases, govCtx(true))).not.toContain('pin-gc');
     expect(activePhaseNames(governancePhases, govCtx(false, { pinGc: true }))).not.toContain('pin-gc');
     expect(activePhaseNames(governancePhases, govCtx(true, { pinGc: true }))).toContain('pin-gc');
+  });
+
+  it('checks treasury contract names on every tick, before drep-groups', () => {
+    for (const heavy of [true, false]) {
+      const names = activePhaseNames(governancePhases, govCtx(heavy, { network: 'mainnet' }));
+      expect(names).toContain('treasury-contract-names');
+      expectBefore(names, 'treasury-contract-names', 'drep-groups');
+    }
   });
 
   it('runs drep-groups last on every tick where groups run', () => {

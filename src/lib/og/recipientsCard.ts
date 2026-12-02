@@ -4,9 +4,10 @@
 // (render them) and the pages (version their og:image URL by the whole model),
 // so a label correction alone gives a new URL. The runway is never on a card.
 import { formatAda, formatAdaCompact } from '../format/ada.js';
+import type { StoredContractName } from '../db/treasuryContractNames.js';
 import type { AddressLabel } from '../treasury/labels.js';
 import { yearRows, type RecipientSummary } from '../treasury/recipients.js';
-import { addressName, pctText, type RecipientsPageData } from '../treasury/recipientsPage.js';
+import { addressName, pctText, shortAddress, type RecipientsPageData } from '../treasury/recipientsPage.js';
 import { accentForType } from './theme.js';
 
 // Light-theme values of the segment colors (satori cannot read CSS variables).
@@ -23,7 +24,7 @@ export interface RecipientsCardModel {
 
 export function recipientsCardModel(d: RecipientsPageData): RecipientsCardModel {
   const segments = d.segments.map((s, i) => ({
-    label: s.summary ? addressName(s.summary, d.labels.get(s.id) ?? null) : `${s.folded} other addresses`,
+    label: s.summary ? addressName(s.summary, d.labels.get(s.id) ?? null, d.contractNames.get(s.summary.address ?? '')) : `${s.folded} other addresses`,
     pct: s.pct,
     color: s.id === 'other' ? OTHER : COLORS[i % COLORS.length],
   }));
@@ -44,10 +45,10 @@ export interface RecipientCardModel {
   years: { year: number; paid: number; notPaid: number }[];
 }
 
-export function recipientCardModel(s: RecipientSummary, label: AddressLabel | null): RecipientCardModel {
+export function recipientCardModel(s: RecipientSummary, label: AddressLabel | null, contract: StoredContractName | undefined): RecipientCardModel {
   return {
     accent: accentForType('TreasuryWithdrawals'),
-    title: addressName(s, label),
+    title: addressName(s, label, contract),
     paid: formatAda(String(s.paid)) ?? '0 ₳',
     notPaid: s.notPaid > 0n ? (formatAdaCompact(String(s.notPaid)) ?? null) : null,
     withdrawals: s.withdrawals,
@@ -59,7 +60,7 @@ export function recipientCardModel(s: RecipientSummary, label: AddressLabel | nu
 export function emptyRecipientCardModel(address: string): RecipientCardModel {
   return {
     accent: accentForType('TreasuryWithdrawals'),
-    title: `${address.slice(0, 12)}…${address.slice(-6)}`,
+    title: shortAddress(address),
     paid: '0 ₳',
     notPaid: null,
     withdrawals: 0,

@@ -2,6 +2,7 @@
 // Paid per calendar quarter, stacked by the same segments and colors as the
 // concentration bar. Server-rendered SVG, a <title> per bar part for hover.
 import { formatAdaCompact } from '@/lib/format/ada.js';
+import type { StoredContractName } from '@/lib/db/treasuryContractNames.js';
 import type { AddressLabel } from '@/lib/treasury/labels.js';
 import type { BarSegment } from '@/lib/treasury/recipients.js';
 import { addressName } from '@/lib/treasury/recipientsPage.js';
@@ -11,8 +12,9 @@ interface Props {
   quarters: { quarter: string; bySegment: Map<string, bigint> }[];
   segments: BarSegment[];
   labels: Map<string, AddressLabel | null>;
+  contractNames: Map<string, StoredContractName>;
 }
-const { quarters, segments, labels } = Astro.props;
+const { quarters, segments, labels, contractNames } = Astro.props;
 
 const W = 640;
 const H = 200;
@@ -25,7 +27,7 @@ const barW = Math.min(36, slot * 0.6);
 const totals = quarters.map((q) => [...q.bySegment.values()].reduce((a, v) => a + v, 0n));
 const max = totals.reduce((m, v) => (v > m ? v : m), 1n);
 const scale = (v: bigint) => (Number(v) / Number(max)) * plotH;
-const order = segments.map((s, i) => ({ id: s.id, color: segmentColor(s.id, i), name: s.summary ? addressName(s.summary, labels.get(s.id) ?? null) : 'Other addresses' }));
+const order = segments.map((s, i) => ({ id: s.id, color: segmentColor(s.id, i), name: s.summary ? addressName(s.summary, labels.get(s.id) ?? null, contractNames.get(s.summary.address ?? '')) : 'Other addresses' }));
 
 const bars = quarters.map((q, qi) => {
   const x = left + qi * slot + (slot - barW) / 2;

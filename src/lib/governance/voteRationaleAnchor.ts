@@ -31,18 +31,33 @@ function textField(v: unknown): string | null {
   return typeof u === 'string' && u.trim().length > 0 ? u : null;
 }
 
+const NO_DISCUSSION = /^(?:none|n\/?a)\.?$/i;
+
+/** A discussion field, or null when it is missing or only says there is none. */
+function discussionField(v: unknown): string | null {
+  const text = textField(v);
+  return text != null && !NO_DISCUSSION.test(text.trim()) ? text : null;
+}
+
 /**
  * Composes the prose of a structured rationale (used when there is no CIP-100
- * comment): summary, then the full rationale statement, then the conclusion, in
- * reading order. Returns null when none are present. Self-authored documents in
- * the wild carry the statement in a plain `rationale` field (CIP-108's name for
- * it) instead of CIP-136's `rationaleStatement`, so that slot falls back to it.
+ * comment): summary, then the full rationale statement, then the precedent and
+ * counterargument discussions, then the conclusion, in reading order. Returns
+ * null when none are present. Self-authored documents in the wild carry the
+ * statement in a plain `rationale` field (CIP-108's name for it) instead of
+ * CIP-136's `rationaleStatement`, so that slot falls back to it. Committee
+ * documents in the wild fill a discussion they have nothing to say in with
+ * "None", "N/A" or "NA", so those count as absent.
  */
 function composeCip136(body: Record<string, unknown>): string | null {
   const statement = textField(body.rationaleStatement) ?? textField(body.rationale);
-  const parts = [textField(body.summary), statement, textField(body.conclusion)].filter(
-    (s): s is string => s != null,
-  );
+  const parts = [
+    textField(body.summary),
+    statement,
+    discussionField(body.precedentDiscussion),
+    discussionField(body.counterargumentDiscussion),
+    textField(body.conclusion),
+  ].filter((s): s is string => s != null);
   return parts.length > 0 ? parts.join('\n\n') : null;
 }
 

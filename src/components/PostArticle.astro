@@ -141,7 +141,7 @@ const changedVoteHref = author.drepId ? positionsVoterAnchor(author.drepId) : '?
     <div class="post-fold">
       {/* CSS-only fold, the same checkbox pattern as the governance overview's
           long rationale: the first screen stays readable, the rest opens on demand. */}
-      <input type="checkbox" id={`fold-${post.id}`} class="post-fold__cb" aria-hidden="true" tabindex="-1" autocomplete="off" />
+      <input type="checkbox" id={`fold-${post.id}`} class="post-fold__cb" aria-label="Show full draft" autocomplete="off" />
       <div class="prose post-fold__body" set:html={enhanceStoredHtml(post.body_html)} />
       <label for={`fold-${post.id}`} class="post-fold__toggle"></label>
     </div>
@@ -170,7 +170,8 @@ const changedVoteHref = author.drepId ? positionsVoterAnchor(author.drepId) : '?
 
 <style>
   .post-fold { position: relative; }
-  .post-fold__cb { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  /* Sits at the bottom, next to its label, so keyboard focus scrolls the visible toggle into view. */
+  .post-fold__cb { position: absolute; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
   .post-fold__body {
     max-height: 26rem;
     overflow: hidden;
