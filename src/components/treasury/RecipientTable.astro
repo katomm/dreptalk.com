@@ -6,24 +6,31 @@ import { formatAda } from '@/lib/format/ada.js';
 import { pct4 } from '@/lib/format/pct.js';
 import type { AddressLabel } from '@/lib/treasury/labels.js';
 import type { RecipientSummary } from '@/lib/treasury/recipients.js';
-import { addressName, proposersLine } from '@/lib/treasury/recipientsPage.js';
+import type { CardanoNetwork } from '@/lib/config/network.js';
+import type { StoredContractName } from '@/lib/db/treasuryContractNames.js';
+import { proposersLine, recipientRowView } from '@/lib/treasury/recipientsPage.js';
 
 interface Props {
   summaries: RecipientSummary[];
   labels: Map<string, AddressLabel | null>;
   slugs: Map<string, string | null>;
+  contractNames: Map<string, StoredContractName>;
+  network: CardanoNetwork;
 }
-const { summaries, labels, slugs } = Astro.props;
+const { summaries, labels, slugs, contractNames, network } = Astro.props;
 const max = summaries.reduce((m, s) => (s.paid + s.notPaid > m ? s.paid + s.notPaid : m), 1n);
 const pct = (v: bigint) => pct4(v, max);
 const rows = summaries.map((s) => {
   const label = labels.get(s.id) ?? null;
+  const sourceSlug = label?.kind === 'proposal' ? (slugs.get(label.sourceActionId) ?? null) : null;
+  const view = recipientRowView(s, label, contractNames.get(s.address ?? ''), network, sourceSlug);
   return {
     s,
     label,
-    sourceSlug: label?.kind === 'proposal' ? (slugs.get(label.sourceActionId) ?? null) : null,
-    name: addressName(s, label),
-    named: label?.kind === 'proposal',
+    sourceSlug,
+    contractHref: view.badge?.kind === 'contract' ? view.badge.href : null,
+    name: view.name,
+    named: view.showAddress,
     href: s.address ? `/treasury/recipients/${s.address}/` : null,
     who: proposersLine(s),
     paid: formatAda(String(s.paid)),
@@ -43,7 +50,7 @@ const rest = rows.slice(10);
         <div class="rtab__who">
           <div class="rtab__name">
             {r.href ? <a href={r.href}>{r.name}</a> : <span>{r.name}</span>}
-            <LabelBadge label={r.label} sourceSlug={r.sourceSlug} />
+            <LabelBadge label={r.label} sourceSlug={r.sourceSlug} contractHref={r.contractHref} />
           </div>
           {r.named && r.s.address && <div class="rtab__addr">{r.s.address}</div>}
           <div class="rtab__meta">{r.s.withdrawals} {r.s.withdrawals === 1 ? 'withdrawal' : 'withdrawals'}{r.who ? `, ${r.who}` : ''}</div>

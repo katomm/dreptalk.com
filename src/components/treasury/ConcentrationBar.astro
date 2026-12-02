@@ -1,6 +1,7 @@
 ---
 // One 100 % bar of everything paid from the treasury, by recipient address.
 // Address segments link to their page, the folded rest to the table.
+import type { StoredContractName } from '@/lib/db/treasuryContractNames.js';
 import type { AddressLabel } from '@/lib/treasury/labels.js';
 import type { BarSegment } from '@/lib/treasury/recipients.js';
 import { addressName, pctText } from '@/lib/treasury/recipientsPage.js';
@@ -9,12 +10,13 @@ import { segmentColor } from '@/lib/treasury/segmentColors.js';
 interface Props {
   segments: BarSegment[];
   labels: Map<string, AddressLabel | null>;
+  contractNames: Map<string, StoredContractName>;
 }
-const { segments, labels } = Astro.props;
+const { segments, labels, contractNames } = Astro.props;
 const items = segments.map((s, i) => ({
   ...s,
   color: segmentColor(s.id, i),
-  name: s.summary ? addressName(s.summary, labels.get(s.id) ?? null) : `${s.folded} other addresses`,
+  name: s.summary ? addressName(s.summary, labels.get(s.id) ?? null, contractNames.get(s.summary.address ?? '')) : `${s.folded} other addresses`,
   href: s.summary?.address ? `/treasury/recipients/${s.summary.address}/` : '#recipients',
 }));
 ---

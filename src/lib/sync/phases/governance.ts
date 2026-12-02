@@ -4,6 +4,7 @@
 // 15-minute cost. Notification delivery (fan-out, web push, Telegram) moved to
 // its own trigger, phases/notifications.ts, so it gets its own D1 query budget.
 
+import { syncContractNames, type ContractNameKoios } from '../../treasury/contractNamesSync.js';
 import { bytesToHex } from '../../crypto/hex.js';
 import {
   syncGovernanceActions,
@@ -53,6 +54,11 @@ export interface GovernanceSyncContext extends CoreSyncContext {
    * Review editions. Null where the binding is absent (preprod, local runs),
    * which gates the review-announce phase out. */
   site: SiteFetcher | null;
+  /**
+   * Koios client for the treasury-contract-names phase: no retries and a short
+   * timeout, so its request budget bounds the real requests of a tick.
+   */
+  contractNamesKoios: ContractNameKoios;
   state: GovernanceSyncState;
   /** Counts every D1 query of the run, so the DRep groups phase sizes its work to what is left. */
   meter: QueryMeter;
@@ -381,6 +387,16 @@ export const governancePhases: readonly SyncPhaseDef<GovernanceSyncContext>[] = 
       });
       console.log(`[cip100] reconciled=${r.reconciled} skipped=${r.skipped} failed=${r.failed}`);
       return { items: r.reconciled, failed: r.failed };
+    },
+  },
+  {
+    // One treasury recipient per tick: the name its SundaeSwap treasury
+    // contract published on chain. Bounded by a 12-request budget on a client
+    // without retries. Before drep-groups, which must stay last.
+    name: 'treasury-contract-names',
+    run: async (ctx) => {
+      const r = await syncContractNames({ db: ctx.db, koios: ctx.contractNamesKoios, cfg: ctx.cfg, now: ctx.now });
+      return { items: r.checked ? 1 : 0, failed: r.failed };
     },
   },
   {
