@@ -1108,6 +1108,98 @@ export function createKoiosClient(opts: KoiosClientOptions) {
       };
     },
 
+    // Treasury contract names (TOM metadata, label 1694). One page of a stake
+    // address's transaction hashes, oldest first.
+    async accountTxHashes(stakeAddress: string, offset = 0): Promise<string[]> {
+      const data = await request(
+        `/account_txs?_stake_address=${encodeURIComponent(stakeAddress)}&select=tx_hash,block_time&order=block_time.asc,tx_hash.asc&limit=${KOIOS_PAGE_CAP}&offset=${offset}`,
+        { method: 'GET' },
+      );
+      return z.array(z.object({ tx_hash: z.string() }).passthrough()).parse(data).map((r) => r.tx_hash);
+    },
+
+    // Transaction metadata, keyed by label. Callers pass at most 25 hashes.
+    async txMetadata(txHashes: string[]): Promise<{ tx_hash: string; metadata: Record<string, unknown> | null }[]> {
+      const data = await request('/tx_metadata', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ _tx_hashes: txHashes }),
+      });
+      return z
+        .array(z.object({ tx_hash: z.string(), metadata: z.record(z.string(), z.unknown()).nullable() }).passthrough())
+        .parse(data)
+        .map((r) => ({ tx_hash: r.tx_hash, metadata: r.metadata }));
+    },
+
+    // Unspent UTxOs that hold one asset, with their datum reference.
+    async assetUtxos(policyId: string, assetNameHex: string): Promise<{ datum_hash: string | null; inline_datum: unknown | null }[]> {
+      const data = await request('/asset_utxos', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ _asset_list: [[policyId, assetNameHex]] }),
+      });
+      return z
+        .array(z.object({ datum_hash: z.string().nullable().optional(), inline_datum: z.unknown().optional() }).passthrough())
+        .parse(data)
+        .map((r) => ({ datum_hash: r.datum_hash ?? null, inline_datum: r.inline_datum ?? null }));
+    },
+
+    // The parsed value of a datum by hash, null when Koios has none.
+    async datumValue(datumHash: string): Promise<unknown | null> {
+      const row = await postSingleRow('/datum_info', '_datum_hashes', datumHash, z.object({ value: z.unknown().optional() }).passthrough());
+      return row?.value ?? null;
+    },
+
+    // Which stake accounts each transaction withdraws rewards from. Everything
+    // else tx_info could return is switched off to keep the response small.
+    async txWithdrawals(txHashes: string[]): Promise<{ tx_hash: string; stakeAddresses: string[] }[]> {
+      const data = await request('/tx_info', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          _tx_hashes: txHashes,
+          _inputs: false,
+          _metadata: false,
+          _assets: false,
+          _withdrawals: true,
+          _certs: false,
+          _scripts: false,
+          _bytecode: false,
+        }),
+      });
+      return z
+        .array(
+          z
+            .object({
+              tx_hash: z.string(),
+              withdrawals: z.array(z.object({ stake_addr: z.string() }).passthrough()).nullable().optional(),
+            })
+            .passthrough(),
+        )
+        .parse(data)
+        .map((r) => ({ tx_hash: r.tx_hash, stakeAddresses: (r.withdrawals ?? []).map((w) => w.stake_addr) }));
+    },
+
+    // The minting transaction of a (one-shot) asset and its metadata.
+    async registryMint(policyId: string, assetNameHex: string): Promise<{ mintTx: string | null; mintMetadata: Record<string, unknown> | null }> {
+      const data = await request('/asset_info', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ _asset_list: [[policyId, assetNameHex]] }),
+      });
+      const row = z
+        .array(
+          z
+            .object({
+              minting_tx_hash: z.string().nullable().optional(),
+              minting_tx_metadata: z.record(z.string(), z.unknown()).nullable().optional(),
+            })
+            .passthrough(),
+        )
+        .parse(data)[0];
+      return { mintTx: row?.minting_tx_hash ?? null, mintMetadata: row?.minting_tx_metadata ?? null };
+    },
+
     // One page (Koios caps at 1,000 rows) of registered pools, reduced to
     // stake, pledge and fixed cost. The order column must be in select=, or
     // Koios answers 400. Callers page with offset until a page is
