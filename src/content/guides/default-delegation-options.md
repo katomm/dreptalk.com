@@ -1,10 +1,10 @@
 ---
-title: "What the default delegation options do"
+title: "Always abstain vs always no confidence on Cardano"
 description: "Always abstain and always no confidence explained: what each option means for governance votes, and how much stake sits in them."
 cardLabel: "Default options"
 category: "Understanding governance"
 order: 91
-updated: 2026-11-30
+updated: 2026-12-02
 faqs:
   - q: "Is always abstain the same as not delegating at all?"
     a: "No. Always abstain is delegated stake that stays out of the yes and no count, and it satisfies the delegation requirement for withdrawing staking rewards."
