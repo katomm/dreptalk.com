@@ -24,6 +24,8 @@ export async function upsertActionRationale(
     status: 'ok' | 'empty' | 'failed';
     createdAt: number;
     now: number;
+    /** JSON counts of a committee member's internal vote, see ccInternalVote. */
+    internalVote?: string | null;
   },
 ): Promise<void> {
   // Plain-text form for the FTS index. NOT NULL column, so never null: no html
@@ -32,8 +34,8 @@ export async function upsertActionRationale(
   const bodyText = rec.bodyHtml ? htmlToText(rec.bodyHtml) || ' ' : '';
   await db
     .prepare(
-      `INSERT INTO action_rationale (ga_id, voter_id, body_html, body_text, source, anchor_url, status, attempts, created_at, fetched_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+      `INSERT INTO action_rationale (ga_id, voter_id, body_html, body_text, source, anchor_url, status, attempts, created_at, fetched_at, internal_vote)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
        ON CONFLICT (ga_id, voter_id) DO UPDATE SET
          body_html = excluded.body_html,
          body_text = excluded.body_text,
@@ -42,9 +44,10 @@ export async function upsertActionRationale(
          status = excluded.status,
          attempts = action_rationale.attempts + 1,
          created_at = excluded.created_at,
-         fetched_at = excluded.fetched_at`,
+         fetched_at = excluded.fetched_at,
+         internal_vote = excluded.internal_vote`,
     )
-    .bind(rec.gaId, rec.voterId, rec.bodyHtml, bodyText, rec.source, rec.anchorUrl, rec.status, rec.createdAt, rec.now)
+    .bind(rec.gaId, rec.voterId, rec.bodyHtml, bodyText, rec.source, rec.anchorUrl, rec.status, rec.createdAt, rec.now, rec.internalVote ?? null)
     .run();
 }
 
@@ -80,13 +83,13 @@ export async function getActionRationales(
 export async function getActionRationaleStatuses(
   db: D1Database,
   gaId: string,
-): Promise<Map<string, { bodyHtml: string | null; status: string }>> {
+): Promise<Map<string, { bodyHtml: string | null; status: string; internalVote: string | null }>> {
   const res = await db
-    .prepare('SELECT voter_id, body_html, status FROM action_rationale WHERE ga_id = ?')
+    .prepare('SELECT voter_id, body_html, status, internal_vote FROM action_rationale WHERE ga_id = ?')
     .bind(gaId)
-    .all<{ voter_id: string; body_html: string | null; status: string }>();
-  const map = new Map<string, { bodyHtml: string | null; status: string }>();
-  for (const r of res.results ?? []) map.set(r.voter_id, { bodyHtml: r.body_html, status: r.status });
+    .all<{ voter_id: string; body_html: string | null; status: string; internal_vote: string | null }>();
+  const map = new Map<string, { bodyHtml: string | null; status: string; internalVote: string | null }>();
+  for (const r of res.results ?? []) map.set(r.voter_id, { bodyHtml: r.body_html, status: r.status, internalVote: r.internal_vote });
   return map;
 }
 

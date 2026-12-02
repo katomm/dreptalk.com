@@ -29,6 +29,17 @@ describe('syncCommitteeVoteMeta', () => {
     expect(rat?.body_html).toContain('We support this');
   });
 
+  it('stores the internal vote the document states', async () => {
+    const doc = JSON.stringify({
+      authors: [{ name: 'Split Council' }],
+      body: { summary: 'No.', internalVote: { constitutional: 0, unconstitutional: 4, abstain: 2, didNotVote: 1 } },
+    });
+    await seedCcVote('gaIV', 'ccVoterIV', 'hotiv', 'https://example.com/iv.json', hashHex(doc), 77);
+    await syncCommitteeVoteMeta({ db: db(), now: 999, fetchImpl: async () => new Response(doc) });
+    const rat = await db().prepare(`SELECT internal_vote FROM action_rationale WHERE ga_id='gaIV' AND voter_id='ccVoterIV'`).first<{ internal_vote: string | null }>();
+    expect(JSON.parse(rat?.internal_vote ?? 'null')).toEqual({ constitutional: 0, unconstitutional: 4, abstain: 2, didNotVote: 1 });
+  });
+
   it('stores the rationale but no name when block_time is null', async () => {
     const doc = JSON.stringify({ authors: [{ name: 'No Time Org' }], body: { comment: 'ok' } });
     await seedCcVote('gaNT', 'ccVoterNT', 'hotnt', 'https://example.com/nt.json', hashHex(doc), null);

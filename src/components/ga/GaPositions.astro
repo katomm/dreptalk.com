@@ -21,6 +21,7 @@ import type { VoteConcentrationView } from '@/lib/analytics/voteConcentration.js
 import type { ActionVoteChanges } from '@/lib/analytics/voteChangeView.js';
 import { voterDescriptor } from '@/lib/forum/author.js';
 import { ccProfilePath } from '@/lib/governance/ccNames.js';
+import { formatInternalVote } from '@/lib/governance/ccInternalVote.js';
 import { enhanceStoredHtml } from '@/lib/markdown.js';
 import { belowRationaleGate, RATIONALE_NOT_LOADED_TITLE } from '@/lib/governance/rationaleGate.js';
 import { formatAdaCompact, formatSubmittedDateTime, formatVoteTime } from '@/lib/governance/view.js';
@@ -138,6 +139,7 @@ interface CcListRow {
   standing: string;
   rationale: CcPositionRow['rationale'];
   bodyHtml: string | null;
+  internalVote: string | null;
 }
 const ccLists: { counted: boolean; rows: CcListRow[] }[] = [
   {
@@ -145,14 +147,14 @@ const ccLists: { counted: boolean; rows: CcListRow[] }[] = [
     rows: ccRows.map((m) => ({
       seed: m.hotKeyHex ?? m.coldKeyHex, coldKeyHex: m.coldKeyHex, voterId: m.voterId, displayName: m.displayName, vote: m.vote,
       standing: `${m.standing}${m.termExpiration != null ? ` · term ends epoch ${m.termExpiration}` : ''}`,
-      rationale: m.rationale, bodyHtml: m.bodyHtml,
+      rationale: m.rationale, bodyHtml: m.bodyHtml, internalVote: m.internalVote ? formatInternalVote(m.internalVote) : null,
     })),
   },
   {
     counted: false,
     rows: ccUncounted.map((m) => ({
       seed: m.hotKeyHex, coldKeyHex: m.coldKeyHex, voterId: m.voterId, displayName: m.displayName, vote: m.vote,
-      standing: 'Not counted', rationale: m.rationale, bodyHtml: m.bodyHtml,
+      standing: 'Not counted', rationale: m.rationale, bodyHtml: m.bodyHtml, internalVote: m.internalVote ? formatInternalVote(m.internalVote) : null,
     })),
   },
 ];
@@ -386,6 +388,7 @@ const ccLists: { counted: boolean; rows: CcListRow[] }[] = [
                       <span class="cc-id__name">{nameNode}</span>
                       {m.displayName && <span class="cc-id__key">{shortKey}</span>}
                       <span class="cc-id__standing">{m.standing}</span>
+                      {m.internalVote && <span class="cc-id__internal">Internal vote: {m.internalVote}</span>}
                     </span>
                   </div>
                   {m.vote
@@ -785,6 +788,12 @@ const ccLists: { counted: boolean; rows: CcListRow[] }[] = [
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* Wraps on phones: an internal vote cut off mid-count would read as a different count. */
+  .cc-id__internal {
+    font-size: 0.7rem;
+    color: var(--muted);
   }
 
   .cc-id__key {

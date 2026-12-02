@@ -1,13 +1,15 @@
 /// <reference types="@cloudflare/workers-types" />
 // CC-only vote-meta ingestion: for constitutional-committee votes that carry an
 // anchor but have no stored rationale yet, fetch the anchor once and store both
-// the rendered rationale (action_rationale, read by the Positions tab) and the
-// member's self-declared name (cc_member_name). CC votes are excluded from the
+// the rendered rationale (action_rationale, read by the Positions tab), the
+// member's internal vote when the document states one, and the member's
+// self-declared name (cc_member_name). CC votes are excluded from the
 // DRep rationale queue (power-gated, role='DRep'), so they need their own pass.
 import { fetchAnchorDoc, type DedicatedGateway } from './metadata.js';
 import { extractVoteRationaleComment } from './voteRationaleAnchor.js';
 import { renderMarkdown } from '../markdown.js';
 import { namesFromAuthors } from './ccNames.js';
+import { internalVoteFromDoc } from './ccInternalVote.js';
 import { upsertCcMemberName, normalizeKeyHex } from '../db/ccMemberName.js';
 import { upsertActionRationale } from '../db/actionRationale.js';
 
@@ -82,7 +84,8 @@ export async function syncCommitteeVoteMeta(deps: {
     }
     const text = extractVoteRationaleComment(res.doc);
     const bodyHtml = text ? renderMarkdown(text) : null;
-    await upsertActionRationale(db, { gaId: job.gaId, voterId: job.voterId, bodyHtml, source: 'onchain', anchorUrl: job.anchorUrl, status: bodyHtml ? 'ok' : 'empty', createdAt, now });
+    const internalVote = internalVoteFromDoc(res.doc);
+    await upsertActionRationale(db, { gaId: job.gaId, voterId: job.voterId, bodyHtml, source: 'onchain', anchorUrl: job.anchorUrl, status: bodyHtml ? 'ok' : 'empty', createdAt, now, internalVote: internalVote ? JSON.stringify(internalVote) : null });
     if (bodyHtml) ok++;
   }
   return { fetched: jobs.length, ok, named, failed };
