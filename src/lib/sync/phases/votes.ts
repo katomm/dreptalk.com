@@ -12,7 +12,7 @@ import {
   reconcilePendingVotes,
 } from '../../governance/tallySync.js';
 import { syncVoteRationales } from '../../governance/rationaleSync.js';
-import { syncCommitteeVoteMeta } from '../../governance/committeeMetaSync.js';
+import { CC_REFILL_BEFORE_MS, syncCommitteeVoteMeta } from '../../governance/committeeMetaSync.js';
 import { getFollowedDrepIds } from '../../db/delegatorFollows.js';
 import type { ImageDownscaler } from '../../dreps/avatarStore.js';
 import { recomputeCommitteePct } from '../../db/committee.js';
@@ -88,7 +88,7 @@ export const votePhases: readonly SyncPhaseDef<VoteSyncContext>[] = [
     // rationale and the member's self-declared name from one fetch. Tiny set.
     name: 'committee-meta',
     run: async (ctx) => {
-      const r = await syncCommitteeVoteMeta({ db: ctx.db, now: Date.now(), gateway: ctx.gateway, paceMs: VOTE_PACE_MS });
+      const r = await syncCommitteeVoteMeta({ db: ctx.db, now: Date.now(), gateway: ctx.gateway, paceMs: VOTE_PACE_MS, refillBefore: CC_REFILL_BEFORE_MS });
       if (r.fetched > 0) console.log(`[committee-meta] fetched=${r.fetched} ok=${r.ok} named=${r.named} failed=${r.failed}`);
       return { items: r.named, failed: r.failed };
     },

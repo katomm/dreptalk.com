@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test';
 import { describe, it, expect } from 'vitest';
 import { blake2b256 } from '../crypto/blake.js';
 import { bytesToHex } from '../crypto/hex.js';
-import { syncCommitteeVoteMeta } from './committeeMetaSync.js';
+import { CC_REFILL_BEFORE_MS, syncCommitteeVoteMeta } from './committeeMetaSync.js';
 import { getAllCcMemberNames } from '../db/ccMemberName.js';
 import { putVoteRationale } from '../db/voteRationale.js';
 
@@ -59,6 +59,75 @@ describe('syncCommitteeVoteMeta', () => {
     const r2 = await syncCommitteeVoteMeta({ db: db(), now: 1000, fetchImpl });
     expect(r2.fetched).toBe(0); // already resolved (status ok), not refetched
     expect(calls).toBe(1);
+  });
+});
+
+describe('syncCommitteeVoteMeta refill', () => {
+  const ivDoc = JSON.stringify({
+    authors: [{ name: 'Split Council' }],
+    body: { comment: 'Now with counts.', internalVote: { constitutional: 0, unconstitutional: 4, abstain: 2, didNotVote: 1 } },
+  });
+
+  async function seedResolved(gaId: string, voterId: string, url: string, hash: string, fetchedAt: number) {
+    await seedCcVote(gaId, voterId, `hot${voterId}`, url, hash, 100);
+    await db().prepare(
+      `INSERT INTO action_rationale (ga_id, voter_id, body_html, body_text, source, anchor_url, status, attempts, created_at, fetched_at)
+       VALUES (?, ?, '<p>Old text.</p>', 'Old text.', 'onchain', ?, 'ok', 1, 100, ?)`,
+    ).bind(gaId, voterId, url, fetchedAt).run();
+  }
+  const row = (gaId: string, voterId: string) =>
+    db().prepare(`SELECT body_html, status, internal_vote, fetched_at FROM action_rationale WHERE ga_id = ? AND voter_id = ?`)
+      .bind(gaId, voterId).first<{ body_html: string | null; status: string; internal_vote: string | null; fetched_at: number }>();
+
+  it('lies in the past, so a refilled row leaves the queue', () => {
+    expect(CC_REFILL_BEFORE_MS).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('re-reads a count-less rationale fetched before the cutoff once and stores only its internal vote', async () => {
+    await seedResolved('gaRf', 'ccRf', 'https://example.com/rf.json', hashHex(ivDoc), 500);
+    let calls = 0;
+    const fetchImpl = (async () => { calls++; return new Response(ivDoc); }) as unknown as typeof fetch;
+    await syncCommitteeVoteMeta({ db: db(), now: 2000, fetchImpl, refillBefore: 1000 });
+    const r = await row('gaRf', 'ccRf');
+    // The text is refilled by the rationale sections script, never here.
+    expect(r?.body_html).toBe('<p>Old text.</p>');
+    expect(JSON.parse(r?.internal_vote ?? 'null')).toEqual({ constitutional: 0, unconstitutional: 4, abstain: 2, didNotVote: 1 });
+    // The name came from the first read, a refill never rewrites it.
+    expect(await getAllCcMemberNames(db())).toEqual([]);
+    const again = await syncCommitteeVoteMeta({ db: db(), now: 3000, fetchImpl, refillBefore: 1000 });
+    expect(again.fetched).toBe(0);
+    expect(calls).toBe(1);
+  });
+
+  it('skips a rationale that already has an internal vote', async () => {
+    await seedResolved('gaHas', 'ccHas', 'https://example.com/has.json', hashHex(ivDoc), 500);
+    await db().prepare(`UPDATE action_rationale SET internal_vote = '{"constitutional":1,"unconstitutional":0,"abstain":0,"didNotVote":0}' WHERE ga_id = 'gaHas'`).run();
+    const r = await syncCommitteeVoteMeta({ db: db(), now: 2000, fetchImpl: async () => new Response(ivDoc), refillBefore: 1000 });
+    expect(r.fetched).toBe(0);
+  });
+
+  it('leaves rationales alone without a cutoff', async () => {
+    await seedResolved('gaNo', 'ccNo', 'https://example.com/no.json', hashHex(ivDoc), 500);
+    const r = await syncCommitteeVoteMeta({ db: db(), now: 2000, fetchImpl: async () => new Response(ivDoc) });
+    expect(r.fetched).toBe(0);
+  });
+
+  it('keeps the stored rationale when the refill cannot read the anchor', async () => {
+    await seedResolved('gaGone', 'ccGone', 'https://example.com/gone.json', hashHex(ivDoc), 500);
+    const r = await syncCommitteeVoteMeta({ db: db(), now: 2000, fetchImpl: async () => new Response('gone', { status: 404 }), refillBefore: 1000 });
+    expect(r.failed).toBe(1);
+    expect(await row('gaGone', 'ccGone')).toEqual({ body_html: '<p>Old text.</p>', status: 'ok', internal_vote: null, fetched_at: 2000 });
+    const again = await syncCommitteeVoteMeta({ db: db(), now: 3000, fetchImpl: async () => new Response(ivDoc), refillBefore: 1000 });
+    expect(again.fetched).toBe(0);
+  });
+
+  it('reads new votes before refills', async () => {
+    await seedResolved('gaOld', 'ccOld', 'https://example.com/old.json', hashHex(ivDoc), 500);
+    await seedCcVote('gaNew', 'ccNew', 'hotnew', 'https://example.com/new.json', hashHex(ivDoc), 1);
+    const urls: string[] = [];
+    const fetchImpl = (async (u: string | URL | Request) => { urls.push(String(u)); return new Response(ivDoc); }) as unknown as typeof fetch;
+    await syncCommitteeVoteMeta({ db: db(), now: 2000, fetchImpl, refillBefore: 1000, limit: 1 });
+    expect(urls).toEqual(['https://example.com/new.json']);
   });
 });
 

@@ -51,6 +51,14 @@ export async function upsertActionRationale(
     .run();
 }
 
+/** Writes the internal vote and moves fetched_at, keeping the stored rationale text as it is. */
+export async function setActionRationaleInternalVote(db: D1Database, gaId: string, voterId: string, internalVote: string | null, now: number): Promise<void> {
+  await db
+    .prepare('UPDATE action_rationale SET internal_vote = ?, fetched_at = ? WHERE ga_id = ? AND voter_id = ?')
+    .bind(internalVote, now, gaId, voterId)
+    .run();
+}
+
 /**
  * Renderable rationales for one action, keyed by voter id (body_html present only).
  * Joined to drep_votes for the voter's role, so a consumer can exclude CC rationales
