@@ -1,9 +1,10 @@
 // When a proposal's deposit comes back at the latest. The ledger keeps a
 // proposal for gov_action_lifetime epochs after the one it was submitted in,
-// drops an unratified one at the next boundary and refunds the deposit there.
-// Preprod shows it: proposals from epoch 310 with a lifetime of 6 expired and
-// were refunded in epoch 317. An enacted action is refunded earlier, at its
-// enactment.
+// marks an unratified one expired in the epoch after those and drops it at
+// the boundary that ends that epoch, where it refunds the deposit.
+// Preprod shows it: proposals from epoch 310 with a lifetime of 6 expired in
+// epoch 317 and their refund became spendable at the start of epoch 318. An
+// enacted action is refunded at its enactment, that same boundary at the latest.
 //
 // The refund goes to the proposal's reward account only while that account is
 // registered. A deregistered one forfeits the deposit to the treasury, which
@@ -17,7 +18,7 @@ export function latestRefundEpoch(row: { epoch_no?: number | null; gov_action_li
   const epoch = row?.epoch_no;
   const lifetime = row?.gov_action_lifetime;
   if (typeof epoch !== 'number' || typeof lifetime !== 'number') return null;
-  return epoch + lifetime + 1;
+  return epoch + lifetime + 2;
 }
 
 /** The warning itself, one sentence for every place that mentions the refund. */

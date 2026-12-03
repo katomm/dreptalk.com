@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { latestRefundEpoch } from './depositRefund.js';
 
 describe('latestRefundEpoch', () => {
-  it('is the submit epoch plus the lifetime plus one, as on preprod', () => {
-    expect(latestRefundEpoch({ epoch_no: 310, gov_action_lifetime: 6 })).toBe(317);
+  it('is the submit epoch plus the lifetime plus two, as on preprod', () => {
+    expect(latestRefundEpoch({ epoch_no: 310, gov_action_lifetime: 6 })).toBe(318);
   });
 
   it('is null while either figure is missing', () => {
