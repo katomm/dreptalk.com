@@ -11,9 +11,19 @@ import { renderMarkdown } from '../markdown.js';
 import { namesFromAuthors } from './ccNames.js';
 import { internalVoteFromDoc } from './ccInternalVote.js';
 import { upsertCcMemberName, normalizeKeyHex } from '../db/ccMemberName.js';
-import { upsertActionRationale } from '../db/actionRationale.js';
+import { setActionRationaleInternalVote, upsertActionRationale } from '../db/actionRationale.js';
 
 const DEFAULT_LIMIT = 40;
+/**
+ * One-time refill of the internal vote count: resolved CC rationales without a
+ * count that were fetched before this time are read once more, because the
+ * reader before #736 (gov-sync deployed 2026-12-03 06:39 UTC) never stored the count.
+ * A refill writes the count only and moves fetched_at past this time, so every
+ * row is read at most once. The rationale text is refilled separately by
+ * scripts/backfill-rationale-sections.ts.
+ */
+export const CC_REFILL_BEFORE_MS = Date.parse('2026-12-03T06:40:00Z');
+
 const MAX_ATTEMPTS = 5;
 const RETRY_AFTER_MS = 6 * 60 * 60 * 1000;
 
@@ -24,15 +34,20 @@ interface CcMetaJob {
   anchorUrl: string;
   anchorHash: string;
   blockTime: number | null;
+  /** 1 when the job re-reads a resolved rationale of the same anchor for its internal vote. */
+  isRefill: number;
 }
 
 /** CC votes with a usable anchor and no resolved rationale yet (or a stale failed
-    one, or a changed anchor url). */
-async function getCommitteeMetaQueue(db: D1Database, opts: { limit: number; now: number }): Promise<CcMetaJob[]> {
+    one, or a changed anchor url). With refillBefore, also resolved rationales of
+    the same anchor without an internal vote, fetched before it. New votes go
+    first, refills drain behind them. */
+async function getCommitteeMetaQueue(db: D1Database, opts: { limit: number; now: number; refillBefore: number }): Promise<CcMetaJob[]> {
   const res = await db
     .prepare(
       `SELECT v.ga_id AS gaId, v.voter_id AS voterId, v.voter_hex AS voterHex,
-              v.meta_url AS anchorUrl, v.meta_hash AS anchorHash, v.block_time AS blockTime
+              v.meta_url AS anchorUrl, v.meta_hash AS anchorHash, v.block_time AS blockTime,
+              (r.status IN ('ok', 'empty') AND r.anchor_url IS v.meta_url) AS isRefill
          FROM drep_votes v
          LEFT JOIN action_rationale r ON r.ga_id = v.ga_id AND r.voter_id = v.voter_id
         WHERE v.voter_role = 'ConstitutionalCommittee'
@@ -43,11 +58,12 @@ async function getCommitteeMetaQueue(db: D1Database, opts: { limit: number; now:
                 r.ga_id IS NULL
              OR r.anchor_url IS NOT v.meta_url
              OR (r.status = 'failed' AND r.attempts < ? AND r.fetched_at < ?)
+             OR (r.status IN ('ok', 'empty') AND r.internal_vote IS NULL AND r.fetched_at < ?)
           )
-        ORDER BY (v.block_time IS NULL), v.block_time DESC
+        ORDER BY isRefill, (v.block_time IS NULL), v.block_time DESC
         LIMIT ?`,
     )
-    .bind(MAX_ATTEMPTS, opts.now - RETRY_AFTER_MS, opts.limit)
+    .bind(MAX_ATTEMPTS, opts.now - RETRY_AFTER_MS, opts.refillBefore, opts.limit)
     .all<CcMetaJob>();
   return res.results ?? [];
 }
@@ -58,9 +74,11 @@ export async function syncCommitteeVoteMeta(deps: {
   db: D1Database; now: number; fetchImpl?: typeof fetch; limit?: number; paceMs?: number;
   /** Dedicated IPFS gateway for anchor reads (gov-sync secrets), null when unset. */
   gateway?: DedicatedGateway | null;
+  /** Re-read count-less rationales fetched before this time (ms). 0 refills nothing. */
+  refillBefore?: number;
 }): Promise<CommitteeMetaSyncResult> {
-  const { db, now, fetchImpl, gateway, paceMs = 0 } = deps;
-  const jobs = await getCommitteeMetaQueue(db, { limit: deps.limit ?? DEFAULT_LIMIT, now });
+  const { db, now, fetchImpl, gateway, paceMs = 0, refillBefore = 0 } = deps;
+  const jobs = await getCommitteeMetaQueue(db, { limit: deps.limit ?? DEFAULT_LIMIT, now, refillBefore });
   let ok = 0;
   let named = 0;
   let failed = 0;
@@ -68,6 +86,16 @@ export async function syncCommitteeVoteMeta(deps: {
     if (paceMs > 0 && i > 0) await new Promise((r) => setTimeout(r, paceMs));
     // db enables the self-hosted D1 short circuit for dreptalk-hosted anchors.
     const res = await fetchAnchorDoc(job.anchorUrl, job.anchorHash, { fetchImpl, gateway, db });
+    // A refill touches the internal vote and fetched_at only. The stored text and
+    // the member name stay as the first read wrote them, and an unreadable anchor
+    // just leaves the refill queue without a count.
+    if (job.isRefill) {
+      const internalVote = res.status === 'ok' ? internalVoteFromDoc(res.doc) : null;
+      await setActionRationaleInternalVote(db, job.gaId, job.voterId, internalVote ? JSON.stringify(internalVote) : null, now);
+      if (res.status === 'ok') ok++;
+      else failed++;
+      continue;
+    }
     const createdAt = job.blockTime != null ? job.blockTime * 1000 : now;
     if (res.status !== 'ok') {
       await upsertActionRationale(db, { gaId: job.gaId, voterId: job.voterId, bodyHtml: null, source: 'onchain', anchorUrl: job.anchorUrl, status: 'failed', createdAt, now });
