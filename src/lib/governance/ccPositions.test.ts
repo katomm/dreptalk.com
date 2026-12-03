@@ -32,6 +32,17 @@ describe('buildCcPositions', () => {
     expect(rows[2].standing).toBe('Expired');
   });
 
+  it('carries the internal vote stored with a rationale', () => {
+    const rows = buildCcPositions({
+      members, hotToCold,
+      votes: [{ voterId: 'vA', hotKeyHex: 'hota', vote: 'No', blockTime: 10, metaUrl: 'https://a' }],
+      epoch: 500, currentEpoch: 500, nameIndex,
+      rationales: new Map([['vA', { bodyHtml: '<p>x</p>', status: 'ok', internalVote: '{"constitutional":0,"unconstitutional":3,"abstain":1,"didNotVote":0}' }]]),
+    });
+    expect(rows.find((r) => r.coldKeyHex === 'colda')?.internalVote).toEqual({ constitutional: 0, unconstitutional: 3, abstain: 1, didNotVote: 0 });
+    expect(rows.find((r) => r.coldKeyHex === 'coldb')?.internalVote).toBeNull();
+  });
+
   it('dedupes hot-key rotation to the latest vote and drops inactive members', () => {
     const rows = buildCcPositions({
       members,

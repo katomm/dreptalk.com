@@ -25,7 +25,7 @@ describe('CC positions queries', () => {
       { voterId: 'cc2', hotKeyHex: 'hot2', vote: 'No', blockTime: 20, metaUrl: null },
     ]);
     const statuses = await getActionRationaleStatuses(db(), 'ga1');
-    expect(statuses.get('cc1')).toEqual({ bodyHtml: '<p>hi</p>', status: 'ok' });
+    expect(statuses.get('cc1')).toEqual({ bodyHtml: '<p>hi</p>', status: 'ok', internalVote: null });
     // Sidebar count excludes the CC rationale, counts only the DRep one.
     expect(await countActionRationales(db(), 'ga1')).toBe(1);
   });

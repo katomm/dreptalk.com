@@ -10,6 +10,7 @@ import { activeCommitteeMembersAtBoundary, committeeStanding, versionCovers, typ
 import { finalCcVoteByMember } from '../koios/corrections.js';
 import type { CcVoteRow } from '../db/committee.js';
 import type { CcNameIndex } from './ccNames.js';
+import { parseInternalVote, type CcInternalVote } from './ccInternalVote.js';
 
 export interface CcPositionRow {
   coldKeyHex: string;
@@ -21,6 +22,8 @@ export interface CcPositionRow {
   termExpiration: number | null;
   rationale: 'view' | 'unavailable' | 'none';
   bodyHtml: string | null;
+  /** How the people behind the seat voted, when its rationale states it. */
+  internalVote: CcInternalVote | null;
 }
 
 /** A ballot cast under a committee credential that does not count at the action's boundary. */
@@ -33,9 +36,10 @@ export interface CcUncountedRow {
   vote: 'Yes' | 'No' | 'Abstain';
   rationale: 'view' | 'unavailable' | 'none';
   bodyHtml: string | null;
+  internalVote: CcInternalVote | null;
 }
 
-export type RationaleStatuses = Map<string, { bodyHtml: string | null; status: string }>;
+export type RationaleStatuses = Map<string, { bodyHtml: string | null; status: string; internalVote?: string | null }>;
 
 const VOTE_ORDER: Record<string, number> = { Yes: 0, No: 1, Abstain: 2 };
 
@@ -56,10 +60,11 @@ export function latestBallot<T extends { blockTime: number | null }>(votes: T[])
 export function rationaleFor(
   vote: { voterId: string; metaUrl: string | null },
   rationales: RationaleStatuses,
-): { rationale: 'view' | 'unavailable' | 'none'; bodyHtml: string | null } {
+): { rationale: 'view' | 'unavailable' | 'none'; bodyHtml: string | null; internalVote: CcInternalVote | null } {
   const rat = rationales.get(vote.voterId);
-  if (rat && isReadableRationale(rat.status, !!rat.bodyHtml) && rat.bodyHtml) return { rationale: 'view', bodyHtml: rat.bodyHtml };
-  return { rationale: vote.metaUrl ? 'unavailable' : 'none', bodyHtml: null };
+  const internalVote = parseInternalVote(rat?.internalVote);
+  if (rat && isReadableRationale(rat.status, !!rat.bodyHtml) && rat.bodyHtml) return { rationale: 'view', bodyHtml: rat.bodyHtml, internalVote };
+  return { rationale: vote.metaUrl ? 'unavailable' : 'none', bodyHtml: null, internalVote };
 }
 
 function termRowAt(members: CommitteeMemberTerm[], coldKeyHex: string, epoch: number): CommitteeMemberTerm | null {
@@ -101,12 +106,12 @@ export function buildCcPositions(input: {
     const hotKeyHex = winning?.hotKeyHex ?? coldToHot.get(cold) ?? null;
     const displayName = winning ? nameIndex.byHot(winning.hotKeyHex) ?? nameIndex.byCold(cold) : nameIndex.byCold(cold);
 
-    const { rationale, bodyHtml } = winning ? rationaleFor(winning, rationales) : { rationale: 'none' as const, bodyHtml: null };
+    const { rationale, bodyHtml, internalVote } = winning ? rationaleFor(winning, rationales) : { rationale: 'none' as const, bodyHtml: null, internalVote: null };
 
     rows.push({
       coldKeyHex: cold, hotKeyHex, voterId: winning?.voterId ?? null, displayName,
       vote: winning?.vote ?? null, standing: standingAt(term, currentEpoch),
-      termExpiration: term?.termExpiration ?? null, rationale, bodyHtml,
+      termExpiration: term?.termExpiration ?? null, rationale, bodyHtml, internalVote,
     });
   }
 
