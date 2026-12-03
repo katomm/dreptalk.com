@@ -22,6 +22,6 @@ export const GET: APIRoute = async ({ params, locals, request }) => {
   // The DB read and grouping run only on a cache miss.
   return renderOgCard(env.ASSETS as unknown as Fetcher, request.url, async () => {
     const page = await loadRecipientPage(db, cfg, address);
-    return recipientCardHtml(page ? recipientCardModel(page.summary, page.label) : emptyRecipientCardModel(address));
+    return recipientCardHtml(page ? recipientCardModel(page.summary, page.label, page.contract) : emptyRecipientCardModel(address));
   });
 };

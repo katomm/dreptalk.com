@@ -217,6 +217,13 @@ describe('decodeOnchainChanges', () => {
     expect(decodeOnchainChanges(p, EP, 'preprod')).toEqual({ kind: 'hardfork', fromVersion: '10.0', toVersion: '11.0' });
   });
 
+  it('reads the old version from a logged parameter row, where whole numbers are digit strings', () => {
+    const p = JSON.stringify({ tag: 'HardForkInitiation', contents: [null, { major: 10, minor: 0 }] });
+    const logged = JSON.stringify({ protocol_major: '9', protocol_minor: '0' });
+    expect(decodeOnchainChanges(p, logged, 'preprod')).toEqual({ kind: 'hardfork', fromVersion: '9.0', toVersion: '10.0' });
+    expect(decodeOnchainChanges(p, null, 'preprod')).toEqual({ kind: 'hardfork', fromVersion: null, toVersion: '10.0' });
+  });
+
   it('decodes a TreasuryWithdrawals with total', () => {
     const p = JSON.stringify({
       tag: 'TreasuryWithdrawals',
@@ -570,6 +577,14 @@ describe('parameterChangeScope', () => {
       groups: ['governance'],
       touchesSecurity: true,
     });
+  });
+
+  it('counts the execution unit and collateral input limits toward the network group', () => {
+    // CIP-1694 lists all three in the network group, only the block limit is security-relevant.
+    const units = { memory: 16_500_000, steps: 10_000_000_000 };
+    expect(parameterChangeScope(pc({ maxTxExecutionUnits: units }))).toEqual({ groups: ['network'], touchesSecurity: false });
+    expect(parameterChangeScope(pc({ maxBlockExecutionUnits: units }))).toEqual({ groups: ['network'], touchesSecurity: true });
+    expect(parameterChangeScope(pc({ maxCollateralInputs: 3 }))).toEqual({ groups: ['network'], touchesSecurity: false });
   });
 
   it('collects every touched group; security is true if any parameter qualifies', () => {

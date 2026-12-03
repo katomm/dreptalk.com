@@ -679,6 +679,20 @@ describe('resolveAnchorUrl', () => {
     ]);
   });
 
+  it('fans a subdomain gateway anchor out to the fallback gateways by its cid', () => {
+    const cid = 'bafybeidb2yapqzn6lptpfu74mzxg2qwy4padnglouirwy7fc7p6cqped7e';
+    expect(resolveAnchorUrls(`https://${cid}.ipfs.dweb.link/`)).toEqual([
+      `https://${cid}.ipfs.dweb.link/`,
+      ...IPFS_GATEWAYS.map((gw) => gw + cid),
+    ]);
+    expect(resolveAnchorUrls(`https://${cid}.ipfs.w3s.link/m.json`)).toEqual([
+      `https://${cid}.ipfs.w3s.link/m.json`,
+      ...IPFS_GATEWAYS.map((gw) => `${gw + cid}/m.json`),
+    ]);
+    // A short label before .ipfs. is an ordinary host, not a cid.
+    expect(resolveAnchorUrls('https://docs.ipfs.tech/m.json')).toEqual(['https://docs.ipfs.tech/m.json']);
+  });
+
   it('only lists gateways that serve plain https fetches', () => {
     // ipfs.io and its siblings (dweb.link, w3s.link, nftstorage.link) answer every
     // direct fetch with 429 since they moved to a service-worker-only gateway.
@@ -755,6 +769,15 @@ describe('anchorFetchCandidates', () => {
     const c = anchorFetchCandidates('https://dedicated.mypinata.cloud/ipfs/QmCid', GATEWAY);
     expect(c[0]).toEqual({ url: 'https://dedicated.mypinata.cloud/ipfs/QmCid', headers: { [TOKEN_HEADER]: 'tok-123' } });
     expect(c.filter((x) => x.url.startsWith('https://dedicated.')).length).toBe(1);
+  });
+
+  it('adds the dedicated gateway after a subdomain gateway anchor\'s own host', () => {
+    const cid = 'bafybeidb2yapqzn6lptpfu74mzxg2qwy4padnglouirwy7fc7p6cqped7e';
+    const c = anchorFetchCandidates(`https://${cid}.ipfs.dweb.link/`, GATEWAY);
+    expect(c.slice(0, 2)).toEqual([
+      { url: `https://${cid}.ipfs.dweb.link/` },
+      { url: `https://dedicated.mypinata.cloud/ipfs/${cid}`, headers: { [TOKEN_HEADER]: 'tok-123' } },
+    ]);
   });
 
   it('adds no gateway to a plain http(s) anchor or an unsupported scheme', () => {

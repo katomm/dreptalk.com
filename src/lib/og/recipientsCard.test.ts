@@ -41,7 +41,7 @@ describe('recipients cards', () => {
 
   it('renders an address card with its title', () => {
     const d = page([]);
-    const m = recipientCardModel(d.summaries[0], null);
+    const m = recipientCardModel(d.summaries[0], null, undefined);
     expect(m.withdrawals).toBe(1);
     expect(recipientCardHtml(m)).toContain('Treasury recipient, 1 withdrawal');
   });

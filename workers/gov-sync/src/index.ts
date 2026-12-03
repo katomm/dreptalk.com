@@ -188,6 +188,14 @@ export default {
               // Mainnet only, set in wrangler.toml: the app worker that serves
               // the Governance Review editions, for the review-announce phase.
               site: env.SITE ?? null,
+              // No retries and a short timeout, so the phase's request budget
+              // bounds the real requests and the wall time of a tick.
+              contractNamesKoios: createKoiosClient({
+                baseUrl: core.cfg.koiosBaseUrl,
+                token: env.KOIOS_API_KEY || undefined,
+                timeoutMs: 10_000,
+                retries: 0,
+              }),
               state: initialGovernanceSyncState(),
             };
             return runPhases(governancePhases, ctx, phase);

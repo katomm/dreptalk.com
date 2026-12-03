@@ -82,8 +82,9 @@ export function buildParamImpact(input: {
 }
 
 /**
- * The parameter row in force for a ParameterChange page. A decided
- * ParameterChange uses its basis row, never today's parameters. A pending one is
+ * The parameter row in force for an action page or list row. A decided
+ * ParameterChange or HardForkInitiation uses its basis row, never today's
+ * parameters, which already hold what it enacted. A pending one is
  * still open and counts like an active one. Everything else
  * uses the current epoch parameters (an unreadable blob counts as empty).
  */
@@ -93,7 +94,8 @@ export function inForceRow(
   rawJson: string | null,
   basisRow: Record<string, unknown> | null,
 ): Record<string, unknown> | null {
-  if (type === 'ParameterChange' && status !== 'active' && status !== 'pending') return basisRow;
+  const readsParams = type === 'ParameterChange' || type === 'HardForkInitiation';
+  if (readsParams && status !== 'active' && status !== 'pending') return basisRow;
   if (rawJson === null) return null;
   try {
     return JSON.parse(rawJson) as Record<string, unknown>;

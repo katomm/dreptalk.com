@@ -64,7 +64,7 @@ const ogImage = cur
     <div class="treasury-recipients">
       <p>
         <strong>{formatAda(String(teaser.totalPaid))}</strong> paid from the treasury so far, to {teaser.addressCount} addresses.{' '}
-        {teaser.topPct.toFixed(1)} % went to {teaser.topLabeled ? `the ${teaser.topName}` : teaser.topName}.
+        {teaser.topPct.toFixed(1)} % went to {teaser.topNamed ? `the ${teaser.topName}` : teaser.topName}.
       </p>
       <a href="/treasury/recipients/">See where the money went and how long the Cardano treasury lasts</a>
     </div>

@@ -47,10 +47,10 @@ export const PARAM_REGISTRY: Record<string, ParamMeta> = {
   maxTxSize: { snake: 'max_tx_size', group: 'Network', label: 'Max tx size', format: 'bytes' },
   maxBlockHeaderSize: { snake: 'max_bh_size', group: 'Network', label: 'Max block header size', format: 'bytes' },
   maxValueSize: { snake: 'max_val_size', group: 'Network', label: 'Max value size', format: 'bytes' },
-  maxTxExecutionUnits: { snake: '', group: 'Technical', label: 'Max tx execution units', format: 'exUnits' },
-  maxBlockExecutionUnits: { snake: '', group: 'Technical', label: 'Max block execution units', format: 'exUnits' },
+  maxTxExecutionUnits: { snake: '', group: 'Network', label: 'Max tx execution units', format: 'exUnits' },
+  maxBlockExecutionUnits: { snake: '', group: 'Network', label: 'Max block execution units', format: 'exUnits' },
+  maxCollateralInputs: { snake: 'max_collateral_inputs', group: 'Network', label: 'Max collateral inputs', format: 'int' },
   collateralPercentage: { snake: 'collateral_percent', group: 'Technical', label: 'Collateral percentage', format: 'int' },
-  maxCollateralInputs: { snake: 'max_collateral_inputs', group: 'Technical', label: 'Max collateral inputs', format: 'int' },
   stakePoolTargetNum: { snake: 'optimal_pool_count', group: 'Technical', label: paramListLabel('k'), format: 'int' },
   poolPledgeInfluence: { snake: 'influence', group: 'Technical', label: paramListLabel('a0'), format: 'decimal' },
   poolRetireMaxEpoch: { snake: 'max_epoch', group: 'Technical', label: 'Pool retire max epoch (eMax)', format: 'int' },
@@ -437,9 +437,9 @@ function decodeParams(contents: unknown[], ep: Record<string, unknown>): Onchain
 function decodeHardFork(contents: unknown[], ep: Record<string, unknown>): OnchainChanges {
   const ver = findObjByKey<{ major: number; minor?: number }>(contents, 'major');
   const toVersion = ver ? `${ver.major}.${ver.minor ?? 0}` : '';
-  const maj = ep.protocol_major;
-  const fromVersion =
-    typeof maj === 'number' ? `${maj}.${typeof ep.protocol_minor === 'number' ? ep.protocol_minor : 0}` : null;
+  // A row rebuilt from the parameter log holds whole numbers as digit strings.
+  const maj = wholeAmount(ep.protocol_major);
+  const fromVersion = maj !== null ? `${maj}.${wholeAmount(ep.protocol_minor) ?? '0'}` : null;
   return { kind: 'hardfork', fromVersion, toVersion };
 }
 

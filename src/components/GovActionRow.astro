@@ -11,6 +11,7 @@ import CompositionBar from '@/components/ga/CompositionBar.astro';
 import GovTypePill from '@/components/GovTypePill.astro';
 import { resolveNetwork, epochStartUnix, type CardanoNetwork } from '@/lib/config/network.js';
 import { decodeOnchainChanges, summarizeOnchain, parameterChangeScope } from '@/lib/governance/onchain.js';
+import { onchainOldValuesJson } from '@/lib/governance/paramImpactView.js';
 import { evaluateThresholds, hasOnchainThreshold, type Body } from '@/lib/governance/thresholds.js';
 import { identiconSvg } from '@/lib/identity/identicon.js';
 import { AVATAR_SIZE } from '@/lib/forum/avatarSizes.js';
@@ -79,9 +80,10 @@ const badge = statusBadge(action.status);
 // One-line on-chain summary in a fixed spot, so the substance of each action reads
 // the same on every row regardless of how the proposer wrote the title. Treasury
 // shows the requested total, a param change shows old→new, etc. Null types (info
-// actions) and rows without a stored payload simply omit the line.
+// actions) and rows without a stored payload simply omit the line. A decided row
+// shows the new value alone: today's parameters are not what it changed from.
 const onchain = summarizeOnchain(
-  decodeOnchainChanges(action.onchainPayload ?? null, epochParamsJson ?? null, network),
+  decodeOnchainChanges(action.onchainPayload ?? null, onchainOldValuesJson(action.type, action.status, null, epochParamsJson ?? null), network),
 );
 // Sentiment + voter count follow the action's leading role (SPO for hard fork,
 // no-confidence, committee; else DRep). The label is shown so the bar is never
