@@ -153,6 +153,10 @@ const report = [
   '',
   ...changed.map((c) => `- ${c.row.gaId} ${c.row.voterId}: +${c.addedChars} chars, ${c.added}`),
   '',
+  '## Rows that failed',
+  '',
+  ...failed.map((f) => `- ${f.row.gaId} ${f.row.voterId}: ${f.status} ${f.row.anchorUrl}`),
+  '',
   `SQL: ${sqlPath}`,
 ];
 const reportPath = join(values.out, `rationale-sections-${network}.md`);
