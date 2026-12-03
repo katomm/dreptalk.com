@@ -37,15 +37,19 @@ export const IPFS_GATEWAYS = [
 ] as const;
 
 /**
- * The "<cid>[/path]" part of a path-style gateway URL (https://host/ipfs/<cid>),
- * or null when the URL is not one. Only the path root counts, so an ordinary
- * site that happens to have an /ipfs/ segment deeper in its path is not
- * mistaken for a gateway. The CID is not validated here: a gateway that does
- * not know it answers 404, which the fetch walk treats as a miss.
+ * The "<cid>[/path]" part of a gateway URL, or null when the URL is not one.
+ * Two forms count: path style (https://host/ipfs/<cid>) and subdomain style
+ * (https://<cid>.ipfs.host/, as dweb.link serves CIDv1). For path style only
+ * the path root counts, so an ordinary site that happens to have an /ipfs/
+ * segment deeper in its path is not mistaken for a gateway. The CID is not
+ * validated here: a gateway that does not know it answers 404, which the
+ * fetch walk treats as a miss.
  */
 function gatewayCidPath(url: URL): string | null {
   const m = /^\/ipfs\/([^/]+)(\/.*)?$/.exec(url.pathname);
-  return m ? m[1] + (m[2] ?? '') : null;
+  if (m) return m[1] + (m[2] ?? '');
+  const sub = /^([a-z0-9]{40,})\.ipfs\.[^.]+\./i.exec(url.hostname);
+  return sub ? sub[1] + (url.pathname === '/' ? '' : url.pathname) : null;
 }
 
 /**
@@ -80,8 +84,8 @@ export function resolveAnchorUrl(raw: string): string | null {
 /**
  * Every fetchable URL for an on-chain anchor, in the order they should be tried:
  * one per IPFS gateway for ipfs://, the URL itself followed by the other
- * gateways for an http(s) URL that is itself a gateway path
- * (https://<gateway>/ipfs/<cid>), a single entry for any other http(s) URL, and
+ * gateways for an http(s) URL that is itself a gateway URL
+ * (https://<gateway>/ipfs/<cid> or https://<cid>.ipfs.<gateway>/), a single entry for any other http(s) URL, and
  * none at all for an unsupported scheme. Only the fetch path walks the whole
  * list, display surfaces take the first entry via resolveAnchorUrl.
  *
