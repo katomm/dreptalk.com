@@ -131,18 +131,20 @@ export default function GroupActions({ groupId, network, profile = null, groupNa
 
   // The panel has something to offer only to a DRep on an active group, everyone else sees the actions in progress at most.
   const panel = v !== null && v.viewer !== null && v.status === 'active' && (v.viewer.drepId !== null || v.viewer.keyHash !== null);
+  // The rows the invite box already lists stay out of the Manage list.
+  const manageRows = loaded !== 'loading' && loaded !== 'failed' ? (invite?.kind === 'in_progress' ? loaded.v.rows.filter((r) => !invite.rows.includes(r)) : loaded.v.rows) : [];
   const manage =
-    typeof loaded !== 'object' || (loaded.v.rows.length === 0 && !panel) ? null : (
+    typeof loaded !== 'object' || (manageRows.length === 0 && !panel) ? null : (
       <section className="group-manage" aria-labelledby="group-manage-heading">
         <h2 id="group-manage-heading" className="group-manage__h">
           Manage
         </h2>
         <div className="group-manage__body">
-          {loaded.v.rows.length > 0 && (
+          {manageRows.length > 0 && (
             <section aria-label="Group actions in progress" style={part}>
               <h3 style={h3}>In progress</h3>
               <ul style={{ margin: 0, paddingLeft: '1.25rem', display: 'grid', gap: '0.25rem' }}>
-                {loaded.v.rows.map((r, i) => (
+                {manageRows.map((r, i) => (
                   <li key={r.id ?? `row-${i}`}>
                     <ProgressLine row={r} />
                   </li>

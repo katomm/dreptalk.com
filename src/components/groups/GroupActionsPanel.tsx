@@ -116,6 +116,8 @@ function CopyInviteLink({ groupId }: { groupId: string }) {
 export default function GroupActionsPanel({ v, fetchedAt, network, profile, reload, membershipTarget }: GroupActionsPanelProps) {
   const runner = useActionRunner(network);
   const { setError } = runner;
+  // Where the last action was started from, so an error shows next to the control that caused it.
+  const [startedAt, setStartedAt] = useState<DraftSource | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [memberScript, setMemberScript] = useState<NativeScript | null>(null);
   const [signers, setSigners] = useState<string[]>([]);
@@ -226,6 +228,7 @@ export default function GroupActionsPanel({ v, fetchedAt, network, profile, relo
   async function open(intent: GroupIntent, label: string, source: DraftSource, profileChange?: GroupChanges['profile'], names = nameMap) {
     setError(null);
     setOutcome(null);
+    setStartedAt(source);
     let script: NativeScript | null = null;
     const ownMember = (intent.kind === 'group_join' || intent.kind === 'group_leave') && scriptViewer;
     if (ownMember) {
@@ -364,11 +367,14 @@ export default function GroupActionsPanel({ v, fetchedAt, network, profile, relo
   // The outcome of a built action shows where its draft was.
   const outcomeAt = (source: DraftSource) => (outcome && outcome.at === source ? <OutcomeNotice outcome={outcome.o} network={network} /> : null);
 
+  // In the invite box the error of an action started there shows in the box, not at the end of the panel.
+  const errorInBox = Boolean(membershipTarget && startedAt === 'membership' && runner.error && !draftPanel);
   // The membership with its draft and outcome, in the invite box when the page has one open.
   const membership = (
     <>
       {active && viewerDrep && drafting('membership') && draftPanel}
       {outcomeAt('membership')}
+      {errorInBox && <Callout kind="error">{runner.error}</Callout>}
       {active && viewerDrep && !drafting('membership') && (
         <section aria-label="Your membership" style={part}>
           {join === null ? (
@@ -611,7 +617,7 @@ export default function GroupActionsPanel({ v, fetchedAt, network, profile, relo
 
       {outcomeAt('remove')}
       {/* An error while a draft is open shows in the draft. */}
-      {runner.error && !draftPanel && <Callout kind="error">{runner.error}</Callout>}
+      {runner.error && !draftPanel && !errorInBox && <Callout kind="error">{runner.error}</Callout>}
     </>
   );
 }
