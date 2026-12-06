@@ -73,10 +73,10 @@ describe('stakeRowView tier lines', () => {
     expect(row('SPO', b, 67).line).toBe('Only reachable if pools who voted No switch to Yes.');
   });
 
-  it('fixed: names inactive DReps when they decide, else the always-no-confidence stake', () => {
+  it('fixed: names DReps that went inactive when they decide, else the always-no-confidence stake', () => {
     expect(row('DRep', buckets({ F: 40n, Dv: 60n }), 67).line).toMatch(/no-confidence/);
-    expect(row('DRep', buckets({ Dx: 40n, Dv: 60n }), 67).line).toMatch(/inactive DReps/);
-    expect(row('DRep', buckets({ Dv: 64n, Dx: 26n, F: 10n }), 67).line).toMatch(/inactive DReps/);
+    expect(row('DRep', buckets({ Dx: 40n, Dv: 60n }), 67).line).toMatch(/gone inactive/);
+    expect(row('DRep', buckets({ Dv: 64n, Dx: 26n, F: 10n }), 67).line).toMatch(/gone inactive/);
     expect(row('DRep', buckets({ Dx: 5n, F: 40n, Dv: 55n }), 67).line).toMatch(/no-confidence/);
   });
 });

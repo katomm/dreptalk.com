@@ -89,7 +89,7 @@ function tierLine(body: 'DRep' | 'SPO', t: StakeTier, b: StakeBuckets, passiveAb
       return `Only reachable if ${who} who voted No switch to Yes.`;
     case 'fixed':
       if (t.dxDecides)
-        return "Not reachable with today's active DReps. It would take inactive DReps whose stake still counts as No voting again.";
+        return "Not reachable with today's active DReps. It would take DReps who have since gone inactive voting again.";
       if (b.F > 0n) return "Can't be reached by votes. Always-no-confidence stake alone blocks it.";
       return "Can't be reached by votes.";
   }
