@@ -32,6 +32,8 @@ import { buildMyDrep, buildDefaultOptionView, type DefaultOption } from '@/lib/a
 import { fmtPct, shortGovActionId } from '@/lib/governance/view';
 import { isoDate } from '@/lib/format/date';
 import { isWriter } from '@/lib/auth/roles';
+import { drepGroupsAvailable } from '@/lib/groups/gate.js';
+import GroupChips from '@/components/GroupChips.astro';
 
 const user = Astro.locals.user;
 if (!user) {
@@ -75,7 +77,16 @@ const startPending = startMissing && !startGivenUp;
 // while a delegation is awaiting confirmation those are two different DReps.
 const awaiting = resolveAwaiting(follow, view, Math.floor(Date.now() / 1000));
 
-const [drep, recent, awaitingDrep] = await Promise.all([
+// Groups of the delegated DRep, read together with the other reads. The store
+// loads only where groups exist, and any read error just leaves out the chips.
+const groupsP: Promise<Array<{ groupId: string; name: string | null; image: string | null }>> =
+  db && drepId && drepGroupsAvailable(currentNetwork().network)
+    ? import('@/lib/db/drepGroups.js')
+        .then((m) => m.groupsForDrep(db, drepId, 20))
+        .catch(() => [])
+    : Promise.resolve([]);
+
+const [drep, recent, awaitingDrep, groups] = await Promise.all([
   db && drepId ? getDrepById(db, drepId) : Promise.resolve(null),
   db && defaultOption && (sinceEpoch != null || startGivenUp)
     ? // Without a start there is no window to bound the list by, so it runs
@@ -83,6 +94,7 @@ const [drep, recent, awaitingDrep] = await Promise.all([
       listRecentDecidedActions(db, RECENT_LIMIT, sinceEpoch ?? undefined)
     : Promise.resolve([] as RecentDecidedAction[]),
   db && awaiting ? getDrepById(db, awaiting.drepId) : Promise.resolve(null),
+  groupsP,
 ]);
 
 const awaitingLabel = awaitingDrep?.name?.trim() || (awaiting ? `${awaiting.drepId.slice(0, 12)}…` : '');
@@ -207,6 +219,7 @@ const NO_CHANGE = 'Needs a figure for both epochs';
       {view.kind === 'drep' && (
         <p class="mdr-head__sub">You delegated your voting power to {profileHref ? <a href={profileHref}>{drepLabel}</a> : drepLabel}.{sinceEpoch != null && ` Since your latest delegation in epoch ${sinceEpoch}, ${delegationDateIso}.`}</p>
       )}
+      {view.kind === 'drep' && <GroupChips groups={groups} />}
       {defaultOption && (
         <p class="mdr-head__sub">
           {defaultOption === 'abstain'

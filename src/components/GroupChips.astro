@@ -1,0 +1,32 @@
+---
+// Group chips of a DRep, same markup as the chips in the profile head.
+import Avatar from '@/components/Avatar.astro';
+import { groupIdentSeedOf } from '@/lib/groups/ids.js';
+import { hostedAvatarHash, shortGroupId } from '@/lib/groups/view.js';
+
+interface Props {
+  groups: Array<{ groupId: string; name: string | null; image: string | null }>;
+}
+
+const { groups } = Astro.props;
+---
+
+{groups.length > 0 && (
+  <div class="group-chips">
+    {groups.map((g) => (
+      <a class="drep-hd__group" href={`/groups/${g.groupId}/`} title={g.groupId}>
+        <Avatar seed={groupIdentSeedOf(g.groupId)} imageHash={hostedAvatarHash(g.image)} size={16} />
+        {g.name ?? shortGroupId(g.groupId)}
+      </a>
+    ))}
+  </div>
+)}
+
+<style>
+  .group-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    margin-top: 0.5rem;
+  }
+</style>
