@@ -548,6 +548,33 @@ export async function groupsForDrep(db: D1Database, drepId: string, limit: numbe
   });
 }
 
+export interface DrepGroupChip {
+  groupId: string;
+  name: string | null;
+  image: string | null;
+}
+
+/**
+ * The active groups each of the DReps is an open member of, by DRep id, in one keyed read. DReps
+ * without a group are absent, chips are ordered by group key.
+ */
+export async function groupsForDreps(db: D1Database, drepIds: string[]): Promise<Map<string, DrepGroupChip[]>> {
+  const ids = [...new Set(drepIds)];
+  if (ids.length === 0) return new Map();
+  return pageRead('DRep list groups', new Map<string, DrepGroupChip[]>(), async () => {
+    const rows = await keyedRead(db, 'drepGroupsOf', ids);
+    const keyed = rows.map((r) => ({ drepId: String(r.drep_id), tx: hashFromCol(r.group_tx), ix: Number(r.group_ix), chip: { groupId: groupIdString(refFromCols(r.group_tx, r.group_ix)), name: optStr(r.name), image: optStr(r.image) } }));
+    keyed.sort((a, b) => (a.tx < b.tx ? -1 : a.tx > b.tx ? 1 : a.ix - b.ix));
+    const out = new Map<string, DrepGroupChip[]>();
+    for (const k of keyed) {
+      const list = out.get(k.drepId);
+      if (list) list.push(k.chip);
+      else out.set(k.drepId, [k.chip]);
+    }
+    return out;
+  });
+}
+
 /** Ids of the listed active groups with the most member power. */
 export async function listGroupIdsForSitemap(db: D1Database, limit: number): Promise<string[]> {
   return pageRead('sitemap groups', [], async () => {
@@ -557,7 +584,7 @@ export async function listGroupIdsForSitemap(db: D1Database, limit: number): Pro
 }
 
 /** Runs a keyed read over the values in chunks within the bind limit. */
-async function keyedRead(db: D1Database, name: 'scriptDisplays' | 'treasuryScripts' | 'drepNames' | 'profileDocs', values: unknown[]): Promise<Row[]> {
+async function keyedRead(db: D1Database, name: 'scriptDisplays' | 'treasuryScripts' | 'drepNames' | 'drepGroupsOf' | 'profileDocs', values: unknown[]): Promise<Row[]> {
   const chunks = chunked(values, Math.floor(D1_MAX_BINDS / KEYED_WIDTH[name]));
   if (chunks.length === 0) return [];
   const res = await db.batch<Row>(chunks.map((c) => db.prepare(KEYED[name](c.length)).bind(...c)));

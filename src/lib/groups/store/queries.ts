@@ -90,6 +90,12 @@ export const KEYED = Object.freeze({
     SELECT s.hash, s.display_json, s.bytes FROM k JOIN drep_group_scripts s ON s.hash = k.hash`,
   drepNames: (n: number) => `WITH k(id) AS (VALUES ${values(1, n)})
     SELECT d.drep_id, d.name FROM k JOIN dreps d ON d.drep_id = k.id WHERE d.name IS NOT NULL`,
+  // Active groups each DRep is an open member of, with the profile name and image. Unordered, the reader orders them.
+  drepGroupsOf: (n: number) => `WITH k(id) AS (VALUES ${values(1, n)})
+    SELECT i.drep_id, i.group_tx, i.group_ix, p.name, p.image FROM k
+    JOIN drep_group_instances i ON i.drep_id = k.id AND i.counted_as = 'open'
+    JOIN drep_groups g ON g.group_tx = i.group_tx AND g.group_ix = i.group_ix AND g.status = 'active'
+    LEFT JOIN drep_group_profiles p ON p.group_tx = g.group_tx AND p.group_ix = g.group_ix`,
   profileDocs: (n: number) => `WITH k(hash) AS (VALUES ${values(1, n)})
     SELECT d.hash, d.body FROM k JOIN drep_group_profile_docs d ON d.hash = k.hash`,
   // The first LISTED_FACES active members of each group by join position, with their name and avatar. The
@@ -118,6 +124,7 @@ export const KEYED_WIDTH: Readonly<Record<keyof typeof KEYED, number>> = Object.
   scriptDisplays: 1,
   treasuryScripts: 1,
   drepNames: 1,
+  drepGroupsOf: 1,
   profileDocs: 1,
   listedFaces: 2,
 });
@@ -1148,6 +1155,7 @@ export const Q = Object.freeze({
   scriptDisplays: { sql: KEYED.scriptDisplays(1) },
   treasuryScripts: { sql: KEYED.treasuryScripts(1) },
   drepNames: { sql: KEYED.drepNames(1) },
+  drepGroupsOf: { sql: KEYED.drepGroupsOf(1) },
   listedFaces: { sql: KEYED.listedFaces(1) },
   // Binds the key hash. The active groups with the key in their control or admission policy, with the
   // roles that list it and the resigned keys of each role.

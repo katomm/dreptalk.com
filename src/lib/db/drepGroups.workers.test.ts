@@ -15,6 +15,7 @@ import {
   drepNamesForKeyHashes,
   getGroup,
   groupsForDrep,
+  groupsForDreps,
   listClosingMembers,
   listGroupIdsForSitemap,
   listListedGroups,
@@ -265,6 +266,34 @@ describe('drepGroups readers: groups', () => {
     await seedInstance(3, 103, { member: 7, joined: 10 });
     expect(await groupsForDrep(db, drepOf(7), 20)).toEqual([{ groupId: idOf(1), name: 'Council', image: null, mode: 'permissioned' }]);
     expect(await groupsForDrep(db, drepOf(8), 20)).toEqual([]);
+  });
+
+  it('reads the groups of several DReps in one keyed read', async () => {
+    await seedGroup(1, { mode: 'permissioned' });
+    await seedGroup(2);
+    await seedGroup(3, { status: 'dissolved', closing: 1 });
+    await db.prepare("INSERT INTO drep_group_profiles (group_tx, group_ix, status, name) VALUES (?, 0, 'ok', 'Council')").bind(hashBytes(txOf(1))).run();
+    await seedInstance(1, 101, { member: 7, joined: 10, mode: 'permissioned', approved: 11 });
+    await seedInstance(2, 102, { member: 7, joined: 10 });
+    await seedInstance(3, 103, { member: 7, joined: 10 });
+    await seedInstance(2, 104, { member: 8, joined: 10, closed: { at: 12, reason: 'left' }, counted: 'former' });
+    const got = await groupsForDreps(db, [drepOf(7), drepOf(8), drepOf(7), drepOf(9)]);
+    expect(got.get(drepOf(7))).toEqual([
+      { groupId: idOf(1), name: 'Council', image: null },
+      { groupId: idOf(2), name: null, image: null },
+    ]);
+    expect(got.has(drepOf(8))).toBe(false);
+    expect(got.has(drepOf(9))).toBe(false);
+    expect(await groupsForDreps(db, [])).toEqual(new Map());
+  });
+
+  it('reads the groups of more DReps than one statement binds (keyed read chunking)', async () => {
+    await seedGroup(1);
+    await seedInstance(1, 101, { member: 7, joined: 10 });
+    const ids = Array.from({ length: 119 }, (_, i) => `drep1filler${i}`);
+    const got = await groupsForDreps(db, [...ids, drepOf(7)]);
+    expect([...got.keys()]).toEqual([drepOf(7)]);
+    expect(got.get(drepOf(7))).toEqual([{ groupId: idOf(1), name: null, image: null }]);
   });
 
   it('links the account menu to the one group of a DRep, to the list for several, nothing for none', async () => {
