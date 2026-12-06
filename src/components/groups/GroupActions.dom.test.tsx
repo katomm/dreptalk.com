@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { majorityScript } from 'drep-groups';
 import { scriptDisplayJson } from '@/lib/groups/codec.js';
 import { drepIdForCredential, groupIdString } from '@/lib/groups/ids.js';
@@ -22,7 +22,9 @@ vi.mock('@/lib/wallet/networkGuard.js', () => ({ assertWalletNetwork: async () =
 const buildGroupTx = vi.fn(async (_o: unknown) => ({ unsignedTxHex: '84aa', bodyHashHex: 'c'.repeat(64) }));
 vi.mock('@/lib/groups/groupTx.js', () => ({ buildGroupTx: (o: unknown) => buildGroupTx(o), wallClockSlot: () => 1_000_900 }));
 
-import GroupActions, { type GroupActionView } from './GroupActions.js';
+import GroupActions, { type GroupActionsProps, type GroupActionView } from './GroupActions.js';
+import { JOIN_PERMISSIONED_NOTE } from './groupUi.js';
+import { inviteLoginHref } from './inviteState.js';
 
 const key = (c: string) => c.repeat(56);
 const A = key('a');
@@ -61,6 +63,7 @@ function view(o: Partial<GroupActionView> = {}): GroupActionView {
     openControl: null,
     rows: [],
     viewer: null,
+    signedIn: o.viewer != null,
     ...o,
   };
 }
@@ -70,17 +73,34 @@ const viewer = (k: string, join: { joinId: string; state: 'pending' | 'active' }
 type Reply = { url: RegExp; body: unknown; status?: number };
 const calls: Array<{ url: string; body: unknown }> = [];
 
-function show(v: GroupActionView, replies: Reply[] = []) {
+interface ShowOptions {
+  /** Props of the island beyond the group id and the network. */
+  props?: Partial<Pick<GroupActionsProps, 'groupName' | 'mode' | 'pageStatus'>>;
+  /** Status of the /state reply, a non-OK one answers with an error body. */
+  stateStatus?: number;
+  /** The /state reply waits for this promise, to see the island while it loads. */
+  hold?: Promise<void>;
+  /** The answer of every /state read after the first, for a state that changes under the island. */
+  later?: GroupActionView;
+}
+
+function show(v: GroupActionView, replies: Reply[] = [], o: ShowOptions = {}) {
+  let stateReads = 0;
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
       calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : undefined });
-      if (url.endsWith('/state')) return Response.json(v);
+      if (url.endsWith('/state')) {
+        if (o.hold) await o.hold;
+        const status = o.stateStatus ?? 200;
+        stateReads += 1;
+        return status === 200 ? Response.json(stateReads > 1 && o.later ? o.later : v) : Response.json({ error: 'failed' }, { status });
+      }
       const r = replies.find((x) => x.url.test(url));
       return r ? Response.json(r.body, { status: r.status ?? 200 }) : Response.json({ error: 'unexpected' }, { status: 500 });
     }),
   );
-  render(<GroupActions groupId={GID} network="preprod" />);
+  render(<GroupActions groupId={GID} network="preprod" groupName="Treasury Party" mode="permissioned" pageStatus="active" {...o.props} />);
 }
 
 afterEach(() => {
@@ -477,5 +497,191 @@ describe('GroupActions building', () => {
     expect(signTx).not.toHaveBeenCalled();
     const post = calls.find((c) => c.url.endsWith('/api/groups/actions'));
     expect(post?.body).toMatchObject({ intent: { kind: 'group_approve', group: GID, joins: [CAROL_JOIN] }, selected: [A, B] });
+  });
+});
+
+describe('GroupActions invite link', () => {
+  const HEADING = 'You are invited to join Treasury Party';
+  const CLOSED = 'This group no longer takes new members.';
+  const invite = (url = '/groups/x/?invite') => {
+    window.history.replaceState(null, '', url);
+    const el = document.createElement('div');
+    el.id = 'group-invite';
+    document.body.appendChild(el);
+  };
+  const box = () => within(document.getElementById('group-invite') as HTMLElement);
+  const manage = () => screen.queryByRole('region', { name: 'Manage' });
+
+  afterEach(() => {
+    document.getElementById('group-invite')?.remove();
+    window.history.replaceState(null, '', '/');
+  });
+
+  const expectLoginBox = async () => {
+    expect(await box().findByRole('heading', { name: HEADING })).toBeTruthy();
+    expect(box().getByText(JOIN_PERMISSIONED_NOTE)).toBeTruthy();
+    expect(box().getByRole('link', { name: 'Log in as a DRep' }).getAttribute('href')).toBe(inviteLoginHref(GID));
+  };
+
+  it('asks a signed out visitor to log in as a DRep', async () => {
+    invite();
+    show(view({ viewer: null, signedIn: false }));
+    await expectLoginBox();
+  });
+
+  it('asks to log in when the state cannot be read', async () => {
+    invite();
+    show(view(), [], { stateStatus: 500 });
+    await expectLoginBox();
+  });
+
+  it('says a dissolved group takes no members when the state cannot be read', async () => {
+    invite();
+    show(view(), [], { stateStatus: 500, props: { pageStatus: 'dissolved' } });
+    expect(await box().findByText(CLOSED)).toBeTruthy();
+    expect(box().queryByRole('link', { name: 'Log in as a DRep' })).toBeNull();
+    expect(box().queryByRole('heading', { name: HEADING })).toBeNull();
+  });
+
+  it('shows no login while the state loads, then the join', async () => {
+    invite();
+    let release = () => {};
+    const hold = new Promise<void>((r) => {
+      release = r;
+    });
+    show(view({ viewer: viewer(C) }), [], { hold });
+    await waitFor(() => expect(calls.some((c) => c.url.endsWith('/state'))).toBe(true));
+    expect(box().queryByRole('link', { name: 'Log in as a DRep' })).toBeNull();
+    expect(box().queryByRole('heading', { name: HEADING })).toBeNull();
+    release();
+    expect(await box().findByRole('button', { name: 'Request to join' })).toBeTruthy();
+  });
+
+  it('tells a signed in visitor without a DRep that only DReps join', async () => {
+    invite();
+    show(view({ viewer: null, signedIn: true }));
+    expect(await box().findByText('Only DReps can join groups.')).toBeTruthy();
+    expect(box().queryByRole('link', { name: 'Log in as a DRep' })).toBeNull();
+    expect(box().queryByRole('heading', { name: HEADING })).toBeNull();
+  });
+
+  it('moves the join of a key DRep into the box', async () => {
+    invite();
+    show(view({ viewer: viewer(C) }));
+    expect(await box().findByRole('heading', { name: HEADING })).toBeTruthy();
+    expect(await box().findByRole('button', { name: 'Request to join' })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Request to join' })).toHaveLength(1);
+    const section = manage() as HTMLElement;
+    expect(within(section).queryByRole('button', { name: 'Request to join' })).toBeNull();
+    // Nothing but the membership was in Manage, so its body is empty and the page hides the card.
+    expect(section.querySelector('.group-manage__body')?.childNodes.length).toBe(0);
+  });
+
+  it('shows the own join in progress in the box and offers no second join', async () => {
+    invite();
+    show(view({ viewer: viewer(C), rows: [{ id: 'j1', kind: 'group_join', status: 'collecting', inputSpent: true }] }));
+    expect(await box().findByText(/can no longer be submitted, a coin/)).toBeTruthy();
+    // Only the panel renders the membership section, so the panel has loaded once it is in the box.
+    expect(await box().findByRole('region', { name: 'Your membership' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /join/i })).toBeNull();
+    expect(box().queryByRole('heading', { name: HEADING })).toBeNull();
+  });
+
+  it('shows the own leave in progress in the box', async () => {
+    invite();
+    show(view({ viewer: viewer(C, { joinId: CAROL_JOIN, state: 'active' }), rows: [{ id: 'l1', kind: 'group_leave', status: 'collecting', inputSpent: true }] }));
+    expect(await box().findByText(/can no longer be submitted, a coin/)).toBeTruthy();
+    expect(await box().findByRole('region', { name: 'Your membership' })).toBeTruthy();
+    expect(box().queryByRole('heading', { name: HEADING })).toBeNull();
+    expect(box().queryByRole('button', { name: 'Leave' })).toBeNull();
+  });
+
+  it('lists the rows of the box only once, the Manage card hides when nothing else remains', async () => {
+    invite();
+    show(view({ viewer: viewer(C), rows: [{ id: 'j1', kind: 'group_join', status: 'collecting', inputSpent: true }] }));
+    expect(await box().findByText(/can no longer be submitted, a coin/)).toBeTruthy();
+    expect(screen.getAllByText(/can no longer be submitted, a coin/)).toHaveLength(1);
+    expect(screen.queryByRole('region', { name: 'Group actions in progress' })).toBeNull();
+  });
+
+  it('keeps another row in the Manage list next to the box rows', async () => {
+    invite();
+    show(
+      view({
+        viewer: viewer(C),
+        rows: [
+          { id: 'j1', kind: 'group_join', status: 'collecting', inputSpent: true },
+          { id: 'u1', kind: 'group_update', status: 'collecting', inputSpent: true },
+        ],
+      }),
+    );
+    expect(await box().findByText(/can no longer be submitted, a coin/)).toBeTruthy();
+    const list = await screen.findByRole('region', { name: 'Group actions in progress' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+  });
+
+  it('keeps the outcome in the box when the reload turns the state into in progress', async () => {
+    invite();
+    show(
+      view({ mode: 'open', admission: null, viewer: viewer(C) }),
+      [
+        { url: /\/api\/groups\/actions$/, body: { id: 'j1' } },
+        { url: /\/witness$/, body: { accepted: [C], ignored: [], satisfied: true } },
+        { url: /\/submit$/, body: { assembledTxHex: '84bb' } },
+        { url: /\/submitted$/, body: { ok: true } },
+      ],
+      { later: view({ mode: 'open', admission: null, viewer: viewer(C), rows: [{ id: 'j1', kind: 'group_join', status: 'collecting', inputSpent: false }] }) },
+    );
+    fireEvent.click(await box().findByRole('button', { name: 'Join' }));
+    fireEvent.click(await box().findByRole('button', { name: 'Build and sign' }));
+    await waitFor(() => expect(submitTx).toHaveBeenCalledWith('84bb'));
+    expect(await box().findByText(/shows as confirming/)).toBeTruthy();
+    // The reload changed the box to the in progress state, the outcome stays in it.
+    await waitFor(() => expect(box().queryByRole('heading', { name: HEADING })).toBeNull());
+    expect(box().getByText(/shows as confirming/)).toBeTruthy();
+  });
+
+  it('shows the error of a failed join start inside the box', async () => {
+    invite();
+    const SCRIPT_DREP = drepIdForCredential({ kind: 'script', hash: key('f') });
+    show(view({ mode: 'open', admission: null, viewer: { keyHash: null, drepId: SCRIPT_DREP, join: null } as unknown as GroupActionView['viewer'] }), [
+      { url: /\/api\/drep\/multisig\/script$/, body: { error: 'down' }, status: 500 },
+    ]);
+    fireEvent.click(await box().findByRole('button', { name: 'Join' }));
+    expect(await box().findByText('Could not load your DRep script.')).toBeTruthy();
+  });
+
+  it('says a dissolved group takes no members, also to a DRep', async () => {
+    invite();
+    show(view({ status: 'dissolved', viewer: viewer(C) }));
+    expect(await box().findByText(CLOSED)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /join/i })).toBeNull();
+    expect(box().queryByRole('heading', { name: HEADING })).toBeNull();
+  });
+
+  it('shows a pending request in the box', async () => {
+    invite();
+    show(view({ viewer: viewer(C, { joinId: CAROL_JOIN, state: 'pending' }) }));
+    expect(await box().findByText('Your request to join is pending')).toBeTruthy();
+    expect(box().queryByRole('heading', { name: HEADING })).toBeNull();
+  });
+
+  it('shows the membership in the box with a link to copy', async () => {
+    invite();
+    const writeText = vi.fn(async (_s: string) => {});
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    show(view({ viewer: viewer(C, { joinId: CAROL_JOIN, state: 'active' }) }));
+    expect(await box().findByText('You are a member of this group')).toBeTruthy();
+    fireEvent.click(box().getByRole('button', { name: 'Copy invite link' }));
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/groups/${GID}/?invite`);
+    expect(await box().findByText('Link copied')).toBeTruthy();
+  });
+
+  it('leaves the box empty without the invite flag', async () => {
+    invite('/groups/x/');
+    show(view({ viewer: viewer(C) }));
+    const section = await screen.findByRole('region', { name: 'Manage' });
+    expect(await within(section).findByRole('button', { name: 'Request to join' })).toBeTruthy();
+    expect(document.getElementById('group-invite')?.childNodes.length).toBe(0);
   });
 });

@@ -6,6 +6,7 @@
 // is built in the browser and either completes in one wallet step or gives a link.
 import { type Credential, evaluateNativeScript, type NativeScript } from 'drep-groups';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { CardanoNetwork } from '@/lib/config/network.js';
 import {
   changesOfIntent,
@@ -32,7 +33,8 @@ import { fetchWithTimeout } from '@/lib/http/fetchWithTimeout.js';
 import { readableError } from '@/lib/wallet/walletError.js';
 import { afterLock, DraftPanel, lockBound, type Outcome, OutcomeNotice, SLOT_HELD, useActionRunner } from './actionFlow.js';
 import type { GroupActionView, PolicyView } from './GroupActions.js';
-import { buttons, Callout, choice, h3, muted, part, rows, stack } from './groupUi.js';
+import { buttons, Callout, choice, h3, JOIN_OPEN_NOTE, JOIN_PERMISSIONED_NOTE, muted, part, rows, stack } from './groupUi.js';
+import { inviteHref, ownOpenRows } from './inviteState.js';
 import PolicyEditor, { type Proposal, PolicyFields, proposalOf, updateIntent } from './PolicyEditor.js';
 
 export interface GroupActionsPanelProps {
@@ -44,10 +46,10 @@ export interface GroupActionsPanelProps {
   profile: GroupProfileInput | null;
   /** Reads the state again. */
   reload: () => Promise<void>;
+  /** The element in the invite box the membership shows in, in place when null. */
+  membershipTarget: HTMLElement | null;
 }
 
-const JOIN_OPEN_NOTE = 'Membership in an open group is self-declared. You are a member once the transaction is confirmed.';
-const JOIN_PERMISSIONED_NOTE = 'Membership in this group is confirmed by the group. Your request stays pending until the group approves it.';
 const LEAVE_NOTE = 'Leaving is always possible with your own signature, also while your request is pending.';
 const LEAVE_WARNING =
   'If you leave, the remaining members in the management policy can no longer reach its threshold. You can update the policy first. Leaving stays possible either way.';
@@ -88,9 +90,34 @@ interface Draft {
   lines: string[];
 }
 
-export default function GroupActionsPanel({ v, fetchedAt, network, profile, reload }: GroupActionsPanelProps) {
+/** Copies the group's invite link and says so for two seconds. */
+function CopyInviteLink({ groupId }: { groupId: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(t);
+  }, [copied]);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(new URL(inviteHref(groupId), window.location.origin).toString());
+      setCopied(true);
+    } catch {
+      // Without clipboard access the button does nothing, the address bar still has the page.
+    }
+  };
+  return (
+    <button type="button" className="btn" onClick={() => void copy()}>
+      {copied ? 'Link copied' : 'Copy invite link'}
+    </button>
+  );
+}
+
+export default function GroupActionsPanel({ v, fetchedAt, network, profile, reload, membershipTarget }: GroupActionsPanelProps) {
   const runner = useActionRunner(network);
   const { setError } = runner;
+  // Where the last action was started from, so an error shows next to the control that caused it.
+  const [startedAt, setStartedAt] = useState<DraftSource | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [memberScript, setMemberScript] = useState<NativeScript | null>(null);
   const [signers, setSigners] = useState<string[]>([]);
@@ -201,6 +228,7 @@ export default function GroupActionsPanel({ v, fetchedAt, network, profile, relo
   async function open(intent: GroupIntent, label: string, source: DraftSource, profileChange?: GroupChanges['profile'], names = nameMap) {
     setError(null);
     setOutcome(null);
+    setStartedAt(source);
     let script: NativeScript | null = null;
     const ownMember = (intent.kind === 'group_join' || intent.kind === 'group_leave') && scriptViewer;
     if (ownMember) {
@@ -244,8 +272,9 @@ export default function GroupActionsPanel({ v, fetchedAt, network, profile, relo
 
   const active = v.status === 'active' && state !== null;
   const join = v.viewer?.join ?? null;
-  const ownJoinOpen = v.rows.some((r) => r.kind === 'group_join' && r.status !== 'cancelled');
-  const ownLeaveOpen = v.rows.some((r) => r.kind === 'group_leave' && r.status !== 'cancelled');
+  const ownOpen = ownOpenRows(v.rows);
+  const ownJoinOpen = ownOpen.some((r) => r.kind === 'group_join');
+  const ownLeaveOpen = ownOpen.some((r) => r.kind === 'group_leave');
   // The same initiation rule as the server, so no control is offered that the server would refuse.
   const session = { keyHash: viewerKey, drepId: viewerDrep };
   const allowed = (intent: GroupIntent): boolean => state !== null && mayInitiate(intent, state, session);
@@ -338,10 +367,14 @@ export default function GroupActionsPanel({ v, fetchedAt, network, profile, relo
   // The outcome of a built action shows where its draft was.
   const outcomeAt = (source: DraftSource) => (outcome && outcome.at === source ? <OutcomeNotice outcome={outcome.o} network={network} /> : null);
 
-  return (
+  // In the invite box the error of an action started there shows in the box, not at the end of the panel.
+  const errorInBox = Boolean(membershipTarget && startedAt === 'membership' && runner.error && !draftPanel);
+  // The membership with its draft and outcome, in the invite box when the page has one open.
+  const membership = (
     <>
       {active && viewerDrep && drafting('membership') && draftPanel}
       {outcomeAt('membership')}
+      {errorInBox && <Callout kind="error">{runner.error}</Callout>}
       {active && viewerDrep && !drafting('membership') && (
         <section aria-label="Your membership" style={part}>
           {join === null ? (
@@ -382,11 +415,18 @@ export default function GroupActionsPanel({ v, fetchedAt, network, profile, relo
                     Leave
                   </button>
                 )}
+                {join.state === 'active' && <CopyInviteLink groupId={v.groupId} />}
               </div>
             </>
           )}
         </section>
       )}
+    </>
+  );
+
+  return (
+    <>
+      {membershipTarget ? createPortal(membership, membershipTarget) : membership}
 
       {active && drift && (join?.state === 'active' || isAdmin) && !editor && (
         <section aria-label="Management policy" style={part}>
@@ -577,7 +617,7 @@ export default function GroupActionsPanel({ v, fetchedAt, network, profile, relo
 
       {outcomeAt('remove')}
       {/* An error while a draft is open shows in the draft. */}
-      {runner.error && !draftPanel && <Callout kind="error">{runner.error}</Callout>}
+      {runner.error && !draftPanel && !errorInBox && <Callout kind="error">{runner.error}</Callout>}
     </>
   );
 }

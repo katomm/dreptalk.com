@@ -7,6 +7,8 @@
 import AuthorIdentity from '@/components/AuthorIdentity.astro';
 import { AVATAR_SIZE } from '@/lib/forum/avatarSizes.js';
 import type { AuthorDescriptor } from '@/lib/forum/author.js';
+import GroupBadges from '@/components/GroupBadges.astro';
+import type { DrepGroupChip } from '@/lib/db/drepGroups.js';
 
 interface Props {
   descriptor: AuthorDescriptor;
@@ -14,8 +16,10 @@ interface Props {
   standing: string;
   /** Small caption above the identity. */
   eyebrow?: string;
+  /** Groups the DRep belongs to, shown as badges after the name. Absent where groups do not run. */
+  groups?: DrepGroupChip[];
 }
-const { descriptor, standing, eyebrow = 'This is you' } = Astro.props;
+const { descriptor, standing, eyebrow = 'This is you', groups = [] } = Astro.props;
 ---
 
 <div class="drep-self">
@@ -25,6 +29,7 @@ const { descriptor, standing, eyebrow = 'This is you' } = Astro.props;
       <AuthorIdentity author={descriptor} size={AVATAR_SIZE.rowLead} truncate>
         <span slot="sub" class="drep-self__standing">{standing}</span>
       </AuthorIdentity>
+      <GroupBadges groups={groups} />
     </div>
     <div class="drep-self__metric"><slot /></div>
   </div>
@@ -55,6 +60,12 @@ const { descriptor, standing, eyebrow = 'This is you' } = Astro.props;
   }
   .drep-self__identity {
     flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .drep-self__identity > :global(.author-identity) {
     min-width: 0;
   }
   .drep-self__standing {

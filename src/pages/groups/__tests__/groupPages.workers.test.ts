@@ -254,6 +254,17 @@ describe('group action state route', () => {
     expect(carol.json.viewer).toEqual({ keyHash: CAROL.hash, drepId: CAROL.drepId, join: { joinId: PERM.carolJoin, state: 'pending' } });
   });
 
+  it('tells a signed-in visitor without a DRep apart from a signed-out one', async () => {
+    await seedPermissioned();
+    const delegatorSession = (id: string) => ({ id, roles: ['delegator'], drepId: null });
+    const anon = await call<StateBody & { signedIn: boolean }>(stateRoute, null, { id: PERM_ID });
+    expect(anon.json.viewer).toBeNull();
+    expect(anon.json.signedIn).toBe(false);
+    const delegator = await call<StateBody & { signedIn: boolean }>(stateRoute, delegatorSession('u-del'), { id: PERM_ID });
+    expect(delegator.json.viewer).toBeNull();
+    expect(delegator.json.signedIn).toBe(true);
+  });
+
   it('lists the active members with their joins for the remove control', async () => {
     await seedPermissioned();
     expect((await call<StateBody & { activeMembers: unknown[] }>(stateRoute, null, { id: PERM_ID })).json.activeMembers).toEqual([]);

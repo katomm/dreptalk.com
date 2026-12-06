@@ -4,10 +4,12 @@
 import { useCallback, useRef } from 'react';
 import type { CardanoNetwork } from '@/lib/config/network.js';
 import type { WalletApi } from '@/lib/governance/walletUtxos.js';
+import { ACTION_KIND_LABEL, ACTION_STATUS_LABEL, INPUT_SPENT_STATUS, INPUT_SPENT_TEXT } from '@/lib/groups/view.js';
 import { fetchWithTimeout } from '@/lib/http/fetchWithTimeout.js';
 import { assertWalletNetwork } from '@/lib/wallet/networkGuard.js';
 import { rememberWallet, useCardanoWallets } from '@/lib/wallet/useCardanoWallets.js';
 import { readableError } from '@/lib/wallet/walletError.js';
+import type { InviteRow } from './inviteState.js';
 
 export type EnabledWalletApi = WalletApi & { getNetworkId(): Promise<number> };
 
@@ -35,6 +37,26 @@ export const choice = { display: 'inline-flex', gap: '0.5rem', alignItems: 'cent
 export const fieldHeading = { margin: 0, fontWeight: 600, fontSize: '0.875rem' } as const;
 /** A row of buttons. */
 export const buttons = { display: 'flex', gap: '0.5rem', flexWrap: 'wrap' } as const;
+
+export const JOIN_OPEN_NOTE = 'Membership in an open group is self-declared. You are a member once the transaction is confirmed.';
+export const JOIN_PERMISSIONED_NOTE = 'Membership in this group is confirmed by the group. Your request stays pending until the group approves it.';
+
+/** One group action in progress: what it is, how far it got, what it does and its signing page. */
+export function ProgressLine({ row }: { row: InviteRow }) {
+  return (
+    <>
+      {ACTION_KIND_LABEL[row.kind] ?? row.kind}: {row.inputSpent ? INPUT_SPENT_STATUS : (ACTION_STATUS_LABEL[row.status] ?? row.status)}
+      {row.lines && row.lines.length > 0 && <span style={{ display: 'block', color: 'var(--muted)', fontSize: '0.875rem' }}>{row.lines.join(' ')}</span>}
+      {row.inputSpent && <span style={{ display: 'block', fontSize: '0.875rem' }}>{INPUT_SPENT_TEXT} Cancel it and start it again.</span>}
+      {row.id && (
+        <>
+          {' '}
+          <a href={`/groups/sign/${row.id}/`}>Open the signing page</a>
+        </>
+      )}
+    </>
+  );
+}
 
 // The check mark of the site's success callouts, as the vote panels show it.
 const SUCCESS_ICON = (
