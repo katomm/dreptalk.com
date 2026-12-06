@@ -779,7 +779,12 @@ export async function ingestDrepGroups(deps: {
 
   const safe = (await koios.tip()).block_no - DEPTH;
   const safeBlock = await koios.blockAt(safe);
-  if (safeBlock === null) throw new Error(`koios has no block at the safe height ${safe}`);
+  if (safeBlock === null) {
+    // Koios serves its tip and its block list from instances that can be a few blocks apart, so
+    // the block at the safe height can be missing for a moment. Nothing is read, the next run retries.
+    console.warn(`[drep-groups] koios has no block at the safe height ${safe} yet, skipping this run`);
+    return result;
+  }
   const ctx: Ctx = {
     db,
     koios,

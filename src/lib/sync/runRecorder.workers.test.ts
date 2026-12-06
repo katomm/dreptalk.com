@@ -64,6 +64,26 @@ describe('recordSyncRun', () => {
     expect(summary.error).toBe('koios request failed: 503');
   });
 
+  it('retries a failed finish write once so the outcome is still recorded', async () => {
+    let batches = 0;
+    const flaky = {
+      prepare: (sql: string) => env.DB.prepare(sql),
+      batch: (stmts: D1PreparedStatement[]) => {
+        batches += 1;
+        if (batches === 1) return Promise.reject(new Error('D1_ERROR: D1 DB is overloaded.'));
+        return env.DB.batch(stmts);
+      },
+    } as unknown as D1Database;
+
+    await recordSyncRun(flaky, 'votes', async (phase) => {
+      await phase('votes', async () => ({ items: 3 }), { primary: true });
+    }, { finishRetryMs: 0 });
+
+    expect(batches).toBe(2);
+    const run = (await listSyncRuns(env.DB, 5))[0];
+    expect(run).toMatchObject({ kind: 'votes', status: 'ok', items: 3 });
+  });
+
   it('still executes the run when bookkeeping is unavailable', async () => {
     const broken = {
       prepare() {

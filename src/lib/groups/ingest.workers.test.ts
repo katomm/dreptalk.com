@@ -254,6 +254,16 @@ describe('ingestDrepGroups: events and registrations', () => {
     expect(await count('SELECT COUNT(*) AS n FROM drep_group_tracked')).toBe(0);
   });
 
+  it('skips a run while koios has no block at the safe height yet', async () => {
+    const safe = 200 - DEPTH;
+    const lagging: Chain = { tip: 200, txs: [create], regs: [regM], hashAt: (h) => (h === safe ? null : blockHash(h)) };
+    const r = await tick(lagging);
+    expect(r.newTxs).toBe(0);
+    expect(await labelCount()).toBe(0);
+    const next = await tick({ tip: 201, txs: [create], regs: [regM] });
+    expect(next.newTxs).toBe(1);
+  });
+
   it('tracks every join member, signed or not', async () => {
     const chain: Chain = { tip: 200, txs: [create], regs: [regM] };
     await tick(chain);
