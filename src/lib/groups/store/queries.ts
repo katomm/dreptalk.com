@@ -36,6 +36,7 @@ export const values = (width: number, rows: number): string =>
 const LISTED_FACES = 3;
 
 // Statements over a VALUES list of keys, built per chunk length. The registry holds the one row text.
+const PROFILE_JOIN = 'LEFT JOIN drep_group_profiles p ON p.group_tx = g.group_tx AND p.group_ix = g.group_ix';
 export const KEYED = Object.freeze({
   loadInstances: (n: number) => `WITH k(tx, ix) AS (VALUES ${values(2, n)})
     SELECT k.tx AS k_tx, k.ix AS k_ix, i.* FROM k
@@ -95,7 +96,7 @@ export const KEYED = Object.freeze({
     SELECT i.drep_id, i.group_tx, i.group_ix, p.name, p.image FROM k
     JOIN drep_group_instances i ON i.drep_id = k.id AND i.counted_as = 'open'
     JOIN drep_groups g ON g.group_tx = i.group_tx AND g.group_ix = i.group_ix AND g.status = 'active'
-    LEFT JOIN drep_group_profiles p ON p.group_tx = g.group_tx AND p.group_ix = g.group_ix`,
+    ${PROFILE_JOIN}`,
   profileDocs: (n: number) => `WITH k(hash) AS (VALUES ${values(1, n)})
     SELECT d.hash, d.body FROM k JOIN drep_group_profile_docs d ON d.hash = k.hash`,
   // The first LISTED_FACES active members of each group by join position, with their name and avatar. The
@@ -1115,7 +1116,6 @@ const GROUP_READ = `g.group_tx, g.group_ix, g.mode, g.status, g.seq, g.control, 
     g.resigned_control, g.resigned_admission, g.created_h, g.profile_set_h, g.members, g.pending, g.former, g.applied_events, g.not_applied_events,
     CAST(g.member_power AS TEXT) AS member_power, g.closing`;
 const LISTED_READ = `${GROUP_READ}, p.name AS p_name, p.image AS p_image, p.website_verified_at AS p_verified`;
-const PROFILE_JOIN = 'LEFT JOIN drep_group_profiles p ON p.group_tx = g.group_tx AND p.group_ix = g.group_ix';
 // A later listed page: the rest of the cursor's power after its group key, then the lower powers. Each part
 // reads at most the limit, the reader keeps the first `limit` rows of both in this order.
 const LISTED_AFTER = `WITH same AS (SELECT ${LISTED_READ} FROM drep_groups g ${PROFILE_JOIN}

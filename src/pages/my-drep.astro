@@ -34,6 +34,7 @@ import { isoDate } from '@/lib/format/date';
 import { isWriter } from '@/lib/auth/roles';
 import { drepGroupsAvailable } from '@/lib/groups/gate.js';
 import GroupChips from '@/components/GroupChips.astro';
+import type { DrepGroupChip } from '@/lib/db/drepGroups.js';
 
 const user = Astro.locals.user;
 if (!user) {
@@ -79,7 +80,7 @@ const awaiting = resolveAwaiting(follow, view, Math.floor(Date.now() / 1000));
 
 // Groups of the delegated DRep, read together with the other reads. The store
 // loads only where groups exist, and any read error just leaves out the chips.
-const groupsP: Promise<Array<{ groupId: string; name: string | null; image: string | null }>> =
+const groupsP: Promise<DrepGroupChip[]> =
   db && drepId && drepGroupsAvailable(currentNetwork().network)
     ? import('@/lib/db/drepGroups.js')
         .then((m) => m.groupsForDrep(db, drepId, 20))

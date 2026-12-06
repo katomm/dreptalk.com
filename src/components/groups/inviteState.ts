@@ -12,6 +12,11 @@ export type InviteState =
   | { kind: 'not_drep' }
   | { kind: 'signed_out' };
 
+/** The unresolved join and leave rows of the session, the panel and the invite box decide on the same set. */
+export function ownOpenRows<R extends { kind: string; status: string }>(rows: R[]): R[] {
+  return rows.filter((r) => (r.kind === 'group_join' || r.kind === 'group_leave') && r.status !== 'cancelled');
+}
+
 /** `load`: the state answer, `'loading'` while the fetch runs, `'failed'` after an error or a non-OK answer. `pageStatus`: the group status the server page rendered, `closing` counted as `'dissolved'`. */
 export function inviteState(load: GroupActionView | 'loading' | 'failed', pageStatus: 'active' | 'dissolved'): InviteState {
   if (load === 'loading') return { kind: 'loading' };
@@ -20,8 +25,7 @@ export function inviteState(load: GroupActionView | 'loading' | 'failed', pageSt
   if (v.status !== 'active') return { kind: 'closed' };
   const viewer = v.viewer;
   if (viewer?.drepId) {
-    // The same predicate as ownJoinOpen and ownLeaveOpen in the panel.
-    const open = v.rows.filter((r) => (r.kind === 'group_join' || r.kind === 'group_leave') && r.status !== 'cancelled');
+    const open = ownOpenRows(v.rows);
     if (open.length > 0) return { kind: 'in_progress', rows: open };
   }
   if (viewer?.join?.state === 'active') return { kind: 'member' };

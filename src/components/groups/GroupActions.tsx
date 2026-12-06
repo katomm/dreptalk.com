@@ -60,10 +60,10 @@ export interface GroupActionsProps {
   pageStatus: 'active' | 'dissolved';
 }
 
-export const INVITE_HEADING = (name: string) => `You are invited to join ${name}`;
-export const INVITE_CLOSED = 'This group no longer takes new members.';
-export const INVITE_NOT_DREP = 'Only DReps can join groups.';
-export const INVITE_LOGIN = 'Log in as a DRep';
+const INVITE_HEADING = (name: string) => `You are invited to join ${name}`;
+const INVITE_CLOSED = 'This group no longer takes new members.';
+const INVITE_NOT_DREP = 'Only DReps can join groups.';
+const INVITE_LOGIN = 'Log in as a DRep';
 
 export default function GroupActions({ groupId, network, profile = null, groupName, mode, pageStatus }: GroupActionsProps) {
   // The state with the performance clock reading of when it arrived.

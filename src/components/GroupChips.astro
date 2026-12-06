@@ -1,11 +1,12 @@
 ---
 // Group chips of a DRep, same markup as the chips in the profile head.
 import Avatar from '@/components/Avatar.astro';
+import type { DrepGroupChip } from '@/lib/db/drepGroups.js';
 import { groupIdentSeedOf } from '@/lib/groups/ids.js';
 import { hostedAvatarHash, shortGroupId } from '@/lib/groups/view.js';
 
 interface Props {
-  groups: Array<{ groupId: string; name: string | null; image: string | null }>;
+  groups: DrepGroupChip[];
 }
 
 const { groups } = Astro.props;

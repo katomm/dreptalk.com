@@ -136,15 +136,15 @@ const dividerBeforeId = orderPage?.dividerBeforeId ?? null;
 const dreps: Drep[] = rankingRows ?? (db && orderPage ? await getDrepsInOrder(db, orderPage.pageIds) : []);
 // Group badges for the rows on this page plus the signed-in DRep, one batched
 // read started now so it runs alongside the self-card reads below. Where groups
-// do not run, or the tables are not there yet, no badges show.
-const groupsRead: Promise<Map<string, DrepGroupChip[]>> =
+// do not run, or the read fails, no badges show. Caught here so a rejection
+// cannot go unhandled while the self-card reads run.
+const noGroups = new Map<string, DrepGroupChip[]>();
+const groupsRead =
   db && drepGroupsAvailable(currentNetwork().network)
-    ? import('@/lib/db/drepGroups.js').then(({ groupsForDreps }) =>
-        groupsForDreps(db, selfDrepId ? [...dreps.map((d) => d.drepId), selfDrepId] : dreps.map((d) => d.drepId)),
-      )
-    : Promise.resolve(new Map<string, DrepGroupChip[]>());
-// Caught here so a rejection cannot go unhandled while the self-card reads run.
-const groupsSafe = groupsRead.catch(() => new Map<string, DrepGroupChip[]>());
+    ? import('@/lib/db/drepGroups.js')
+        .then(({ groupsForDreps }) => groupsForDreps(db, selfDrepId ? [...dreps.map((d) => d.drepId), selfDrepId] : dreps.map((d) => d.drepId)))
+        .catch(() => noGroups)
+    : Promise.resolve(noGroups);
 // Top-10 share per epoch for the teaser sparkline (the live figure above it
 // comes from the current snapshot, the line from the stored epoch series).
 const top10Series = recentSeries(contiguousTail(recentEpochStats), 'top10SharePct');
@@ -194,7 +194,7 @@ if (db && selfDrepId) {
     }
   }
 }
-const groupsByDrep = await groupsSafe;
+const groupsByDrep = await groupsRead;
 
 // The same total the donut uses (active, non-special), so a row's table share and
 // the concentration view agree. Number is exact enough for the percent display.

@@ -34,7 +34,7 @@ import { readableError } from '@/lib/wallet/walletError.js';
 import { afterLock, DraftPanel, lockBound, type Outcome, OutcomeNotice, SLOT_HELD, useActionRunner } from './actionFlow.js';
 import type { GroupActionView, PolicyView } from './GroupActions.js';
 import { buttons, Callout, choice, h3, JOIN_OPEN_NOTE, JOIN_PERMISSIONED_NOTE, muted, part, rows, stack } from './groupUi.js';
-import { inviteHref } from './inviteState.js';
+import { inviteHref, ownOpenRows } from './inviteState.js';
 import PolicyEditor, { type Proposal, PolicyFields, proposalOf, updateIntent } from './PolicyEditor.js';
 
 export interface GroupActionsPanelProps {
@@ -269,8 +269,9 @@ export default function GroupActionsPanel({ v, fetchedAt, network, profile, relo
 
   const active = v.status === 'active' && state !== null;
   const join = v.viewer?.join ?? null;
-  const ownJoinOpen = v.rows.some((r) => r.kind === 'group_join' && r.status !== 'cancelled');
-  const ownLeaveOpen = v.rows.some((r) => r.kind === 'group_leave' && r.status !== 'cancelled');
+  const ownOpen = ownOpenRows(v.rows);
+  const ownJoinOpen = ownOpen.some((r) => r.kind === 'group_join');
+  const ownLeaveOpen = ownOpen.some((r) => r.kind === 'group_leave');
   // The same initiation rule as the server, so no control is offered that the server would refuse.
   const session = { keyHash: viewerKey, drepId: viewerDrep };
   const allowed = (intent: GroupIntent): boolean => state !== null && mayInitiate(intent, state, session);
