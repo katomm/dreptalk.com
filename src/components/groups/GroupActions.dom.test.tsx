@@ -577,8 +577,8 @@ describe('GroupActions invite link', () => {
     invite();
     show(view({ viewer: viewer(C), rows: [{ id: 'j1', kind: 'group_join', status: 'collecting', inputSpent: true }] }));
     expect(await box().findByText(/can no longer be submitted, a coin/)).toBeTruthy();
-    // The panel has loaded once the Manage list shows the same row.
-    await waitFor(() => expect(manage()).toBeTruthy());
+    // Only the panel renders the membership section, so the panel has loaded once it is in the box.
+    expect(await box().findByRole('region', { name: 'Your membership' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /join/i })).toBeNull();
     expect(box().queryByRole('heading', { name: HEADING })).toBeNull();
   });
