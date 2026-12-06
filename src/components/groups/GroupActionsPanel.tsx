@@ -6,6 +6,7 @@
 // is built in the browser and either completes in one wallet step or gives a link.
 import { type Credential, evaluateNativeScript, type NativeScript } from 'drep-groups';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { CardanoNetwork } from '@/lib/config/network.js';
 import {
   changesOfIntent,
@@ -32,7 +33,8 @@ import { fetchWithTimeout } from '@/lib/http/fetchWithTimeout.js';
 import { readableError } from '@/lib/wallet/walletError.js';
 import { afterLock, DraftPanel, lockBound, type Outcome, OutcomeNotice, SLOT_HELD, useActionRunner } from './actionFlow.js';
 import type { GroupActionView, PolicyView } from './GroupActions.js';
-import { buttons, Callout, choice, h3, muted, part, rows, stack } from './groupUi.js';
+import { buttons, Callout, choice, h3, JOIN_OPEN_NOTE, JOIN_PERMISSIONED_NOTE, muted, part, rows, stack } from './groupUi.js';
+import { inviteHref } from './inviteState.js';
 import PolicyEditor, { type Proposal, PolicyFields, proposalOf, updateIntent } from './PolicyEditor.js';
 
 export interface GroupActionsPanelProps {
@@ -44,10 +46,10 @@ export interface GroupActionsPanelProps {
   profile: GroupProfileInput | null;
   /** Reads the state again. */
   reload: () => Promise<void>;
+  /** The element in the invite box the membership shows in, in place when null. */
+  membershipTarget: HTMLElement | null;
 }
 
-const JOIN_OPEN_NOTE = 'Membership in an open group is self-declared. You are a member once the transaction is confirmed.';
-const JOIN_PERMISSIONED_NOTE = 'Membership in this group is confirmed by the group. Your request stays pending until the group approves it.';
 const LEAVE_NOTE = 'Leaving is always possible with your own signature, also while your request is pending.';
 const LEAVE_WARNING =
   'If you leave, the remaining members in the management policy can no longer reach its threshold. You can update the policy first. Leaving stays possible either way.';
@@ -88,7 +90,30 @@ interface Draft {
   lines: string[];
 }
 
-export default function GroupActionsPanel({ v, fetchedAt, network, profile, reload }: GroupActionsPanelProps) {
+/** Copies the group's invite link and says so for two seconds. */
+function CopyInviteLink({ groupId }: { groupId: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(t);
+  }, [copied]);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(new URL(inviteHref(groupId), window.location.origin).toString());
+      setCopied(true);
+    } catch {
+      // Without clipboard access the button does nothing, the address bar still has the page.
+    }
+  };
+  return (
+    <button type="button" className="btn" onClick={() => void copy()}>
+      {copied ? 'Link copied' : 'Copy invite link'}
+    </button>
+  );
+}
+
+export default function GroupActionsPanel({ v, fetchedAt, network, profile, reload, membershipTarget }: GroupActionsPanelProps) {
   const runner = useActionRunner(network);
   const { setError } = runner;
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -338,7 +363,8 @@ export default function GroupActionsPanel({ v, fetchedAt, network, profile, relo
   // The outcome of a built action shows where its draft was.
   const outcomeAt = (source: DraftSource) => (outcome && outcome.at === source ? <OutcomeNotice outcome={outcome.o} network={network} /> : null);
 
-  return (
+  // The membership with its draft and outcome, in the invite box when the page has one open.
+  const membership = (
     <>
       {active && viewerDrep && drafting('membership') && draftPanel}
       {outcomeAt('membership')}
@@ -382,11 +408,18 @@ export default function GroupActionsPanel({ v, fetchedAt, network, profile, relo
                     Leave
                   </button>
                 )}
+                {join.state === 'active' && <CopyInviteLink groupId={v.groupId} />}
               </div>
             </>
           )}
         </section>
       )}
+    </>
+  );
+
+  return (
+    <>
+      {membershipTarget ? createPortal(membership, membershipTarget) : membership}
 
       {active && drift && (join?.state === 'active' || isAdmin) && !editor && (
         <section aria-label="Management policy" style={part}>

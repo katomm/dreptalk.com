@@ -43,6 +43,7 @@ import { drepGroupsAvailable } from '@/lib/groups/gate.js';
 import { addressNetwork, groupIdentSeed } from '@/lib/groups/ids.js';
 import { type HistoryKind, type ProfileFields, policyKeyPart, policyKeyParts, policyShape, policyWords, profileFieldsOfDoc } from '@/lib/groups/describe.js';
 import { historyEntries } from '@/lib/groups/history.js';
+import { sectionPageQuery } from '@/lib/groups/pageQuery.js';
 import { CIRCLE_X_PATH, CLOCK_PATH, PENCIL_PATH, SHIELD_PATH, USER_CHECK_PATH, USER_MINUS_PATH, USER_PLUS_PATH, USER_X_PATH, USERS_PATH } from '@/lib/forum/icons.js';
 import {
   activeAdminKeys,
@@ -205,11 +206,7 @@ const rowNote = (m: MemberRow, showState: boolean): string =>
     .filter((s) => s !== '')
     .join(' · ');
 // The query of a section's next page, the other sections keep their cursors.
-const nextQuery = (kind: keyof typeof SECTION_TITLE, after: string): string => {
-  const params = new URLSearchParams(Astro.url.searchParams);
-  params.set(sectionParam(kind), after);
-  return `?${params.toString()}`;
-};
+const nextQuery = (kind: keyof typeof SECTION_TITLE, after: string): string => sectionPageQuery(Astro.url.searchParams, sectionParam(kind), after);
 
 // Header and tiles. The image shows when DRepTalk hosts it, the page's CSP loads no other origin, so
 // a group without one shows the identicon of its output reference as a DRep without an image does.
@@ -360,6 +357,8 @@ const metaDescription = clipExcerpt(metaFull, 300);
         )}
       </div>
     </header>
+    {/* The invite box: the island fills it on an invite link, the server never does, so the page stays the same for everyone. */}
+    <div id="group-invite"></div>
 
     {group.profile && group.profile.status !== 'ok' && <p class="gr-note">Profile unavailable.</p>}
     {profile?.description && <p class="gr-about">{profile.description}</p>}
@@ -418,7 +417,15 @@ const metaDescription = clipExcerpt(metaFull, 300);
 
     {/* The island reads the session's view itself, so this page stays cacheable. It renders the Manage section only when there is something to show. The anchor is server rendered so a link to the requests jumps on load. */}
     <div id="requests" class="gr-actions">
-      <GroupActions client:load groupId={group.groupId} network={net.network} profile={editableProfile} />
+      <GroupActions
+        client:load
+        groupId={group.groupId}
+        network={net.network}
+        profile={editableProfile}
+        groupName={title}
+        mode={group.mode}
+        pageStatus={group.closing ? 'dissolved' : group.status}
+      />
     </div>
 
     <section class="ocd gr-ocd">
@@ -529,6 +536,12 @@ const metaDescription = clipExcerpt(metaFull, 300);
   .gr-list { list-style: none; padding: 0; display: grid; gap: 0.375rem; }
   .gr-pager { display: flex; gap: 1rem; margin-top: 0.75rem; font-size: 0.875rem; font-weight: 600; }
   .gr-actions { scroll-margin-top: 5rem; }
+  /* The invite box the island fills on an invite link, hidden while it is empty. */
+  #group-invite:empty { display: none; }
+  #group-invite :global(.group-invite) { margin: 0 0 1.5rem; border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border)); border-radius: var(--radius-lg); background: var(--surface-2); box-shadow: var(--shadow); padding: 1.25rem 1.5rem; display: flex; flex-direction: column; gap: 0.75rem; max-width: 44rem; }
+  #group-invite :global(.group-invite h2) { font-size: 1.125rem; margin: 0; }
+  #group-invite :global(.group-invite p) { margin: 0; }
+  #group-invite :global(.group-invite__rows) { margin: 0; padding-left: 1.25rem; display: grid; gap: 0.25rem; }
   .gr-ocd { margin: 0 0 2rem; }
   .gr-ocd .ocd__dd + .ocd__dd { margin-top: 0.2rem; }
   .gr-ocd__foot { margin: 1rem 0 0; }
@@ -537,6 +550,8 @@ const metaDescription = clipExcerpt(metaFull, 300);
   .gr-actions :global(.group-manage__h) { font-size: 1.125rem; margin: 0 0 1rem; }
   .gr-actions :global(.group-manage__body) { display: flex; flex-direction: column; gap: 1.25rem; max-width: 44rem; }
   .gr-actions :global(.group-manage__body > * + *) { border-top: 1px solid var(--border); padding-top: 1.25rem; }
+  /* With an invite link the membership moves into the invite box, a Manage card left without parts is hidden. */
+  .gr-actions :global(.group-manage:has(.group-manage__body:empty)) { display: none; }
   @media (max-width: 560px) {
     .gr-actions :global(.group-manage) { padding: 1rem; }
   }

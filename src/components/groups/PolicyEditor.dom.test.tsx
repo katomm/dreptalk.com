@@ -222,7 +222,7 @@ describe('PolicyEditor on the group page', () => {
       { url: /\/state$/, body: v },
       { url: /check-drep/, body: { registered: true, script: false, keyHash: Z, name: 'Zoltan' } },
     ]);
-    render(<GroupActions groupId={GID} network="preprod" profile={{ name: 'Council' }} />);
+    render(<GroupActions groupId={GID} network="preprod" groupName="Council" mode="permissioned" pageStatus="active" profile={{ name: 'Council' }} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Manage the group' }));
     fireEvent.click(screen.getByRole('button', { name: 'Change admins or threshold' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Add an admin by DRep id' }), { target: { value: drep(Z) } });
@@ -242,7 +242,7 @@ describe('PolicyEditor on the group page', () => {
   it('asks for the group name before the last admin able to manage the group resigns', async () => {
     const both = policy([A, B], 2);
     stubFetch([{ url: /\/state$/, body: { ...v, control: both, admission: both } }]);
-    render(<GroupActions groupId={GID} network="preprod" profile={{ name: 'Council' }} />);
+    render(<GroupActions groupId={GID} network="preprod" groupName="Council" mode="permissioned" pageStatus="active" profile={{ name: 'Council' }} />);
     await resignTab();
     expect(screen.getByText(FREEZE)).toBeTruthy();
     const go = screen.getByRole('button', { name: 'Review and sign' }) as HTMLButtonElement;
@@ -260,7 +260,7 @@ describe('PolicyEditor on the group page', () => {
   it('counts the keys that already resigned from control as unable to sign', async () => {
     const three = policy([A, B, E], 2);
     stubFetch([{ url: /\/state$/, body: { ...v, control: three, admission: three, resignedControl: [B], resignedAdmission: [B] } }]);
-    render(<GroupActions groupId={GID} network="preprod" profile={{ name: 'Council' }} />);
+    render(<GroupActions groupId={GID} network="preprod" groupName="Council" mode="permissioned" pageStatus="active" profile={{ name: 'Council' }} />);
     await resignTab();
     expect(screen.getByText(FREEZE)).toBeTruthy();
   });
@@ -268,7 +268,7 @@ describe('PolicyEditor on the group page', () => {
   it('lets one of three admins of a 2 of 3 policy resign without the warning', async () => {
     const three = policy([A, B, E], 2);
     stubFetch([{ url: /\/state$/, body: { ...v, control: three, admission: three } }]);
-    render(<GroupActions groupId={GID} network="preprod" profile={{ name: 'Council' }} />);
+    render(<GroupActions groupId={GID} network="preprod" groupName="Council" mode="permissioned" pageStatus="active" profile={{ name: 'Council' }} />);
     await resignTab();
     expect(screen.queryByText(FREEZE)).toBeNull();
     expect(screen.queryByRole('textbox', { name: /to confirm/ })).toBeNull();
@@ -285,7 +285,7 @@ describe('PolicyEditor on the group page', () => {
         body: { ...v, control: policy([B], 1), admission: policy([A], 1), openControl: { id: null } },
       },
     ]);
-    render(<GroupActions groupId={GID} network="preprod" />);
+    render(<GroupActions groupId={GID} network="preprod" groupName="Council" mode="permissioned" pageStatus="active" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Manage the group' }));
     expect(screen.queryByRole('button', { name: 'Edit the profile' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Change admins or threshold' })).toBeNull();
@@ -297,7 +297,7 @@ describe('PolicyEditor on the group page', () => {
 
   it('is not offered to a key that resigned from every role', async () => {
     stubFetch([{ url: /\/state$/, body: { ...v, resignedControl: [A], resignedAdmission: [A] } }]);
-    render(<GroupActions groupId={GID} network="preprod" />);
+    render(<GroupActions groupId={GID} network="preprod" groupName="Council" mode="permissioned" pageStatus="active" />);
     expect(await screen.findByRole('button', { name: 'Leave' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Manage the group' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Resign as admin' })).toBeNull();
@@ -306,7 +306,7 @@ describe('PolicyEditor on the group page', () => {
   it('is not offered to a member outside the policies', async () => {
     const D = key('d');
     stubFetch([{ url: /\/state$/, body: { ...v, viewer: { keyHash: D, drepId: drep(D), join: { joinId: `${'02'.repeat(32)}#1`, state: 'active' } } } }]);
-    render(<GroupActions groupId={GID} network="preprod" />);
+    render(<GroupActions groupId={GID} network="preprod" groupName="Council" mode="permissioned" pageStatus="active" />);
     expect(await screen.findByRole('button', { name: 'Leave' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Manage the group' })).toBeNull();
   });
