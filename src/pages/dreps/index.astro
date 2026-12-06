@@ -142,8 +142,9 @@ const groupsRead: Promise<Map<string, DrepGroupChip[]>> =
     ? import('@/lib/db/drepGroups.js').then(({ groupsForDreps }) =>
         groupsForDreps(db, selfDrepId ? [...dreps.map((d) => d.drepId), selfDrepId] : dreps.map((d) => d.drepId)),
       )
-    : Promise.resolve(new Map());
-const groupsByDrep = await groupsRead.catch(() => new Map<string, DrepGroupChip[]>());
+    : Promise.resolve(new Map<string, DrepGroupChip[]>());
+// Caught here so a rejection cannot go unhandled while the self-card reads run.
+const groupsSafe = groupsRead.catch(() => new Map<string, DrepGroupChip[]>());
 // Top-10 share per epoch for the teaser sparkline (the live figure above it
 // comes from the current snapshot, the line from the stored epoch series).
 const top10Series = recentSeries(contiguousTail(recentEpochStats), 'top10SharePct');
@@ -193,6 +194,7 @@ if (db && selfDrepId) {
     }
   }
 }
+const groupsByDrep = await groupsSafe;
 
 // The same total the donut uses (active, non-special), so a row's table share and
 // the concentration view agree. Number is exact enough for the percent display.
