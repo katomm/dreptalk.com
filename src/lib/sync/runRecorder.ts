@@ -15,6 +15,11 @@ import {
 
 // Keep enough history to debug a bad week without growing D1 forever.
 const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+// A failed finish write is retried once after this pause. The typical cause is D1
+// overload ("too many resources consumed within a 10 second window"), often from
+// a phase of this same run, and it clears within seconds. Without the retry the
+// row stays 'running' and the next run reaps it as 'killed', hiding the real error.
+const FINISH_RETRY_MS = 3_000;
 
 /** Item/failure counts a phase reports; both default to 0 when omitted. */
 export interface PhaseResult {
@@ -44,6 +49,7 @@ export async function recordSyncRun(
   db: D1Database,
   kind: string,
   run: (phase: PhaseFn) => Promise<void>,
+  opts: { finishRetryMs?: number } = {},
 ): Promise<SyncRunSummary> {
   const startedAt = Date.now();
 
@@ -89,13 +95,21 @@ export async function recordSyncRun(
   const firstError = outcomes.find((o) => o.error)?.error ?? null;
 
   if (runId != null) {
-    try {
-      await finishSyncRun(db, runId, {
+    const finish = () =>
+      finishSyncRun(db, runId, {
         status, items, failed, error: firstError, phases: outcomes,
         finishedAt: Date.now(), pruneOlderThanMs: startedAt - RETENTION_MS,
       });
-    } catch (err) {
-      console.warn(`[sync-run] bookkeeping unavailable (finish):`, err);
+    try {
+      await finish();
+    } catch (first) {
+      console.warn(`[sync-run] finish failed, retrying once:`, first);
+      await new Promise((resolve) => setTimeout(resolve, opts.finishRetryMs ?? FINISH_RETRY_MS));
+      try {
+        await finish();
+      } catch (err) {
+        console.warn(`[sync-run] bookkeeping unavailable (finish):`, err);
+      }
     }
   }
 
