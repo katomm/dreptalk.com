@@ -1,0 +1,33 @@
+---
+// Small group avatars after a DRep's name in the list. Not links: a row is
+// already a link target, the badge only says which groups the DRep belongs to.
+import Avatar from '@/components/Avatar.astro';
+import { groupIdentSeedOf } from '@/lib/groups/ids.js';
+import { hostedAvatarHash } from '@/lib/groups/view.js';
+import { badgeSplit } from '@/lib/groups/badges.js';
+import type { DrepGroupChip } from '@/lib/db/drepGroups.js';
+
+interface Props {
+  groups: DrepGroupChip[];
+}
+const { groups } = Astro.props;
+const { shown, more, rest } = badgeSplit(groups);
+const restLabel = rest.join(', ');
+---
+
+{
+  shown.length > 0 && (
+    <span class="group-badges">
+      {shown.map((g) => (
+        <span class="group-badge" title={g.label} role="img" aria-label={`Member of ${g.label}`}>
+          <Avatar seed={groupIdentSeedOf(g.groupId)} imageHash={hostedAvatarHash(g.image)} size={16} />
+        </span>
+      ))}
+      {more > 0 && (
+        <span class="group-badges__more" role="img" aria-label={`Also member of ${restLabel}`} title={restLabel}>
+          +{more}
+        </span>
+      )}
+    </span>
+  )
+}
