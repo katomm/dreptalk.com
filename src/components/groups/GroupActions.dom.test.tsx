@@ -61,6 +61,7 @@ function view(o: Partial<GroupActionView> = {}): GroupActionView {
     openControl: null,
     rows: [],
     viewer: null,
+    signedIn: o.viewer != null,
     ...o,
   };
 }

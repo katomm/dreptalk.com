@@ -212,6 +212,7 @@ describe('PolicyEditor on the group page', () => {
     openControl: null,
     rows: [],
     viewer: { keyHash: A, drepId: drep(A), join: { joinId: `${'01'.repeat(32)}#1`, state: 'active' } },
+    signedIn: true,
   };
 
   it('opens for an admin and lists an admin added by id as a mandatory signer with the name check-drep gave', async () => {

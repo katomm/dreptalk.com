@@ -109,6 +109,7 @@ export const GET: APIRoute = async ({ params, locals }) => {
       openControl: s.openControl ? { id: key !== null && admins.has(key) ? s.openControl.id : linkFor(s.openControl) } : null,
       rows,
       viewer: viewer ? { keyHash: key, drepId: viewer.drepId, join: s.viewerJoin } : null,
+      signedIn: Boolean(user),
     },
     200,
     NO_STORE,
