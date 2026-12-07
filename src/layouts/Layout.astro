@@ -666,8 +666,10 @@ const groupActive = (group: NavGroup) => group.items.some((item) => isActive(ite
         top: 0;
         z-index: 50;
         background: color-mix(in srgb, var(--bg) 82%, transparent);
-        backdrop-filter: saturate(180%) blur(12px);
+        /* Prefixed first: the CSS minifier treats both as one property and
+           keeps only the last, so the unprefixed one must come last. */
         -webkit-backdrop-filter: saturate(180%) blur(12px);
+        backdrop-filter: saturate(180%) blur(12px);
         border-bottom: 1px solid var(--border);
         /* In the installed standalone app the header can sit under the device
            status bar / notch; the inset is 0 in a normal browser tab. */
