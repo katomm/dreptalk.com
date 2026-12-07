@@ -8,8 +8,8 @@
 // storage, rendering and search sane; they are enforced by callers, not here.
 export const INFO_TITLE_MAX = 80;
 export const INFO_ABSTRACT_MAX = 2500;
-export const INFO_MOTIVATION_MAX = 20000;
-export const INFO_RATIONALE_MAX = 40000;
+export const INFO_MOTIVATION_MAX = 50000;
+export const INFO_RATIONALE_MAX = 100000;
 
 // Caps on CIP-108 reference links (label + uri). Ours (CIP-108 imposes none),
 // enforced by callers. Shared here so the server schema and the client island
