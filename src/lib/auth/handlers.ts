@@ -23,7 +23,7 @@ import { upsertUserFromAuth, getUserByStakeAddr, type AuthRole, type User } from
 import { createSession, revokeSession, buildSessionCookie, clearSessionCookie, parseSessionToken } from './session.js';
 import { sessionDeviceLabel } from './deviceLabel.js';
 import { sessionActivityHook } from './sessionActivity.js';
-import { rolesFromUser } from './roles.js';
+import { CO_PROPOSER_ROLE, DRAFT_AUTHOR_ROLE, rolesFromUser, withDerivedRole } from './roles.js';
 import { sessionGrantRoles } from './derivedRoles.js';
 import type { CardanoNetwork } from '../config/network.js';
 import { WALLET_NETWORK_MISMATCH } from '../wallet/networkGuard.js';
@@ -32,8 +32,6 @@ import { ensureFollow, setExpectedDelegation } from '../db/delegatorFollows.js';
 import { normalizeExpectedDrepId } from '../delegation/expectedDrepId.js';
 import { parseSignupRef } from '../analytics/signupRef.js';
 import { resolveFollow } from '../delegation/refresh.js';
-import { hasActiveGrantForCoUser } from '../db/proposerGrants.js';
-import { hasDraftAuthorInvite } from '../db/draftInvites.js';
 import { GROUP_SIGNER_ROLE, isGroupSigner } from './groupSigner.js';
 
 // ---------------------------------------------------------------------------
@@ -373,21 +371,24 @@ async function verifyWalletCip8(
       // Not an on-chain proposer: an active co-proposer grant or a draft invite
       // still opens a session, carrying the derived role. Both are keyed by user
       // id, so look the account up read-only first: a failed login must write nothing.
+      // The derived roles are read once, on the existing account's id, which is
+      // the id resolveDelegatorAccount returns for it.
       const verifiedAt = Math.floor(now ?? Date.now() / 1000);
       const existing = await getUserByStakeAddr(db, stakeAddr);
-      const hasGrant = existing ? await hasActiveGrantForCoUser(db, existing.id) : false;
-      if (existing && hasGrant) {
+      const derived = existing ? await sessionGrantRoles(db, existing.id, [], verifiedAt) : [];
+      const withDerived = (base: string[]) => derived.reduce(withDerivedRole, base);
+      if (derived.includes(CO_PROPOSER_ROLE)) {
         const user = await resolveDelegatorAccount(db, stakeAddr, verifiedAt);
-        const roles = await sessionGrantRoles(db, user.id, rolesFromUser(user, modRole), verifiedAt);
+        const roles = withDerived(rolesFromUser(user, modRole));
         return mintSessionResult(input, user, modRole, { roles, drepId: user.drep_id });
       }
-      if (existing && (await hasDraftAuthorInvite(db, existing.id, verifiedAt))) {
+      if (derived.includes(DRAFT_AUTHOR_ROLE)) {
         // Only the draft invite opens this session, so it is member capped with
         // no drepId, like the delegator door. Stale writer flags on the users
         // row never come back without the writer door. A moderator key keeps
         // its role, the allowlist was checked against the signed address.
         const user = await resolveDelegatorAccount(db, stakeAddr, verifiedAt);
-        const roles = await sessionGrantRoles(db, user.id, modRole ? [modRole] : ['member'], verifiedAt);
+        const roles = withDerived(modRole ? [modRole] : ['member']);
         return mintSessionResult(input, user, modRole, { roles, drepId: null });
       }
       if (!modRole) {

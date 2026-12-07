@@ -89,8 +89,9 @@ import { loadAuthorIdentities, systemAuthor, authorProfileHref, type AuthorDescr
 import { loadMandatesWithGrants, type MandateBadge } from '@/lib/forum/mandate.js';
 import { mayEditRow } from '@/lib/forum/editPolicy.js';
 import { composerMandate } from '@/lib/forum/writeMandate.js';
-import { mayWriteInInviteTopic } from '@/lib/forum/inviteAuthority.js';
+import { ownUsedInvite } from '@/lib/forum/inviteAuthority.js';
 import { loadDraftInviteBadge } from '@/lib/forum/draftInviteBadge.js';
+import { getDraftInviteById } from '@/lib/db/draftInvites.js';
 import { canEditTitle as titleEditable } from '@/lib/forum/postVisibility.js';
 import { AVATAR_SIZE } from '@/lib/forum/avatarSizes.js';
 import { isWriter, isModerator } from '@/lib/auth/roles.js';
@@ -187,6 +188,12 @@ const tab = parseGaTab(Astro.url.searchParams.get('tab'));
 // round two needs the thread page and the governance action. Inside a round, a
 // read that depends on another read chains onto that read's promise instead of
 // waiting for the whole round. All read from D1 ("as of").
+// Proposal Drafts: the invite a draft was opened under, read once by its id and
+// shared by the composer mandate, the viewer's invite authorship and the badge.
+const topicInvite =
+  db && topic && isDraftTopic && topic.draft_invite_id
+    ? getDraftInviteById(db, topic.draft_invite_id)
+    : Promise.resolve(null);
 const [thread, citablePostIds, relatedTopicRows, viewerComposerMandate, govAction, surveyRow, draftLinked, viewerDrepId, viewerInviteAuthor, inviteBadge] =
   await Promise.all([
     topic && db
@@ -208,7 +215,7 @@ const [thread, citablePostIds, relatedTopicRows, viewerComposerMandate, govActio
     // signed-in viewers of an unlocked thread. A writer outside Proposal Drafts
     // needs no lookup, the composer shows anyway and the badge is set at write time.
     db && user && topic && !topic.locked && (!viewerIsWriter || isDraftTopic)
-      ? composerMandate(db, user, { id: topic.id, category_slug: topic.category_slug, draft_invite_id: topic.draft_invite_id })
+      ? composerMandate(db, user, { id: topic.id, category_slug: topic.category_slug, draft_invite_id: topic.draft_invite_id }, topicInvite)
       : Promise.resolve(undefined),
     isGovernanceTopic && db && topic ? getGovernanceActionByTopicId(db, topic.id) : Promise.resolve(null),
     isSurveyTopic && db && topic ? getSurveyByTopicId(db, topic.id) : Promise.resolve(null),
@@ -218,12 +225,12 @@ const [thread, citablePostIds, relatedTopicRows, viewerComposerMandate, govActio
     // Proposal Drafts: the viewer opened this draft under their own invite, so
     // their unstamped posts and the title stay editable without a writer role.
     // Writers never act under an invite.
-    db && user && topic && isDraftTopic && !viewerIsWriter && topic.draft_invite_id
-      ? mayWriteInInviteTopic(db, user.id, topic)
+    user && !viewerIsWriter
+      ? topicInvite.then((invite) => ownUsedInvite(invite, user.id) !== null)
       : Promise.resolve(false),
     // Proposal Drafts: who invited the author, shown to everyone. Only drafts
     // opened under an invite carry one.
-    db && topic && isDraftTopic && topic.draft_invite_id ? loadDraftInviteBadge(db, topic.id) : Promise.resolve(null),
+    db ? topicInvite.then((invite) => loadDraftInviteBadge(db, invite)) : Promise.resolve(null),
   ]);
 
 // A page past the last one (a stale link after deletions, a typed number) goes

@@ -14,8 +14,8 @@ import { isWriter, isModerator } from '../auth/roles.js';
 import { drepActiveGate } from '../auth/drepActiveGate.js';
 import { isDraftAuthor, unlinkDraftAction } from '../db/draftLinks.js';
 import { parseActAs, resolvePostMandate, resolveTopicMandate, type ActAs } from './writeMandate.js';
-import { mayOpenDraftByInvite, mayWriteInInviteTopic } from './inviteAuthority.js';
-import { markUsedStmt, type DraftInvite } from '../db/draftInvites.js';
+import { inviteOfOwnTopic } from './inviteAuthority.js';
+import { getValidActiveInvite, markUsedStmt, type DraftInvite } from '../db/draftInvites.js';
 import { isGrantActiveForUser } from '../db/proposerGrants.js';
 import { isSystemAuthor } from './author.js';
 import { toBase64Url } from '../crypto/base64url.js';
@@ -61,13 +61,22 @@ function sessionActAs(user: User, raw: unknown): ActAs | undefined {
   return actAs === 'invite' && isWriter(user.roles) ? 'self' : actAs;
 }
 
-/** The draft invite a topic was opened under, or null for a missing topic or none. */
-async function topicInvite(db: D1Database, topicId: string): Promise<{ draft_invite_id: string | null }> {
-  const row = await db
-    .prepare('SELECT draft_invite_id FROM topics WHERE id = ?')
-    .bind(topicId)
-    .first<{ draft_invite_id: string | null }>();
-  return { draft_invite_id: row?.draft_invite_id ?? null };
+/**
+ * The gate for a write no grant covers, in a topic opened under
+ * `draftInviteId` (null for none or a missing topic). A writer takes the
+ * writer gate. A session without a writer role passes when the topic's invite
+ * is its own and still used, and takes the writer gate (and fails it)
+ * otherwise.
+ */
+async function writeGateOrInvite(
+  db: D1Database,
+  user: User,
+  draftInviteId: string | null,
+): Promise<HandlerResult | null> {
+  if (!isWriter(user.roles) && (await inviteOfOwnTopic(db, user.id, { draft_invite_id: draftInviteId })) !== null) {
+    return null;
+  }
+  return ownWriterGate(db, user);
 }
 
 /**
@@ -144,7 +153,7 @@ export async function handleCreateTopic(input: CreateTopicInput): Promise<Handle
     let invite: DraftInvite | null = null;
     if (mandate.grantId === null) {
       if (!isWriter(user.roles) && actAs === 'invite' && requestedSlug === PROPOSAL_DRAFTS_CATEGORY_SLUG) {
-        invite = await mayOpenDraftByInvite(db, user.id, Math.floor(now / 1000));
+        invite = await getValidActiveInvite(db, user.id, Math.floor(now / 1000));
         if (!invite) return FORBIDDEN;
       } else {
         const gateResult = await ownWriterGate(db, user);
@@ -190,36 +199,34 @@ export async function handleCreateTopic(input: CreateTopicInput): Promise<Handle
     const rand = toBase64Url(crypto.getRandomValues(new Uint8Array(4))).replace(/_/g, '').toLowerCase().slice(0, 8);
 
     // 8. Persist.
-    const fields = {
+    // Under an invite the claim runs first in the batch and the inserts are
+    // guarded on it, so a revoke or a second draft racing this one writes
+    // nothing at all. Without one the call is unguarded and never returns null.
+    const topicId = crypto.randomUUID();
+    const inviteArgs = invite
+      ? {
+          draftInviteId: invite.id,
+          prepend: [markUsedStmt(db, { inviteId: invite.id, userId: user.id, topicId, now: Math.floor(now / 1000) })],
+          guard: {
+            sql: `SELECT 1 FROM draft_invites WHERE id = ? AND status = 'used' AND topic_id = ?`,
+            binds: [invite.id, topicId],
+          },
+        }
+      : {};
+    const created = await createTopic(db, {
       categorySlug,
       authorId: user.id,
       title,
       bodyMd,
       bodyHtml,
-      source: 'user' as const,
+      source: 'user',
       now,
       rand,
       proposerGrantId: mandate.grantId,
-    };
-    let created: Awaited<ReturnType<typeof createTopic>>;
-    if (invite) {
-      // The claim runs first in the batch and the inserts are guarded on it,
-      // so a revoke or a second draft racing this one writes nothing at all.
-      const topicId = crypto.randomUUID();
-      created = await createTopic(db, {
-        ...fields,
-        topicId,
-        draftInviteId: invite.id,
-        prepend: [markUsedStmt(db, { inviteId: invite.id, userId: user.id, topicId, now: Math.floor(now / 1000) })],
-        guard: {
-          sql: `SELECT 1 FROM draft_invites WHERE id = ? AND status = 'used' AND topic_id = ?`,
-          binds: [invite.id, topicId],
-        },
-      });
-      if (!created) return { status: 409, json: { ok: false, error: 'invite_unavailable' } };
-    } else {
-      created = await createTopic(db, fields);
-    }
+      topicId,
+      ...inviteArgs,
+    });
+    if (!created) return { status: 409, json: { ok: false, error: 'invite_unavailable' } };
     const { topic } = created;
 
     // 9. Mention notifications for the opening post. Never fail the topic over
@@ -294,10 +301,8 @@ export async function handleCreatePost(input: CreatePostInput): Promise<HandlerR
     // Without a grant: a writer takes the writer gate, a session without a
     // writer role may reply only in the draft its own used invite opened.
     if (mandate.grantId === null) {
-      if (isWriter(user.roles) || !(await mayWriteInInviteTopic(db, user.id, topic))) {
-        const gateResult = await ownWriterGate(db, user);
-        if (gateResult) return gateResult;
-      }
+      const gateResult = await writeGateOrInvite(db, user, topic.draft_invite_id);
+      if (gateResult) return gateResult;
     }
 
     // 2. Rate limit: 20 posts per 600s per user.
@@ -597,10 +602,8 @@ export async function handleEditPost(input: EditPostInput): Promise<HandlerResul
     if (ownWriter) {
       // A session without a writer role edits an unstamped post only in the
       // draft its own used invite opened.
-      if (isWriter(user.roles) || !post || !(await mayWriteInInviteTopic(db, user.id, await topicInvite(db, post.topic_id)))) {
-        const gateResult = await ownWriterGate(db, user);
-        if (gateResult) return gateResult;
-      }
+      const gateResult = await writeGateOrInvite(db, user, post?.draft_invite_id ?? null);
+      if (gateResult) return gateResult;
     } else if (!(await isGrantActiveForUser(db, grantId, user.id))) {
       // Checked before the CIP-100 freeze below, so a caller without the grant
       // never reaches it.
@@ -682,10 +685,8 @@ export async function handleEditTitle(input: EditTitleInput): Promise<HandlerRes
     const ownWriter = !topic?.proposer_grant_id;
     if (ownWriter) {
       // Same invite case as handleEditPost, for the title of that one draft.
-      if (isWriter(user.roles) || !topic || !(await mayWriteInInviteTopic(db, user.id, topic))) {
-        const gateResult = await ownWriterGate(db, user);
-        if (gateResult) return gateResult;
-      }
+      const gateResult = await writeGateOrInvite(db, user, topic?.draft_invite_id ?? null);
+      if (gateResult) return gateResult;
     }
 
     const allowed = await checkRate(rateLimiter, `edit:${user.id}`, { max: 30, windowSec: 600, now });

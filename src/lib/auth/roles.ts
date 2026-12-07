@@ -99,29 +99,10 @@ export function rolesFromUser(
 }
 
 /**
- * Adds the co-proposer role to a session role list: drops the placeholder
- * member role and normalizes. An empty list yields just the co-proposer role.
+ * Adds a derived role (co-proposer, draft-author) to a session role list:
+ * drops the placeholder member role and normalizes. An empty list yields just
+ * that role.
  */
-export function withCoProposerRole(roles: readonly string[]): string[] {
-  return normalizeSessionRoles([...roles.filter((r) => r !== 'member'), CO_PROPOSER_ROLE]);
-}
-
-/**
- * Adds the draft-author role to a session role list: drops the placeholder
- * member role and normalizes. An empty list yields just the draft-author role.
- */
-export function withDraftAuthorRole(roles: readonly string[]): string[] {
-  return normalizeSessionRoles([...roles.filter((r) => r !== 'member'), DRAFT_AUTHOR_ROLE]);
-}
-
-/**
- * Session roles for an account that holds an active co-proposer grant: its own
- * roles from the user row and the moderator role, plus co-proposer. Shared by
- * every login door and invite redemption so the role assembly cannot drift.
- */
-export function coProposerRoles(
-  user: { is_drep: boolean; is_proposer: boolean; is_spo: boolean; is_cc: boolean },
-  modRole: string | null,
-): string[] {
-  return withCoProposerRole(rolesFromUser(user, modRole));
+export function withDerivedRole(roles: readonly string[], role: string): string[] {
+  return normalizeSessionRoles([...roles.filter((r) => r !== 'member'), role]);
 }

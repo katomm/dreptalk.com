@@ -6,6 +6,7 @@
 // Client bundle: only client-safe imports, row types come as types only.
 import { useState } from 'react';
 import { fetchWithTimeout } from '@/lib/http/fetchWithTimeout.js';
+import { REVOKE_INVITE_CONFIRM } from '@/lib/forum/draftInviteRevoke.js';
 import { CopyButton } from '@/components/CopyButton.tsx';
 import { formatEpochDate } from '@/lib/governance/view.js';
 import type { DraftInviteView } from '@/lib/db/draftInviteHome.js';
@@ -168,8 +169,7 @@ export default function DraftInvites({ invites, canCreate, maxOpen }: Props) {
                       className="btn btn-secondary pa__btn"
                       disabled={busyId === i.id}
                       onClick={() => {
-                        // Same question as the draft sidebar asks before a revoke.
-                        if (!window.confirm('Withdraw this invite? The author can no longer write in this draft.')) return;
+                        if (!window.confirm(REVOKE_INVITE_CONFIRM)) return;
                         void post('/api/auth/draft-invite/revoke', i.id);
                       }}
                     >

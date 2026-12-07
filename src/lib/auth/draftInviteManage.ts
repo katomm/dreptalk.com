@@ -12,7 +12,7 @@
 // the endpoint does not reveal which ids exist.
 import { getUserById } from '../db/users.js';
 import { createDraftInvite, revokeDraftInvite, withdrawDraftInvite, type InviterRole } from '../db/draftInvites.js';
-import { isModerator, isWriter, ROLE_PRIORITY } from './roles.js';
+import { isModerator, isWriter, ROLE_PRIORITY, WRITER_ROLES } from './roles.js';
 import { drepActiveGate } from './drepActiveGate.js';
 import type { HandlerResult } from './coProposerManage.js';
 
@@ -22,12 +22,14 @@ export interface DraftInviteUser {
   roles: string[];
 }
 
-const INVITER_ROLES: readonly InviterRole[] = ['drep', 'spo', 'cc', 'proposer'];
+function isInviterRole(role: string): role is InviterRole {
+  return (WRITER_ROLES as readonly string[]).includes(role);
+}
 
 /** The highest writer role of a session by ROLE_PRIORITY, or null without one. */
 export function pickInviterRole(roles: readonly string[]): InviterRole | null {
   for (const role of ROLE_PRIORITY) {
-    if ((INVITER_ROLES as readonly string[]).includes(role) && roles.includes(role)) return role as InviterRole;
+    if (isInviterRole(role) && roles.includes(role)) return role;
   }
   return null;
 }
@@ -65,11 +67,10 @@ export async function handleWithdrawDraftInvite(input: {
   db: D1Database;
   user: DraftInviteUser;
   inviteId: string;
-  now?: number;
 }): Promise<HandlerResult> {
   try {
-    const { db, user, inviteId, now } = input;
-    const ok = await withdrawDraftInvite(db, { inviteId, inviterUserId: user.id, now });
+    const { db, user, inviteId } = input;
+    const ok = await withdrawDraftInvite(db, { inviteId, inviterUserId: user.id });
     if (!ok) return { status: 404, json: { error: 'not found' } };
     return { status: 200, json: { ok: true } };
   } catch {

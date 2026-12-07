@@ -20,7 +20,7 @@ import type { User } from '../db/users.js';
 
 // Invite codes are randomToken() output (32 raw bytes as base64url, about 43
 // chars). The cap leaves generous headroom above that length.
-export const MAX_CODE_LEN = 64;
+const MAX_CODE_LEN = 64;
 const CODE_RE = /^[A-Za-z0-9_-]+$/;
 
 export function isValidCode(code: unknown): code is string {

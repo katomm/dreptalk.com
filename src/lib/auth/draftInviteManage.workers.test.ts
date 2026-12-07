@@ -145,7 +145,7 @@ describe('handleWithdrawDraftInvite and handleRevokeDraftInvite', () => {
   it('inviter withdraws an own pending invite', async () => {
     const u = await makeUser();
     const inviteId = await open(u.userId);
-    const res = await handleWithdrawDraftInvite({ db: db(), user: { id: u.userId, roles: ['member'] }, inviteId, now: NOW });
+    const res = await handleWithdrawDraftInvite({ db: db(), user: { id: u.userId, roles: ['member'] }, inviteId });
     expect(res).toEqual({ status: 200, json: { ok: true } });
   });
 
@@ -171,7 +171,7 @@ describe('handleWithdrawDraftInvite and handleRevokeDraftInvite', () => {
     const stranger = await makeUser();
     const inviteId = await open(u.userId);
     const user = { id: stranger.userId, roles: ['drep'] };
-    expect((await handleWithdrawDraftInvite({ db: db(), user, inviteId, now: NOW })).status).toBe(404);
+    expect((await handleWithdrawDraftInvite({ db: db(), user, inviteId })).status).toBe(404);
     const active = await openActive(u.userId);
     expect((await handleRevokeDraftInvite({ db: db(), user, inviteId: active, now: NOW })).status).toBe(404);
     expect((await handleRevokeDraftInvite({ db: db(), user, inviteId: 'nope', now: NOW })).status).toBe(404);

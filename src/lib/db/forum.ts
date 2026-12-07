@@ -238,6 +238,10 @@ export async function createTopic(
 export async function createTopic(
   db: D1Database,
   args: CreateTopicArgs,
+): Promise<{ topic: Topic; firstPost: Post } | null>;
+export async function createTopic(
+  db: D1Database,
+  args: CreateTopicArgs,
 ): Promise<{ topic: Topic; firstPost: Post } | null> {
   const { categorySlug, authorId, title, bodyMd, bodyHtml, source = 'user', now, rand, batchWith, guard } = args;
   const postedAt = args.postedAt ?? now;
@@ -760,13 +764,18 @@ export interface EditablePost {
   created_at: number;
   source: string | null;
   proposer_grant_id: string | null;
+  /** The draft invite the post's topic was opened under, or null. */
+  draft_invite_id: string | null;
 }
 
 /** Reads a post for an edit, or null when there is no such row. */
 export async function getPostForEdit(db: D1Database, postId: string): Promise<EditablePost | null> {
   return db
     .prepare(
-      'SELECT id, topic_id, author_id, body_md, body_html, hidden, deleted, created_at, source, proposer_grant_id FROM posts WHERE id = ?',
+      `SELECT p.id, p.topic_id, p.author_id, p.body_md, p.body_html, p.hidden, p.deleted, p.created_at, p.source,
+              p.proposer_grant_id, t.draft_invite_id
+         FROM posts p LEFT JOIN topics t ON t.id = p.topic_id
+        WHERE p.id = ?`,
     )
     .bind(postId)
     .first<EditablePost>();

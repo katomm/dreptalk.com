@@ -1,6 +1,6 @@
 import { hasActiveGrantForCoUser } from '../db/proposerGrants.js';
 import { hasDraftAuthorInvite } from '../db/draftInvites.js';
-import { withCoProposerRole, withDraftAuthorRole } from './roles.js';
+import { CO_PROPOSER_ROLE, DRAFT_AUTHOR_ROLE, withDerivedRole } from './roles.js';
 
 /**
  * Adds the roles that are derived from live records rather than from the users row: co-proposer
@@ -21,7 +21,7 @@ export async function sessionGrantRoles(
     hasDraftAuthorInvite(db, userId, nowSec),
   ]);
   let result = [...roles];
-  if (hasGrant) result = withCoProposerRole(result);
-  if (hasInvite) result = withDraftAuthorRole(result);
+  if (hasGrant) result = withDerivedRole(result, CO_PROPOSER_ROLE);
+  if (hasInvite) result = withDerivedRole(result, DRAFT_AUTHOR_ROLE);
   return result;
 }

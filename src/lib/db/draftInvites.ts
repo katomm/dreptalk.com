@@ -8,6 +8,7 @@
 // AND expires_at > now, checked at read time, never left to the sweep.
 
 import { GRANT_INVITE_TTL_SEC, randomToken, sha256Hex } from './proposerGrants.js';
+import type { WRITER_ROLES } from '../auth/roles.js';
 
 /** Draft deadline after redemption, in seconds (30 days). */
 export const DRAFT_INVITE_DRAFT_TTL_SEC = 2_592_000;
@@ -15,7 +16,8 @@ export const DRAFT_INVITE_DRAFT_TTL_SEC = 2_592_000;
 export const MAX_OPEN_DRAFT_INVITES = 3;
 
 export type DraftInviteStatus = 'pending' | 'active' | 'used' | 'revoked';
-export type InviterRole = 'drep' | 'spo' | 'cc' | 'proposer';
+/** An inviter invites as one of their writer roles. */
+export type InviterRole = (typeof WRITER_ROLES)[number];
 
 export interface DraftInvite {
   id: string;
@@ -126,10 +128,20 @@ export async function redeemDraftInvite(
 ): Promise<{ ok: true } | { ok: false; reason: 'unavailable' | 'self' | 'invite_unused' }> {
   const now = Math.floor(args.now ?? Date.now() / 1000);
 
-  const own = await db
-    .prepare(`SELECT inviter_user_id, inviter_stake_addr FROM draft_invites WHERE id = ?1`)
-    .bind(args.inviteId)
-    .first<{ inviter_user_id: string; inviter_stake_addr: string | null }>();
+  // Both preflight reads run at once, 'self' still wins over 'invite_unused'.
+  const [own, open] = await Promise.all([
+    db
+      .prepare(`SELECT inviter_user_id, inviter_stake_addr FROM draft_invites WHERE id = ?1`)
+      .bind(args.inviteId)
+      .first<{ inviter_user_id: string; inviter_stake_addr: string | null }>(),
+    db
+      .prepare(
+        `SELECT 1 FROM draft_invites
+          WHERE invitee_stake_addr = ?1 AND status = 'active' AND expires_at > ?2 LIMIT 1`,
+      )
+      .bind(args.inviteeStakeAddr, now)
+      .first(),
+  ]);
   if (
     own &&
     (own.inviter_user_id === args.inviteeUserId ||
@@ -137,14 +149,6 @@ export async function redeemDraftInvite(
   ) {
     return { ok: false, reason: 'self' };
   }
-
-  const open = await db
-    .prepare(
-      `SELECT 1 FROM draft_invites
-        WHERE invitee_stake_addr = ?1 AND status = 'active' AND expires_at > ?2 LIMIT 1`,
-    )
-    .bind(args.inviteeStakeAddr, now)
-    .first();
   if (open) return { ok: false, reason: 'invite_unused' };
 
   try {
@@ -214,12 +218,9 @@ export async function getUsedInviteOf(db: D1Database, inviteId: string, userId: 
     .first<DraftInvite>();
 }
 
-/** The invite whose draft is `topicId`, or null. */
-export async function getInviteForTopic(db: D1Database, topicId: string): Promise<DraftInvite | null> {
-  return db
-    .prepare(`SELECT ${COLUMNS} FROM draft_invites WHERE topic_id = ?1 LIMIT 1`)
-    .bind(topicId)
-    .first<DraftInvite>();
+/** The invite with this id in any status, or null. A topic's draft_invite_id points here. */
+export async function getDraftInviteById(db: D1Database, inviteId: string): Promise<DraftInvite | null> {
+  return db.prepare(`SELECT ${COLUMNS} FROM draft_invites WHERE id = ?1`).bind(inviteId).first<DraftInvite>();
 }
 
 /**
@@ -237,6 +238,21 @@ export function markUsedStmt(
         WHERE id = ?3 AND invitee_user_id = ?4 AND status = 'active' AND expires_at > ?2`,
     )
     .bind(args.topicId, args.now, args.inviteId, args.userId);
+}
+
+/**
+ * Slug of the newest draft the user opened under an invite that is still used
+ * (not revoked), skipping deleted topics, or null.
+ */
+export async function getUsedInviteDraftSlug(db: D1Database, userId: string): Promise<string | null> {
+  const row = await db
+    .prepare(
+      `SELECT t.slug AS slug FROM draft_invites d JOIN topics t ON t.id = d.topic_id
+        WHERE d.invitee_user_id = ?1 AND d.status = 'used' AND t.deleted = 0 ORDER BY d.used_at DESC LIMIT 1`,
+    )
+    .bind(userId)
+    .first<{ slug: string }>();
+  return row?.slug ?? null;
 }
 
 /**
@@ -265,7 +281,7 @@ export async function listInvitesForInviter(
 /** Deletes a pending invite that was never redeemed. */
 export async function withdrawDraftInvite(
   db: D1Database,
-  args: { inviteId: string; inviterUserId: string; now?: number },
+  args: { inviteId: string; inviterUserId: string },
 ): Promise<boolean> {
   const result = await db
     .prepare(`DELETE FROM draft_invites WHERE id = ?1 AND inviter_user_id = ?2 AND status = 'pending'`)

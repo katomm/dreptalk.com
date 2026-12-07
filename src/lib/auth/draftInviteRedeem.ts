@@ -17,8 +17,8 @@ import { sessionDeviceLabel } from './deviceLabel.js';
 import { sessionActivityHook } from './sessionActivity.js';
 import { isValidCode, verifyInviteSignature, type InviteRedeemBody, type InviteSignatureDeps } from './inviteSignature.js';
 import { lookupDraftInviteByCode, redeemDraftInvite } from '../db/draftInvites.js';
-import { authorProfileHref, loadAuthorIdentity } from '../forum/author.js';
-import { inviterLabel } from '../forum/draftInviteBadge.js';
+import { loadAuthorIdentity } from '../forum/author.js';
+import { inviterLabel, inviterProfileHref } from '../forum/draftInviteBadge.js';
 import type { CardanoNetwork } from '../config/network.js';
 
 /** Where a newcomer goes after a successful redemption. */
@@ -45,10 +45,9 @@ export async function loadDraftRedeemInvite(
   const invite = await lookupDraftInviteByCode(db, code, opts);
   if (!invite) return null;
   const identity = await loadAuthorIdentity(db, invite.inviterUserId);
-  const linked = invite.inviterRole === 'drep' || invite.inviterRole === 'spo';
   return {
     inviterLabel: inviterLabel(invite.inviterRole, identity.displayName),
-    inviterHref: linked ? authorProfileHref(identity) : null,
+    inviterHref: inviterProfileHref(invite.inviterRole, identity),
   };
 }
 

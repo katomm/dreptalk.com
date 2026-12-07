@@ -20,6 +20,10 @@ CREATE TABLE draft_invites (
 CREATE UNIQUE INDEX idx_draft_invites_code ON draft_invites(invite_code_hash);
 CREATE INDEX idx_draft_invites_inviter ON draft_invites(inviter_user_id, status);
 CREATE INDEX idx_draft_invites_invitee ON draft_invites(invitee_user_id, status);
+-- The expiry sweep before every create and redeem.
+CREATE INDEX idx_draft_invites_sweep
+  ON draft_invites(expires_at)
+  WHERE status IN ('pending', 'active');
 -- One unused invite per stake address.
 CREATE UNIQUE INDEX idx_draft_invites_one_active
   ON draft_invites(invitee_stake_addr)

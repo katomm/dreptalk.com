@@ -1,6 +1,6 @@
 // Loaders for the draft invite blocks on /home: the inviter's list and the
 // newcomer's card. Times are unix seconds.
-import { getValidActiveInvite, listInvitesForInviter, type DraftInvite } from './draftInvites.js';
+import { getUsedInviteDraftSlug, getValidActiveInvite, listInvitesForInviter, type DraftInvite } from './draftInvites.js';
 
 export interface DraftInviteView {
   id: string;
@@ -36,14 +36,8 @@ export async function loadInviterInviteViews(db: D1Database, userId: string, now
  * used one to the draft. Revoked only or nothing gives null.
  */
 export async function loadNewcomerInviteCard(db: D1Database, userId: string, nowSec: number): Promise<NewcomerInviteCard | null> {
-  const used = await db
-    .prepare(
-      `SELECT t.slug AS slug FROM draft_invites d JOIN topics t ON t.id = d.topic_id
-        WHERE d.invitee_user_id = ?1 AND d.status = 'used' AND t.deleted = 0 ORDER BY d.used_at DESC LIMIT 1`,
-    )
-    .bind(userId)
-    .first<{ slug: string }>();
-  if (used) return { href: `/t/${used.slug}/`, linkLabel: 'Open your draft' };
+  const usedSlug = await getUsedInviteDraftSlug(db, userId);
+  if (usedSlug) return { href: `/t/${usedSlug}/`, linkLabel: 'Open your draft' };
   const active = await getValidActiveInvite(db, userId, nowSec);
   if (active) return { href: '/c/proposal-drafts/', linkLabel: 'Open your proposal draft' };
   return null;

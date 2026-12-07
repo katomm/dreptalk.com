@@ -10,10 +10,10 @@ import { PROPOSAL_DRAFTS_CATEGORY_SLUG } from '../../../config/categories.js';
 import { getActiveGrantIdForTopic, listActiveGrantsForCoUser } from '../db/proposerGrants.js';
 import { isWriter } from '../auth/roles.js';
 import { proposerName } from './mandate.js';
-import { inviteOfOwnTopic, mayOpenDraftByInvite } from './inviteAuthority.js';
+import { inviteOfOwnTopic, ownUsedInvite } from './inviteAuthority.js';
 import { inviterLabel } from './draftInviteBadge.js';
 import { loadAuthorIdentity } from './author.js';
-import type { DraftInvite } from '../db/draftInvites.js';
+import { getValidActiveInvite, type DraftInvite } from '../db/draftInvites.js';
 import type { MandateOptions, MandateProposer } from './composer.js';
 
 /**
@@ -124,20 +124,27 @@ export interface ComposerMandate {
  * picker is offered only with two or more choices: several proposers, or one
  * proposer plus the viewer's own writer role or the draft invite this topic
  * was opened under. Only a session without a writer role uses an invite.
+ *
+ * `topicInvite` is the row of topic.draft_invite_id when the caller already
+ * loads it (any status, any invitee), so it is not read twice. Omitted, the
+ * invite is read here.
  */
 export async function composerMandate(
   db: D1Database,
   user: { id: string; roles: string[] },
   topic: { id: string; category_slug: string; draft_invite_id: string | null },
+  topicInvite?: Promise<DraftInvite | null>,
 ): Promise<ComposerMandate> {
   if (topic.category_slug !== PROPOSAL_DRAFTS_CATEGORY_SLUG) {
     const mandate = await resolvePostMandate(db, user.id, topic);
     return { hasMandate: 'grantId' in mandate && mandate.grantId !== null };
   }
-  const [proposers, invite] = await Promise.all([
-    mandateProposers(db, user.id),
-    isWriter(user.roles) ? null : inviteOfOwnTopic(db, user.id, topic),
-  ]);
+  const ownInvite = isWriter(user.roles)
+    ? null
+    : topicInvite
+      ? topicInvite.then((invite) => ownUsedInvite(invite, user.id))
+      : inviteOfOwnTopic(db, user.id, topic);
+  const [proposers, invite] = await Promise.all([mandateProposers(db, user.id), ownInvite]);
   return draftMandate(db, user, proposers, invite);
 }
 
@@ -152,7 +159,7 @@ export async function draftComposerMandate(
 ): Promise<ComposerMandate> {
   const [proposers, invite] = await Promise.all([
     mandateProposers(db, user.id),
-    isWriter(user.roles) ? null : mayOpenDraftByInvite(db, user.id, nowSec),
+    isWriter(user.roles) ? null : getValidActiveInvite(db, user.id, nowSec),
   ]);
   return draftMandate(db, user, proposers, invite);
 }

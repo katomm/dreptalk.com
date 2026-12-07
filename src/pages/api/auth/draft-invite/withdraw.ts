@@ -48,7 +48,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       return jsonResponse({ error: 'invalid request' }, 400);
     }
 
-    const result = await handleWithdrawDraftInvite({ db, user, inviteId, now: Math.floor(now / 1000) });
+    const result = await handleWithdrawDraftInvite({ db, user, inviteId });
     return jsonResponse(result.json, result.status);
   } catch {
     // Unexpected error (e.g. transient D1 or Durable Object RPC failure):

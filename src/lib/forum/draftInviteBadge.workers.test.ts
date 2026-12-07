@@ -1,13 +1,18 @@
 import { describe, it, expect } from 'vitest';
 import { env } from 'cloudflare:test';
 import { createTopic } from '../db/forum.js';
-import { createDraftInvite, redeemDraftInvite, markUsedStmt, revokeDraftInvite, type InviterRole } from '../db/draftInvites.js';
+import { createDraftInvite, redeemDraftInvite, markUsedStmt, revokeDraftInvite, getDraftInviteById, type InviterRole } from '../db/draftInvites.js';
 import { upsertUserFromAuth } from '../db/users.js';
 import { loadDraftInviteBadge } from './draftInviteBadge.js';
 
 const db = () => env.DB as D1Database;
 const NOW_SEC = 1_752_000_000;
 let seq = 0;
+
+/** The badge as the thread page builds it: from the row of the topic's draft_invite_id. */
+async function badgeFor(inviteId: string | null) {
+  return loadDraftInviteBadge(db(), inviteId ? await getDraftInviteById(db(), inviteId) : null);
+}
 
 async function user(prefix: string, name: string) {
   seq++;
@@ -28,7 +33,7 @@ async function usedInvite(role: InviterRole, inviterPatch?: string) {
     bodyMd: 'x', bodyHtml: '<p>x</p>', source: 'user', now: NOW_SEC * 1000, rand: `bd${seq}`,
   });
   await markUsedStmt(db(), { inviteId: inv.inviteId, userId: invitee.id, topicId: topic.id, now: NOW_SEC }).run();
-  return { inviter, inv, topicId: topic.id };
+  return { inviter, inv };
 }
 
 describe('loadDraftInviteBadge', () => {
@@ -38,12 +43,12 @@ describe('loadDraftInviteBadge', () => {
       categorySlug: 'general', authorId: u.id, title: 'Plain draft', bodyMd: 'x', bodyHtml: '<p>x</p>',
       source: 'user', now: NOW_SEC * 1000, rand: 'bdplain',
     });
-    expect(await loadDraftInviteBadge(db(), topic.id)).toBeNull();
+    expect(await badgeFor(topic.draft_invite_id)).toBeNull();
   });
 
   it('names the inviter, no href for a CC member', async () => {
-    const { inv, inviter, topicId } = await usedInvite('cc');
-    const badge = await loadDraftInviteBadge(db(), topicId);
+    const { inv, inviter } = await usedInvite('cc');
+    const badge = await badgeFor(inv.inviteId);
     expect(badge).toEqual({
       text: 'Invited by CC member Alice', href: null, inviteId: inv.inviteId,
       inviterUserId: inviter.id, revoked: false, canWithdraw: true,
@@ -52,17 +57,17 @@ describe('loadDraftInviteBadge', () => {
 
   it('links a DRep inviter, and a CC member who also holds a DRep id gets no link', async () => {
     const drep = await usedInvite('drep', "UPDATE users SET drep_id = 'drep1badgetest' WHERE id = ?1");
-    const badge = await loadDraftInviteBadge(db(), drep.topicId);
+    const badge = await badgeFor(drep.inv.inviteId);
     expect(badge?.text).toBe('Invited by DRep Alice');
     expect(badge?.href).toContain('drep1badgetest');
     const cc = await usedInvite('cc', "UPDATE users SET drep_id = 'drep1badgetest2' WHERE id = ?1");
-    expect((await loadDraftInviteBadge(db(), cc.topicId))?.href).toBeNull();
+    expect((await badgeFor(cc.inv.inviteId))?.href).toBeNull();
   });
 
   it('shows the withdrawn form after a revoke and offers no withdraw', async () => {
-    const { inv, inviter, topicId } = await usedInvite('proposer');
+    const { inv, inviter } = await usedInvite('proposer');
     await revokeDraftInvite(db(), { inviteId: inv.inviteId, actorUserId: inviter.id, isModerator: false, now: NOW_SEC + 1 });
-    const badge = await loadDraftInviteBadge(db(), topicId);
+    const badge = await badgeFor(inv.inviteId);
     expect(badge?.text).toBe('Invited by Proposer Alice, invite withdrawn');
     expect(badge?.revoked).toBe(true);
     expect(badge?.canWithdraw).toBe(false);

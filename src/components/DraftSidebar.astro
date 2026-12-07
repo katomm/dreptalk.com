@@ -155,16 +155,19 @@ const isLinked = linked.length > 0;
 </style>
 
 <script>
+  import { fetchWithTimeout } from '@/lib/http/fetchWithTimeout.js';
+  import { REVOKE_INVITE_CONFIRM } from '@/lib/forum/draftInviteRevoke.js';
+
   document.querySelectorAll('[data-draft-invite]').forEach((root) => {
     const inviteId = root.getAttribute('data-invite-id') ?? '';
     const errorEl = root.querySelector('[data-error]') as HTMLParagraphElement | null;
     const btn = root.querySelector<HTMLButtonElement>('[data-withdraw-invite]');
     btn?.addEventListener('click', async () => {
-      const ok = window.confirm('Withdraw this invite? The author can no longer write in this draft.');
+      const ok = window.confirm(REVOKE_INVITE_CONFIRM);
       if (!ok) return;
       btn.disabled = true;
       try {
-        const res = await fetch('/api/auth/draft-invite/revoke', {
+        const res = await fetchWithTimeout('/api/auth/draft-invite/revoke', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ inviteId }),

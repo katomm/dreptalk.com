@@ -11,6 +11,13 @@ import MarkdownEditor, { type MarkdownEditorHandle } from '@/components/Markdown
 const SELF_VALUE = 'self';
 const INVITE_VALUE = 'invite';
 
+/** Maps the picker's select value to the actAs field the API expects. */
+function toActAs(value: string): 'self' | 'invite' | { proposerStakeAddr: string } {
+  if (value === SELF_VALUE) return 'self';
+  if (value === INVITE_VALUE) return 'invite';
+  return { proposerStakeAddr: value };
+}
+
 interface ComposerProps {
   mode: 'topic' | 'post';
   categorySlug?: string;
@@ -140,15 +147,7 @@ export default function Composer({ mode, categorySlug, topicId, openingPostId, m
         topicId,
         bodyMd: bodyMd.trim(),
         parentPostId: replyTo?.postId,
-        actAs: showPicker
-          ? actAsValue === SELF_VALUE
-            ? 'self'
-            : actAsValue === INVITE_VALUE
-              ? 'invite'
-              : { proposerStakeAddr: actAsValue }
-          : inviteOnly
-            ? 'invite'
-            : undefined,
+        actAs: showPicker ? toActAs(actAsValue) : inviteOnly ? 'invite' : undefined,
       },
     });
 

@@ -8,7 +8,7 @@ import {
   redeemDraftInvite,
   getValidActiveInvite,
   hasDraftAuthorInvite,
-  getInviteForTopic,
+  getDraftInviteById,
   markUsedStmt,
   listInvitesForInviter,
   withdrawDraftInvite,
@@ -278,7 +278,7 @@ describe('markUsedStmt', () => {
 
     const d = await activeInvite();
     expect(await changes(d.invite.inviteId, d.newcomer.userId)).toBe(1);
-    expect(await getInviteForTopic(db(), 'topic-1')).toMatchObject({ id: d.invite.inviteId, status: 'used', used_at: NOW + 5 });
+    expect(await getDraftInviteById(db(), d.invite.inviteId)).toMatchObject({ id: d.invite.inviteId, status: 'used', topic_id: 'topic-1', used_at: NOW + 5 });
     expect(await hasDraftAuthorInvite(db(), d.newcomer.userId, NOW + DRAFT_INVITE_DRAFT_TTL_SEC * 2)).toBe(true);
   });
 });
