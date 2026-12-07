@@ -28,6 +28,9 @@ import { formatAdaCompact, formatSubmittedDateTime, formatVoteTime } from '@/lib
 import { VOTER_SORTS, type PositionsRole, type VoterSort } from '@/lib/governance/positionsParams.js';
 import '@/styles/seg.css';
 import { voteStatementPath, positionsVoterAnchor } from '@/lib/governance/voteStatement.js';
+import { threadPageUrl } from '@/lib/forum/paging.js';
+import { VOTE_REPLY_LIMIT, type VoteRefRole } from '@/lib/forum/voteReply.js';
+import { voteReplyHref, voteRowAction, type VoteRepliesView, type VoteRowAction } from '@/lib/forum/voteReplyAccess.js';
 
 interface Props {
   voters: ActionVoterRow[];
@@ -69,9 +72,11 @@ interface Props {
   drepChangeLine: string | null;
   /** Open actions short of the DRep threshold: the fewest DReps whose switch would reach it. */
   passList?: PassListView | null;
+  /** Vote reply slots of the action and the viewer's part in them, null when not loaded. */
+  voteReplies?: VoteRepliesView | null;
 }
 
-const { voters, dreps, spoVoters, pools, spoTotal, total, page, pageSize, role, sort, sortInUrl, slug, rationales, notCounted, voteHistory, now, ccRows, ccUncounted, ccProfileKeys, ccTotal, concentration, concentrationThresholdPct, drepChanges, spoChanges, drepChangeLine, passList = null } = Astro.props;
+const { voters, dreps, spoVoters, pools, spoTotal, total, page, pageSize, role, sort, sortInUrl, slug, rationales, notCounted, voteHistory, now, ccRows, ccUncounted, ccProfileKeys, ccTotal, concentration, concentrationThresholdPct, drepChanges, spoChanges, drepChangeLine, passList = null, voteReplies = null } = Astro.props;
 
 // One-decimal percent for the concentration strip, matching the hub's fmtShare.
 const fmtConcPct = (pct: number): string => `${pct.toFixed(1)}%`;
@@ -122,6 +127,24 @@ function voteWhen(v: ActionVoterRow): { text: string; title?: string; datetime?:
   if (v.local_status === 'pending') return { text: 'Pending', title: 'Submitted, waiting for confirmation on chain' };
   return { text: '' };
 }
+
+// Vote replies. A row's key is the slot key: the DRep id, the pool id or the
+// committee cold key. replyable mirrors isReplyable: a confirmed vote with a
+// loaded rationale body that counts, so the button never leads to a refusal.
+function replyAction(role: VoteRefRole, key: string | null, replyable: boolean): VoteRowAction {
+  if (!voteReplies || key == null) return null;
+  return voteRowAction({
+    canReply: voteReplies.canReply,
+    isTeam: voteReplies.isTeam,
+    used: voteReplies.used,
+    replied: voteReplies.byVote.get(`${role}:${key}`),
+    replyable,
+  });
+}
+// The thread page moves a post link to the post's page on its own, so the
+// link names only the post.
+const replyPostHref = (postId: string): string => threadPageUrl({ slug, governance: true, hash: `#post-${postId}` });
+const repliesLeft = voteReplies ? Math.max(0, VOTE_REPLY_LIMIT - voteReplies.used) : 0;
 
 // Absolute origin for per-vote share links, so the copied link stands alone
 // off-site. Anchor-form links go through positionsVoterAnchor, which carries
@@ -186,6 +209,19 @@ const ccLists: { counted: boolean; rows: CcListRow[] }[] = [
       >CC <span class="ga-positions__seg-count">{ccTotal}</span></a>
     )}
   </div>
+
+  {voteReplies?.canReply && (
+    <div class="ga-replies">
+      <p class="ga-replies__count">{`${voteReplies.used} of ${VOTE_REPLY_LIMIT} vote replies used`}</p>
+      {repliesLeft > 0 ? (
+        <p class="ga-replies__note">Your team can reply to each vote once</p>
+      ) : (
+        <p class="ga-replies__note">
+          Answer recurring points in one <a href={threadPageUrl({ slug, governance: true, hash: '#reply' })}>post in the discussion</a>.
+        </p>
+      )}
+    </div>
+  )}
 
   {role === 'drep' && (
     <p class="ga-positions__count">
@@ -288,6 +324,7 @@ const ccLists: { counted: boolean; rows: CcListRow[] }[] = [
           : (dreps.get(v.voter_id)?.slug ?? v.voter_id);
         // This list only ever renders for role 'drep' or 'spo' (activeVoters is
         // empty for 'cc'), so the narrowed literal here is safe.
+        const reply = replyAction(role === 'spo' ? 'spo' : 'drep', v.voter_id, Boolean(bodyHtml) && v.local_status == null);
         const voteShareUrl = bodyHtml
           ? `${shareOrigin}${voteStatementPath(role === 'spo' ? 'spo' : 'drep', voterKey, slug)}`
           : `${shareOrigin}/t/${slug}/${positionsVoterAnchor(v.voter_id, role === 'spo' ? 'spo' : undefined)}`;
@@ -336,7 +373,12 @@ const ccLists: { counted: boolean; rows: CcListRow[] }[] = [
                     </svg>
                   </span>
                 </summary>
-                <div class="vote-share"><ShareVoteButton url={voteShareUrl} /></div>
+                <div class="vote-share ga-positions__actions">
+                  {reply?.kind === 'reply' && (
+                    <a class="btn btn-secondary ga-replies__btn" href={voteReplyHref(role === 'spo' ? 'spo' : 'drep', v.voter_id)} rel="nofollow">Reply to this vote</a>
+                  )}
+                  <ShareVoteButton url={voteShareUrl} />
+                </div>
                 {bodyHtml && <div class="ga-positions__rationale-body" set:html={enhanceStoredHtml(bodyHtml)} />}
                 {history.length > 0 && <EarlierVotes earlier={history} now={now} />}
               </details>
@@ -347,6 +389,15 @@ const ccLists: { counted: boolean; rows: CcListRow[] }[] = [
                   <span class="ga-positions__cta-label">{!v.has_anchor ? 'No rationale' : gated ? 'Rationale not loaded' : 'Rationale unavailable'}</span>
                 </span>
               </div>
+            )}
+            {reply?.kind === 'view' && (
+              <p class="ga-replies__mark">
+                <a href={replyPostHref(reply.postId)}>View reply</a>
+                {reply.hiddenNote && <span class="ga-replies__hidden">{' · Your reply is hidden by the community'}</span>}
+              </p>
+            )}
+            {reply?.kind === 'marker' && (
+              <p class="ga-replies__mark"><a href={replyPostHref(reply.postId)}>Proposer replied</a></p>
             )}
           </li>
         );
@@ -380,6 +431,11 @@ const ccLists: { counted: boolean; rows: CcListRow[] }[] = [
               const shareUrl = m.voterId ? `${shareOrigin}/t/${slug}/${positionsVoterAnchor(m.voterId, 'cc')}` : null;
               const name = m.displayName ?? shortKey;
               const nameNode = m.coldKeyHex && ccProfileKeys.has(m.coldKeyHex) ? <a href={ccProfilePath(m.coldKeyHex)}>{name}</a> : name;
+              // Slots are keyed by cold key. Ballots in the "Not counted" list
+              // take no reply and show no marker, so a seat whose cold key also
+              // cast an uncounted ballot is marked once.
+              const viewable = m.rationale === 'view' && Boolean(m.bodyHtml);
+              const reply = counted ? replyAction('cc', m.coldKeyHex, viewable && m.voterId != null && m.vote != null) : null;
               const lead = (
                 <>
                   <div class="ga-positions__identity cc-id">
@@ -409,7 +465,14 @@ const ccLists: { counted: boolean; rows: CcListRow[] }[] = [
                           </svg>
                         </span>
                       </summary>
-                      {shareUrl && <div class="vote-share"><ShareVoteButton url={shareUrl} /></div>}
+                      {(shareUrl || reply?.kind === 'reply') && (
+                        <div class="vote-share ga-positions__actions">
+                          {reply?.kind === 'reply' && m.coldKeyHex && (
+                            <a class="btn btn-secondary ga-replies__btn" href={voteReplyHref('cc', m.coldKeyHex)} rel="nofollow">Reply to this vote</a>
+                          )}
+                          {shareUrl && <ShareVoteButton url={shareUrl} />}
+                        </div>
+                      )}
                       <div class="ga-positions__rationale-body" set:html={enhanceStoredHtml(m.bodyHtml)} />
                     </details>
                   ) : (
@@ -419,6 +482,15 @@ const ccLists: { counted: boolean; rows: CcListRow[] }[] = [
                         <span class="ga-positions__cta-label">{m.rationale === 'unavailable' ? 'Rationale unavailable' : 'No rationale'}</span>
                       </span>
                     </div>
+                  )}
+                  {reply?.kind === 'view' && (
+                    <p class="ga-replies__mark">
+                      <a href={replyPostHref(reply.postId)}>View reply</a>
+                      {reply.hiddenNote && <span class="ga-replies__hidden">{' · Your reply is hidden by the community'}</span>}
+                    </p>
+                  )}
+                  {reply?.kind === 'marker' && (
+                    <p class="ga-replies__mark"><a href={replyPostHref(reply.postId)}>Proposer replied</a></p>
                   )}
                 </li>
               );
@@ -698,6 +770,48 @@ const ccLists: { counted: boolean; rows: CcListRow[] }[] = [
 
   .ga-positions__rationale-body :global(p:last-child) {
     margin-bottom: 0;
+  }
+
+  /* Vote replies: the team's counter once above the lists, the reply button
+     beside the share control, and a small line under a row that has a reply. */
+  .ga-replies {
+    margin: 0 0 1rem;
+    padding: 0.55rem 0.85rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+  }
+
+  .ga-replies__count {
+    margin: 0;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  .ga-replies__note {
+    margin: 0.15rem 0 0;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  .ga-positions__actions {
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .ga-replies__btn {
+    font-size: 0.8125rem;
+    padding: 0.45rem 0.8rem;
+  }
+
+  .ga-replies__mark {
+    margin: -0.25rem 0 0.55rem;
+    font-size: 0.75rem;
+    text-align: right;
+  }
+
+  .ga-replies__hidden {
+    color: var(--muted);
   }
 
   .ga-positions__nav {
