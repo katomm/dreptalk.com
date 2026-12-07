@@ -36,6 +36,7 @@ import { loadSessionHeader } from '@/lib/forum/sessionHeader';
 import ProposerActions from '@/components/ProposerActions.tsx';
 import CoProposerMandates from '@/components/CoProposerMandates.astro';
 import ProposerIdentity from '@/components/ProposerIdentity.astro';
+import { addendumsAvailable } from '@/lib/addendums/gate';
 import { requireGrantManager } from '@/lib/auth/coProposerManage';
 import { MAX_GRANTS_PER_ACTION } from '@/lib/auth/coProposerLimits';
 import { listMandates, loadProposerActionViews } from '@/lib/db/proposerHome';
@@ -336,7 +337,11 @@ const cards: HomeCard[] = [
       <p class="home-section__intro">
         Invite up to {MAX_GRANTS_PER_ACTION} co-proposers per open action. They write in its thread as your proposer team.
       </p>
-      <ProposerActions actions={proposerHome.actions} client:load />
+      <ProposerActions
+        actions={proposerHome.actions}
+        showAddendums={addendumsAvailable(currentNetwork().network)}
+        client:load
+      />
     </section>
   )}
 

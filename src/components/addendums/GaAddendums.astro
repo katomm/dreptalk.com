@@ -1,5 +1,6 @@
 ---
 import AddendumCard from '@/components/addendums/AddendumCard.astro';
+import PublishAddendum from '@/components/addendums/PublishAddendum.js';
 import type { AddendumTimelineView } from '@/lib/addendums/types.js';
 import type { CardanoNetwork } from '@/lib/config/network.js';
 import type { AddendumsBucket } from '@/lib/governance/tab.js';
@@ -7,11 +8,15 @@ import type { AddendumsBucket } from '@/lib/governance/tab.js';
 interface Props {
   slug: string;
   bucket: AddendumsBucket;
+  gaId: string;
+  govActionId: string;
   network: CardanoNetwork;
   timeline: AddendumTimelineView;
+  isSignedIn: boolean;
+  loginHref: string;
 }
 
-const { slug, bucket, network, timeline } = Astro.props;
+const { slug, bucket, gaId, govActionId, network, timeline, isSignedIn, loginHref } = Astro.props;
 
 const activeItems = bucket === 'unverified' ? timeline.unverifiedItems : timeline.verifiedItems;
 const verifiedHref = `/t/${slug}/?tab=addendums&bucket=verified`;
@@ -98,6 +103,26 @@ const unverifiedHref = `/t/${slug}/?tab=addendums&bucket=unverified`;
       ))}
     </div>
   )}
+
+  <details
+    id="publish-addendum"
+    class="card ga-addendums__publish"
+    open={timeline.items.length === 0 && isSignedIn}
+  >
+    <summary class="ga-addendums__publish-summary">
+      Publish an addendum (CIP-0185)
+    </summary>
+    <div class="ga-addendums__publish-body">
+      <PublishAddendum
+        client:load
+        gaId={gaId}
+        govActionId={govActionId}
+        network={network}
+        isSignedIn={isSignedIn}
+        loginHref={loginHref}
+      />
+    </div>
+  </details>
 </section>
 
 <style>
@@ -183,5 +208,16 @@ const unverifiedHref = `/t/${slug}/?tab=addendums&bucket=unverified`;
     display: flex;
     flex-direction: column;
     gap: 0.875rem;
+  }
+  .ga-addendums__publish {
+    padding: 1rem 1.25rem;
+  }
+  .ga-addendums__publish-summary {
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 0.95rem;
+  }
+  .ga-addendums__publish-body {
+    margin-top: 1rem;
   }
 </style>

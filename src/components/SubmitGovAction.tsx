@@ -45,6 +45,7 @@ import {
   REFERENCES_MAX,
 } from '@/lib/governance/infoActionLimits.js';
 import { parseSurveyRefInput } from '@/lib/governance/surveyRef.js';
+import { addendumsAvailable } from '@/lib/addendums/gate.js';
 import {
   govActionDraftKey,
   loadGovActionDraft,
@@ -1604,6 +1605,18 @@ export default function SubmitGovAction({ network, displayName, openDrafts = [],
                     , the thread is now locked and the discussion continues on the action page.
                   </p>
                 )}
+                {addendumsAvailable(network) && pollState.slug && (
+                  <p style={{ margin: '0.5rem 0 0', fontSize: '0.875rem', color: 'var(--muted)' }}>
+                    Need to clarify, narrow, or correct details later?{' '}
+                    <a
+                      href={`/t/${pollState.slug}/?tab=addendums#publish-addendum`}
+                      style={{ color: 'var(--accent)', fontWeight: 600 }}
+                    >
+                      Publish a signed CIP-0185 addendum
+                    </a>
+                    .
+                  </p>
+                )}
               </>
             )}
             {pollState.kind === 'timed-out' && (
@@ -1613,6 +1626,12 @@ export default function SubmitGovAction({ network, displayName, openDrafts = [],
                   governance actions list
                 </a>
                 .
+              </p>
+            )}
+            {addendumsAvailable(network) && pollState.kind !== 'synced' && (
+              <p style={{ margin: '0.5rem 0 0', color: 'var(--muted)', fontSize: '0.8125rem' }}>
+                Once your proposal appears on DRepTalk, you can clarify, correct, or narrow details anytime via signed
+                CIP-0185 addendums from its Addendums tab.
               </p>
             )}
           </div>
@@ -1845,6 +1864,8 @@ export default function SubmitGovAction({ network, displayName, openDrafts = [],
             <span style={{ display: 'block', color: 'var(--muted)', fontSize: '0.8125rem', marginTop: '0.15rem' }}>
               Signs the metadata with your wallet&apos;s reward key. The document then shows &quot;Signed with wallet
               key&quot;. The name below is self-declared, not independently verified.
+              {addendumsAvailable(network) &&
+                ' Signing also enables publishing verified CIP-0185 addendums for this action after submission.'}
             </span>
           </span>
         </label>
