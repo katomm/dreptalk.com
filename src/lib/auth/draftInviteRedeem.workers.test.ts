@@ -79,10 +79,13 @@ async function redeem(code: string, opts?: { nonceDomain?: string; now?: number;
   );
 }
 
-async function sessionRoles(setCookie: string | undefined): Promise<string[]> {
+async function sessionOf(setCookie: string | undefined) {
   const token = /dreptalk_session=([^;]+)/.exec(setCookie ?? '')![1];
-  const session = await getSession(env.SESSIONS, token, { now: NOW });
-  return session?.roles ?? [];
+  return getSession(env.SESSIONS, token, { now: NOW });
+}
+
+async function sessionRoles(setCookie: string | undefined): Promise<string[]> {
+  return (await sessionOf(setCookie))?.roles ?? [];
 }
 
 async function inviteStatus(inviteId: string): Promise<string | null> {
@@ -116,7 +119,7 @@ describe('handleRedeemDraftInvite', () => {
     expect(await inviteStatus(invite.inviteId)).toBe('active');
   });
 
-  it('redeem by a DRep keeps drep in the session', async () => {
+  it('redeem by a linked DRep account mints a member session without drep', async () => {
     const drep = await drepDoorLogin('draft-drep-1');
     const link = await handleLinkStake(
       {
@@ -133,9 +136,43 @@ describe('handleRedeemDraftInvite', () => {
     const invite = await makeDraftInvite();
     const result = await redeem(invite.inviteCode, { inviteId: invite.inviteId });
     expect(result.status).toBe(200);
-    const roles = await sessionRoles(result.setCookie);
-    expect(roles).toContain('drep');
-    expect(roles).toContain('draft-author');
+    const session = await sessionOf(result.setCookie);
+    expect(session?.roles).toEqual(['draft-author']);
+    expect(session?.drepId).toBeNull();
+  });
+
+  it('redeem never carries writer roles from the users row', async () => {
+    await db()
+      .prepare(
+        `INSERT INTO users (id, drep_id, stake_addr, is_drep, is_spo, is_cc, created_at, last_verified_at)
+         VALUES (?1, ?2, ?3, 1, 1, 1, ?4, ?4)`,
+      )
+      .bind(`stale-writer-${nextId()}`, `drep1-stale-${nextId()}`, STAKE_ADDR, NOW)
+      .run();
+    const invite = await makeDraftInvite();
+    const result = await redeem(invite.inviteCode, { inviteId: invite.inviteId });
+    expect(result.status).toBe(200);
+    const session = await sessionOf(result.setCookie);
+    expect(session?.roles).not.toContain('drep');
+    expect(session?.roles).not.toContain('spo');
+    expect(session?.roles).not.toContain('cc');
+    expect(session?.roles).toContain('draft-author');
+    expect(session?.drepId).toBeNull();
+  });
+
+  it('inviter redeeming through another stake address of the same account returns 400', async () => {
+    // The inviter account holds STAKE_ADDR, the invite snapshot names a different address.
+    const inviter = await upsertUserFromAuth(db(), { stakeAddr: STAKE_ADDR, roles: [], now: NOW });
+    const invite = await createDraftInvite(db(), {
+      inviterUserId: inviter.id,
+      inviterRole: 'drep',
+      inviterStakeAddr: `stake_test1-other-${nextId()}`,
+      now: NOW,
+    });
+    const result = await redeem(invite!.inviteCode, { inviteId: invite!.inviteId });
+    expect(result.status).toBe(400);
+    expect(result.json).toEqual({ ok: false, error: 'cannot invite yourself' });
+    expect(await inviteStatus(invite!.inviteId)).toBe('pending');
   });
 
   it('second invite returns 409 invite_unused', async () => {

@@ -5,13 +5,15 @@
 // are thin wrappers (same-origin, rate limit, env wiring) over these.
 //
 // Creating needs a writer role in the session, the writer gate already ran at
-// sign-in. Withdraw and revoke need no writer role: a member session of the
+// sign-in, and for a sole DRep role a registration that is still active, as
+// for posting. Withdraw and revoke need no writer role: a member session of the
 // inviter account may still pull its own invite back. Ownership is enforced by
 // the WHERE clauses in draftInvites.ts, a false there is reported as 404 so
 // the endpoint does not reveal which ids exist.
 import { getUserById } from '../db/users.js';
 import { createDraftInvite, revokeDraftInvite, withdrawDraftInvite, type InviterRole } from '../db/draftInvites.js';
 import { isModerator, isWriter, ROLE_PRIORITY } from './roles.js';
+import { drepActiveGate } from './drepActiveGate.js';
 import type { HandlerResult } from './coProposerManage.js';
 
 /** The subset of locals.user the handlers need. */
@@ -39,6 +41,8 @@ export async function handleCreateDraftInvite(input: {
     const { db, user, now } = input;
     const inviterRole = isWriter(user.roles) ? pickInviterRole(user.roles) : null;
     if (!inviterRole) return { status: 403, json: { error: 'forbidden' } };
+    const gate = await drepActiveGate(db, user);
+    if (gate) return gate;
 
     const row = await getUserById(db, user.id);
     const invite = await createDraftInvite(db, {

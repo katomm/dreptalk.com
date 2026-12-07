@@ -1307,6 +1307,19 @@ describe('per-write co-proposer mandates', () => {
     expect(topic?.proposer_grant_id).toBeNull();
   });
 
+  it("a writer's stale 'invite' choice writes as themselves, never under a grant", async () => {
+    await insertGrant({ id: 'm-stale-invite', proposerUserId: 'p1', coUserId: 'm-stale-invite-writer' });
+    const writer = { id: 'm-stale-invite-writer', roles: ['drep', 'co-proposer'] };
+    const res = await topicIn(writer, { categorySlug: 'proposal-drafts', actAs: 'invite' });
+    expect(res.status).toBe(201);
+    const topic = await getTopicBySlug(db(), (res.json as { slug: string }).slug);
+    expect(topic?.proposer_grant_id).toBeNull();
+
+    const reply = await postIn(writer, topic!.id, { actAs: 'invite' });
+    expect(reply.status).toBe(201);
+    expect(await grantOf('posts', (reply.json as { postId: string }).postId)).toBeNull();
+  });
+
   it('grants from two proposers and no choice: 400 choose_proposer', async () => {
     await insertGrant({ id: 'm-two-a', proposerUserId: 'p1', coUserId: 'm-two', govActionId: `${'b1'.repeat(32)}#0` });
     await insertGrant({

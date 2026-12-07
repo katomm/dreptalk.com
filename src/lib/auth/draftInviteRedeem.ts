@@ -11,7 +11,6 @@
 // (draftInviteRedeemDomain), which differs from the co-proposer domain, so a
 // nonce issued for one invite kind never redeems the other.
 import { issueNonce } from './nonce.js';
-import { rolesFromUser } from './roles.js';
 import { sessionGrantRoles } from './derivedRoles.js';
 import { createSession, buildSessionCookie } from './session.js';
 import { sessionDeviceLabel } from './deviceLabel.js';
@@ -178,13 +177,15 @@ async function handleRedeemDraftInviteInternal(
     return { status: 410, json: { ok: false, error: 'invite unavailable' } };
   }
 
-  // The account's own roles plus the derived ones. The claim just committed,
-  // so draft-author is among them, and an active co-proposer grant stays.
-  const roles = await sessionGrantRoles(db, user.id, rolesFromUser(user, null), nowSec);
+  // Only a stake-key signature backs this session, so it is member capped with
+  // no drepId, like the delegator door. Writer roles need the writer door,
+  // which revalidates them on-chain. The claim just committed, so draft-author
+  // is among the derived roles, and an active co-proposer grant stays.
+  const roles = await sessionGrantRoles(db, user.id, ['member'], nowSec);
 
   const token = await createSession(
     sessionKv,
-    { id: user.id, roles, drepId: user.drep_id },
+    { id: user.id, roles, drepId: null },
     { now: nowSec, onCreate: sessionActivityHook(db), label: sessionDeviceLabel(input.userAgent) },
   );
 

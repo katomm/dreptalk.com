@@ -10,7 +10,8 @@ import { renderMarkdown, type MentionLink } from '../markdown.js';
 import { getCategory, isDiscussion, PROPOSAL_DRAFTS_CATEGORY_SLUG } from '../../../config/categories.js';
 import { checkRate } from '../rate.js';
 import type { RateLimiter } from '../rateLimiterDO.js';
-import { isWriter, isModerator, WRITER_ROLES } from '../auth/roles.js';
+import { isWriter, isModerator } from '../auth/roles.js';
+import { drepActiveGate } from '../auth/drepActiveGate.js';
 import { isDraftAuthor, unlinkDraftAction } from '../db/draftLinks.js';
 import { parseActAs, resolvePostMandate, resolveTopicMandate, type ActAs } from './writeMandate.js';
 import { mayOpenDraftByInvite, mayWriteInInviteTopic } from './inviteAuthority.js';
@@ -36,36 +37,6 @@ export interface HandlerResult {
 type User = { id: string; roles: string[] };
 
 /**
- * Session roles are a login-time cache; DRep write authority additionally
- * requires the synced dreps row to still be active, so a deregistered DRep
- * loses posting rights at the next write after the DRep sync instead of
- * keeping them for the session's remaining lifetime. Only applies when 'drep'
- * is the user's sole writer role: any other writer role is its own live
- * identity and keeps its access. A missing dreps row stays permissive; a
- * freshly registered DRep may not be synced yet, and login itself verified
- * the role on-chain.
- */
-async function drepActiveGate(
-  db: D1Database,
-  user: { id: string; roles: string[] },
-): Promise<HandlerResult | null> {
-  const writerRoles = user.roles.filter((r) => (WRITER_ROLES as readonly string[]).includes(r));
-  if (writerRoles.length !== 1 || writerRoles[0] !== 'drep') return null;
-  const row = await db
-    .prepare(
-      `SELECT d.active AS active FROM users u
-         JOIN dreps d ON d.drep_id = u.drep_id
-        WHERE u.id = ?1`,
-    )
-    .bind(user.id)
-    .first<{ active: number }>();
-  if (row !== null && row.active === 0) {
-    return { status: 403, json: { ok: false, error: 'Your DRep registration has ended, so posting is disabled.' } };
-  }
-  return null;
-}
-
-/**
  * The usual write rule for a write no co-proposer mandate covers: an own
  * writer role, and for a sole DRep role a registration that is still active.
  */
@@ -82,12 +53,12 @@ const FORBIDDEN: HandlerResult = { status: 403, json: { ok: false, error: 'forbi
 
 /**
  * The client's actAs for this session. A writer never acts under a draft
- * invite, so 'invite' from a writer session counts as no choice and the
- * writer path decides.
+ * invite, so 'invite' from a writer session (a stale page) counts as 'self'.
+ * The writer then writes alone and the write is never stamped with a grant.
  */
 function sessionActAs(user: User, raw: unknown): ActAs | undefined {
   const actAs = parseActAs(raw);
-  return actAs === 'invite' && isWriter(user.roles) ? undefined : actAs;
+  return actAs === 'invite' && isWriter(user.roles) ? 'self' : actAs;
 }
 
 /** The draft invite a topic was opened under, or null for a missing topic or none. */

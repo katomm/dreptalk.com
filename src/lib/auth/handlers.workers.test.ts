@@ -1582,6 +1582,21 @@ describe('handleVerify: draft-author role from draft invites', () => {
     expect(session?.roles).not.toContain('proposer');
   });
 
+  it('proposer door with only a draft invite drops stale writer roles and the drepId', async () => {
+    const now = 1_700_000_000;
+    await env.DB.prepare(
+      `INSERT INTO users (id, stake_addr, drep_id, is_drep, is_proposer, is_spo, is_cc, role, status, created_at, last_verified_at)
+       VALUES (?1, ?1, 'drep1-stale-invitee', 1, 0, 1, 1, 'drep', 'active', ?2, ?2)`,
+    ).bind(DELEGATOR_STAKE_ADDR, now).run();
+    await giveDraftInvite(DELEGATOR_STAKE_ADDR, DELEGATOR_STAKE_ADDR, { nowSec: now });
+    const result = await proposerLogin(now + 100);
+    expect(result.status).toBe(200);
+    expect((result.json as { user: { roles: string[] } }).user.roles).toEqual(['draft-author']);
+    const session = await sessionOf(result, now + 100);
+    expect(session?.roles).toEqual(['draft-author']);
+    expect(session?.drepId).toBeNull();
+  });
+
   it('proposer door stays 401 when every invite is revoked', async () => {
     const now = 1_700_000_000;
     await ensureStakeUser(DELEGATOR_STAKE_ADDR, now);

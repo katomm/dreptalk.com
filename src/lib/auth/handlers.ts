@@ -375,13 +375,20 @@ async function verifyWalletCip8(
       // id, so look the account up read-only first: a failed login must write nothing.
       const verifiedAt = Math.floor(now ?? Date.now() / 1000);
       const existing = await getUserByStakeAddr(db, stakeAddr);
-      if (
-        existing &&
-        ((await hasActiveGrantForCoUser(db, existing.id)) || (await hasDraftAuthorInvite(db, existing.id, verifiedAt)))
-      ) {
+      const hasGrant = existing ? await hasActiveGrantForCoUser(db, existing.id) : false;
+      if (existing && hasGrant) {
         const user = await resolveDelegatorAccount(db, stakeAddr, verifiedAt);
         const roles = await sessionGrantRoles(db, user.id, rolesFromUser(user, modRole), verifiedAt);
         return mintSessionResult(input, user, modRole, { roles, drepId: user.drep_id });
+      }
+      if (existing && (await hasDraftAuthorInvite(db, existing.id, verifiedAt))) {
+        // Only the draft invite opens this session, so it is member capped with
+        // no drepId, like the delegator door. Stale writer flags on the users
+        // row never come back without the writer door. A moderator key keeps
+        // its role, the allowlist was checked against the signed address.
+        const user = await resolveDelegatorAccount(db, stakeAddr, verifiedAt);
+        const roles = await sessionGrantRoles(db, user.id, modRole ? [modRole] : ['member'], verifiedAt);
+        return mintSessionResult(input, user, modRole, { roles, drepId: null });
       }
       if (!modRole) {
         return { status: 401, json: { ok: false, error: 'not a proposer or moderator' } };
