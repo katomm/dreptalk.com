@@ -233,6 +233,12 @@ const [thread, citablePostIds, relatedTopicRows, viewerComposerMandate, govActio
     db ? topicInvite.then((invite) => loadDraftInviteBadge(db, invite)) : Promise.resolve(null),
   ]);
 
+// Proposal Drafts: the viewer opened this draft under an invite that has since
+// been withdrawn, so the page says why the reply form is gone.
+const viewerInviteWithdrawn = await topicInvite.then(
+  (invite) => !!user && !viewerIsWriter && invite?.status === 'revoked' && invite.invitee_user_id === user.id,
+);
+
 // A page past the last one (a stale link after deletions, a typed number) goes
 // to the last page. Only where this view renders the thread: the Positions tab
 // reads the same page parameter for its own list. 302, never 301, since the
@@ -1210,6 +1216,7 @@ const ogImage = topic ? `/og/t/${topic.slug}.png?v=${ogVersion}` : undefined;
           citablePostIds={citablePostIds}
           composerMandate={viewerComposerMandate}
           viewerInviteAuthor={viewerInviteAuthor}
+          viewerInviteWithdrawn={viewerInviteWithdrawn}
           inviteBadge={inviteBadge}
         />
         {!surveyRow && !isDraftTopic && <ThreadMap variant="rail" />}

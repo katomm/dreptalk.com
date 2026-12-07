@@ -13,6 +13,7 @@ import {
 import { createDraftInvite, redeemDraftInvite, getValidActiveInvite, hasDraftAuthorInvite } from '../db/draftInvites.js';
 import { loadInviterInviteViews, loadNewcomerInviteCard } from '../db/draftInviteHome.js';
 import { upsertUserFromAuth } from '../db/users.js';
+import { createSession, getSession } from './session.js';
 
 const db = () => env.DB as D1Database;
 const NOW = 1_700_000_000;
@@ -155,6 +156,48 @@ describe('handleWithdrawDraftInvite and handleRevokeDraftInvite', () => {
     const res = await handleRevokeDraftInvite({ db: db(), user: { id: u.userId, roles: ['member'] }, inviteId, now: NOW });
     expect(res.status).toBe(200);
     expect((await inviteRow(inviteId))?.status).toBe('revoked');
+  });
+
+  it('revoke takes draft-author off the invitee sessions once no invite backs it', async () => {
+    const u = await makeUser();
+    const inviteId = await open(u.userId);
+    const invitee = await makeUser([]);
+    const r = await redeemDraftInvite(db(), {
+      inviteId,
+      inviteeUserId: invitee.userId,
+      inviteeStakeAddr: invitee.stakeAddr,
+      displayName: 'Invitee',
+      now: NOW,
+    });
+    if (!r.ok) throw new Error(r.reason);
+    const kv = env.SESSIONS as KVNamespace;
+    const authorOnly = await createSession(kv, { id: invitee.userId, roles: ['draft-author'] }, { now: NOW });
+    const withMod = await createSession(kv, { id: invitee.userId, roles: ['draft-author', 'moderator'] }, { now: NOW });
+    const res = await handleRevokeDraftInvite({ db: db(), user: { id: u.userId, roles: ['drep'] }, inviteId, now: NOW, sessions: kv });
+    expect(res.status).toBe(200);
+    expect((await getSession(kv, authorOnly, { now: NOW }))?.roles).toEqual(['member']);
+    expect((await getSession(kv, withMod, { now: NOW }))?.roles).toEqual(['moderator']);
+  });
+
+  it('revoke keeps draft-author while another invite of the invitee still backs it', async () => {
+    const u = await makeUser();
+    const first = await open(u.userId);
+    const second = await open(u.userId);
+    const invitee = await makeUser([]);
+    for (const [inviteId, n] of [[first, 1], [second, 2]] as const) {
+      const r = await redeemDraftInvite(db(), {
+        inviteId,
+        inviteeUserId: invitee.userId,
+        inviteeStakeAddr: `${invitee.stakeAddr}-${n}`,
+        displayName: 'Invitee',
+        now: NOW,
+      });
+      if (!r.ok) throw new Error(r.reason);
+    }
+    const kv = env.SESSIONS as KVNamespace;
+    const token = await createSession(kv, { id: invitee.userId, roles: ['draft-author'] }, { now: NOW });
+    await handleRevokeDraftInvite({ db: db(), user: { id: u.userId, roles: ['drep'] }, inviteId: first, now: NOW, sessions: kv });
+    expect((await getSession(kv, token, { now: NOW }))?.roles).toEqual(['draft-author']);
   });
 
   it('moderator can revoke a foreign invite', async () => {

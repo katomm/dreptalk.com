@@ -356,13 +356,6 @@ const cards: HomeCard[] = [
     </section>
   )}
 
-  {(canWrite || draftInvites.length > 0) && (
-    <section class="home-section" aria-labelledby="home-draft-invites-label">
-      <p id="home-draft-invites-label" class="home-review__label">Draft invites</p>
-      <DraftInvites invites={draftInvites} canCreate={canWrite} maxOpen={MAX_OPEN_DRAFT_INVITES} client:load />
-    </section>
-  )}
-
   {newcomerCard && (
     <section class="home-section" aria-labelledby="home-draft-card-label">
       <p id="home-draft-card-label" class="home-review__label">Your draft invite</p>
@@ -435,6 +428,14 @@ const cards: HomeCard[] = [
     </section>
   )}
 
+  {/* Below the cards: most role holders invite rarely, so the section stays out of the way. */}
+  {(canWrite || draftInvites.length > 0) && (
+    <section class="home-section home-section--after-grid" aria-labelledby="home-draft-invites-label">
+      <p id="home-draft-invites-label" class="home-review__label">Draft invites</p>
+      <DraftInvites invites={draftInvites} canCreate={canWrite} maxOpen={MAX_OPEN_DRAFT_INVITES} client:load />
+    </section>
+  )}
+
   {latestReview && (
     <section class="home-review" aria-labelledby="home-review-label">
       <p id="home-review-label" class="home-review__label">Latest Governance Review</p>
@@ -465,6 +466,9 @@ const cards: HomeCard[] = [
      review teaser's small uppercase treatment. */
   .home-section {
     margin: 0 0 1.75rem;
+  }
+  .home-section--after-grid {
+    margin: 2rem 0 0;
   }
   .home-section__head {
     display: flex;

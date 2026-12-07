@@ -259,22 +259,35 @@ export async function getUsedInviteDraftSlug(db: D1Database, userId: string): Pr
  * An inviter's invites, newest first, each with the slug of its draft when one
  * exists. Pending and active only while unexpired, used and revoked always.
  */
+/** An inviter's invite with the opened draft and the invitee's name, where known. */
+export type InviterInviteRow = DraftInvite & {
+  topic_slug: string | null;
+  topic_title: string | null;
+  invitee_name: string | null;
+};
+
 export async function listInvitesForInviter(
   db: D1Database,
   inviterUserId: string,
   now: number,
-): Promise<(DraftInvite & { topic_slug: string | null })[]> {
+): Promise<InviterInviteRow[]> {
   const columns = COLUMNS.split(', ').map((c) => `d.${c}`).join(', ');
+  // A deleted draft gives no slug or title, so the list never links to it.
   const { results } = await db
     .prepare(
-      `SELECT ${columns}, t.slug AS topic_slug
-         FROM draft_invites d LEFT JOIN topics t ON t.id = d.topic_id
+      `SELECT ${columns},
+              CASE WHEN t.deleted = 0 THEN t.slug END AS topic_slug,
+              CASE WHEN t.deleted = 0 THEN t.title END AS topic_title,
+              u.display_name AS invitee_name
+         FROM draft_invites d
+         LEFT JOIN topics t ON t.id = d.topic_id
+         LEFT JOIN users u ON u.id = d.invitee_user_id
         WHERE d.inviter_user_id = ?1
           AND (d.status IN ('used', 'revoked') OR d.expires_at > ?2)
         ORDER BY d.created_at DESC, d.id DESC`,
     )
     .bind(inviterUserId, now)
-    .all<DraftInvite & { topic_slug: string | null }>();
+    .all<InviterInviteRow>();
   return results ?? [];
 }
 

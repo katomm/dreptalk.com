@@ -49,6 +49,8 @@ interface Props {
   composerMandate?: ComposerMandate;
   /** The viewer opened this draft under their own invite: their unstamped posts stay editable. */
   viewerInviteAuthor?: boolean;
+  /** The viewer opened this draft under an invite that was withdrawn since. */
+  viewerInviteWithdrawn?: boolean;
   /** Who invited the author of this draft, shown on the opening post. */
   inviteBadge?: DraftInviteBadge | null;
 }
@@ -72,6 +74,7 @@ const {
   citablePostIds,
   composerMandate,
   viewerInviteAuthor = false,
+  viewerInviteWithdrawn = false,
   inviteBadge = null,
 } = Astro.props;
 
@@ -224,6 +227,12 @@ const participantSlugs = [
 {topic.locked && (
   <p style="margin-top:2rem;padding:0.875rem 1rem;border:1px solid var(--border);border-radius:0.375rem;color:var(--muted);font-size:0.875rem;">
     This topic is locked and no longer accepts new replies.
+  </p>
+)}
+
+{!canParticipate && viewerInviteWithdrawn && !topic.locked && (
+  <p style="margin-top:2rem;padding:0.875rem 1rem;border:1px solid var(--border);border-radius:0.375rem;color:var(--muted);font-size:0.875rem;">
+    The invite for this draft was withdrawn, so you can no longer write in it. The draft stays readable.
   </p>
 )}
 

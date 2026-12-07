@@ -11,9 +11,17 @@
 // the WHERE clauses in draftInvites.ts, a false there is reported as 404 so
 // the endpoint does not reveal which ids exist.
 import { getUserById } from '../db/users.js';
-import { createDraftInvite, revokeDraftInvite, withdrawDraftInvite, type InviterRole } from '../db/draftInvites.js';
-import { isModerator, isWriter, ROLE_PRIORITY, WRITER_ROLES } from './roles.js';
+import {
+  createDraftInvite,
+  getDraftInviteById,
+  hasDraftAuthorInvite,
+  revokeDraftInvite,
+  withdrawDraftInvite,
+  type InviterRole,
+} from '../db/draftInvites.js';
+import { DRAFT_AUTHOR_ROLE, isModerator, isWriter, ROLE_PRIORITY, WRITER_ROLES } from './roles.js';
 import { drepActiveGate } from './drepActiveGate.js';
+import { dropRoleFromUserSessions } from './session.js';
 import type { HandlerResult } from './coProposerManage.js';
 
 /** The subset of locals.user the handlers need. */
@@ -83,9 +91,11 @@ export async function handleRevokeDraftInvite(input: {
   user: DraftInviteUser;
   inviteId: string;
   now?: number;
+  /** The SESSIONS KV namespace. With it, the invitee's live sessions lose 'draft-author' once no invite backs it. */
+  sessions?: KVNamespace;
 }): Promise<HandlerResult> {
   try {
-    const { db, user, inviteId, now } = input;
+    const { db, user, inviteId, now, sessions } = input;
     const ok = await revokeDraftInvite(db, {
       inviteId,
       actorUserId: user.id,
@@ -93,8 +103,25 @@ export async function handleRevokeDraftInvite(input: {
       now,
     });
     if (!ok) return { status: 404, json: { error: 'not found' } };
+    if (sessions) await dropStaleDraftAuthorRole(db, sessions, inviteId, now);
     return { status: 200, json: { ok: true } };
   } catch {
     return { status: 500, json: { error: 'internal error' } };
+  }
+}
+
+/**
+ * Best effort: the role is only a label, every write re-checks the invite in
+ * D1. So a failure here never fails the revoke.
+ */
+async function dropStaleDraftAuthorRole(db: D1Database, sessions: KVNamespace, inviteId: string, now?: number): Promise<void> {
+  try {
+    const nowSec = Math.floor(now ?? Date.now() / 1000);
+    const invite = await getDraftInviteById(db, inviteId);
+    const invitee = invite?.invitee_user_id;
+    if (!invitee || (await hasDraftAuthorInvite(db, invitee, nowSec))) return;
+    await dropRoleFromUserSessions(sessions, invitee, DRAFT_AUTHOR_ROLE, { now: nowSec });
+  } catch {
+    // The label stays until the next sign-in, which is harmless.
   }
 }

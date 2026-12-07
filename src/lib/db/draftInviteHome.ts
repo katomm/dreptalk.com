@@ -8,8 +8,13 @@ export interface DraftInviteView {
   expiresAt: number;
   redeemedAt: number | null;
   revokedAt: number | null;
+  usedAt: number | null;
   /** Path of the draft once the invitee opened it, else null. */
   draftHref: string | null;
+  /** Title of the opened draft, else null. */
+  draftTitle: string | null;
+  /** The name the invitee gave when redeeming, else null. */
+  inviteeName: string | null;
 }
 
 export interface NewcomerInviteCard {
@@ -27,7 +32,10 @@ export async function loadInviterInviteViews(db: D1Database, userId: string, now
     expiresAt: i.expires_at,
     redeemedAt: i.redeemed_at,
     revokedAt: i.revoked_at,
+    usedAt: i.used_at,
     draftHref: i.topic_slug ? `/t/${i.topic_slug}/` : null,
+    draftTitle: i.topic_title,
+    inviteeName: i.invitee_name,
   }));
 }
 

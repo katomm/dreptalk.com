@@ -160,6 +160,10 @@ test.describe('second newcomer', () => {
     await waitForHydration(drep);
     const row = drep.locator('.pa__grant', { hasText: 'Link redeemed, no draft yet' });
     await expect(row).toHaveCount(1);
+    // The first newcomer's draft shows with its title and who opened it.
+    const opened = drep.locator('.pa__grant', { hasText: TITLE_EDITED });
+    await expect(opened.getByRole('link', { name: TITLE_EDITED })).toBeVisible();
+    await expect(opened).toContainText(`Opened by ${N1_NAME} on `);
     drep.once('dialog', (d) => void d.accept());
     await row.getByRole('button', { name: 'Revoke' }).click();
     await expect(drep.locator('.pa__grant', { hasText: 'Link redeemed, no draft yet' })).toHaveCount(0);
@@ -216,5 +220,8 @@ test.describe('first newcomer after the revoke', () => {
     await expect(page.getByRole('button', { name: 'Post reply' })).toHaveCount(0);
     await expect(page.locator('[data-edit-post]')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Edit title' })).toHaveCount(0);
+    await expect(page.getByText('The invite for this draft was withdrawn, so you can no longer write in it.')).toBeVisible();
+    // The revoke took the role off the session as well.
+    await expect(page.getByText('Draft author', { exact: true })).toHaveCount(0);
   });
 });

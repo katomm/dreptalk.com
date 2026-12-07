@@ -42,8 +42,13 @@ function rowText(i: DraftInviteView): { title: string; meta: string } {
         title: 'Link redeemed, no draft yet',
         meta: `${i.redeemedAt !== null ? `Redeemed ${formatEpochDate(i.redeemedAt)}, ` : ''}draft due by ${formatEpochDate(i.expiresAt)}`,
       };
-    case 'used':
-      return { title: 'Draft opened', meta: '' };
+    case 'used': {
+      const by = i.inviteeName ? `Opened by ${i.inviteeName}` : 'Opened';
+      return {
+        title: i.draftTitle ?? 'Draft opened',
+        meta: i.usedAt !== null ? `${by} on ${formatEpochDate(i.usedAt)}` : by,
+      };
+    }
     default:
       return { title: 'Invite withdrawn', meta: i.revokedAt !== null ? formatEpochDate(i.revokedAt) : '' };
   }
