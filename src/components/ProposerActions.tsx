@@ -19,6 +19,7 @@ export type { ProposerActionView, PendingInviteView, CoProposerView } from '@/li
 
 interface Props {
   actions: ProposerActionView[];
+  showAddendums?: boolean;
 }
 
 /** Row count from which the list gets a search box. */
@@ -84,7 +85,7 @@ function GrantRow(props: { title: string; meta: (string | null)[]; button: strin
 }
 
 /** One governance action: header, invite control, pending invites and active co-proposers. */
-function ActionItem({ action }: { action: ProposerActionView }) {
+function ActionItem({ action, showAddendums }: { action: ProposerActionView; showAddendums: boolean }) {
   const [invite, setInvite] = useState<InviteState>({ status: 'idle' });
   const [team, setTeam] = useState('');
   // Bumped on a successful create so the slot count reflects it immediately,
@@ -175,6 +176,14 @@ function ActionItem({ action }: { action: ProposerActionView }) {
         </div>
         {action.open && (
           <div className="pa__headactions">
+            {showAddendums && action.topicSlug && (
+              <a
+                className="btn btn-secondary pa__btn"
+                href={`/t/${action.topicSlug}/?tab=addendums#publish-addendum`}
+              >
+                Publish addendum
+              </a>
+            )}
             <button
               type="button"
               className="btn btn-secondary pa__btn"
@@ -275,7 +284,7 @@ function ActionItem({ action }: { action: ProposerActionView }) {
   );
 }
 
-export default function ProposerActions({ actions }: Props) {
+export default function ProposerActions({ actions, showAddendums = false }: Props) {
   const [query, setQuery] = useState('');
   const [showFinished, setShowFinished] = useState(false);
 
@@ -303,7 +312,7 @@ export default function ProposerActions({ actions }: Props) {
       {openRows.length > 0 && (
         <ul className="pa__list">
           {openRows.map((a) => (
-            <ActionItem key={a.id} action={a} />
+            <ActionItem key={a.id} action={a} showAddendums={showAddendums} />
           ))}
         </ul>
       )}
@@ -329,7 +338,7 @@ export default function ProposerActions({ actions }: Props) {
           {(showFinished || q !== '') && (
             <ul className="pa__list">
               {finishedRows.map((a) => (
-                <ActionItem key={a.id} action={a} />
+                <ActionItem key={a.id} action={a} showAddendums={showAddendums} />
               ))}
             </ul>
           )}

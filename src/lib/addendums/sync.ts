@@ -76,6 +76,8 @@ export interface ResolveAuthorSetDeps {
   now: number; // unix seconds
   gateway?: DedicatedGateway | null;
   fetcher?: typeof fetch;
+  /** Default `'all'` persists all outcomes; `'verified-only'` avoids burning attempts on interactive paths. */
+  persistMode?: 'all' | 'verified-only';
 }
 
 /**
@@ -92,6 +94,7 @@ export async function resolveActionAuthorSet(
     return cached;
   }
 
+  const persistAll = (deps.persistMode ?? 'all') === 'all';
   const attempts = (action.existingAttempts ?? cached?.attempts ?? 0) + 1;
 
   if (!action.anchorUrl || !action.anchorHash) {
@@ -107,7 +110,7 @@ export async function resolveActionAuthorSet(
       verifiedAt: null,
       updatedAt: deps.now,
     };
-    await upsertAuthorSet(deps.db, out);
+    if (persistAll) await upsertAuthorSet(deps.db, out);
     return out;
   }
 
@@ -145,7 +148,7 @@ export async function resolveActionAuthorSet(
       verifiedAt: null,
       updatedAt: deps.now,
     };
-    await upsertAuthorSet(deps.db, out);
+    if (persistAll) await upsertAuthorSet(deps.db, out);
     return out;
   }
 
@@ -172,7 +175,7 @@ export async function resolveActionAuthorSet(
         verifiedAt: null,
         updatedAt: deps.now,
       };
-      await upsertAuthorSet(deps.db, out);
+      if (persistAll) await upsertAuthorSet(deps.db, out);
       return out;
     }
   }
