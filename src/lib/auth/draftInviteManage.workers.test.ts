@@ -10,7 +10,8 @@ import {
   handleWithdrawDraftInvite,
   pickInviterRole,
 } from './draftInviteManage.js';
-import { createDraftInvite, redeemDraftInvite } from '../db/draftInvites.js';
+import { createDraftInvite, redeemDraftInvite, getValidActiveInvite, hasDraftAuthorInvite } from '../db/draftInvites.js';
+import { loadInviterInviteViews, loadNewcomerInviteCard } from '../db/draftInviteHome.js';
 import { upsertUserFromAuth } from '../db/users.js';
 
 const db = () => env.DB as D1Database;
@@ -147,5 +148,34 @@ describe('handleWithdrawDraftInvite and handleRevokeDraftInvite', () => {
     expect((await handleRevokeDraftInvite({ db: db(), user, inviteId: 'nope', now: NOW })).status).toBe(404);
     expect((await inviteRow(inviteId))?.status).toBe('pending');
     expect((await inviteRow(active))?.status).toBe('active');
+  });
+});
+
+describe('draft invites on the home page', () => {
+  it('member session lists own invites', async () => {
+    const u = await makeUser();
+    const pendingId = await open(u.userId);
+    const activeId = await openActive(u.userId);
+    const stranger = await makeUser();
+    await open(stranger.userId);
+    const views = await loadInviterInviteViews(db(), u.userId, NOW);
+    expect(views.map((v) => v.id).sort()).toEqual([pendingId, activeId].sort());
+    expect(views.find((v) => v.id === pendingId)?.status).toBe('pending');
+    expect(views.find((v) => v.id === activeId)?.draftHref).toBeNull();
+  });
+
+  it('revoke an active invite before the draft exists', async () => {
+    const u = await makeUser();
+    const inviteId = await openActive(u.userId);
+    const row = await db().prepare('SELECT invitee_user_id FROM draft_invites WHERE id = ?1').bind(inviteId).first<{ invitee_user_id: string }>();
+    const invitee = row!.invitee_user_id;
+    expect((await loadNewcomerInviteCard(db(), invitee, NOW))?.href).toBe('/c/proposal-drafts/');
+    const res = await handleRevokeDraftInvite({ db: db(), user: { id: u.userId, roles: ['member'] }, inviteId, now: NOW });
+    expect(res.status).toBe(200);
+    expect(await getValidActiveInvite(db(), invitee, NOW)).toBeNull();
+    expect(await hasDraftAuthorInvite(db(), invitee, NOW)).toBe(false);
+    expect(await loadNewcomerInviteCard(db(), invitee, NOW)).toBeNull();
+    const views = await loadInviterInviteViews(db(), u.userId, NOW);
+    expect(views.find((v) => v.id === inviteId)?.status).toBe('revoked');
   });
 });
