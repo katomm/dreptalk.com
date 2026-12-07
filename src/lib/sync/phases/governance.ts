@@ -12,6 +12,7 @@ import {
   backfillActionMetadata,
   backfillGovTopicSubmittedAt,
   backfillGovTopicTitles,
+  backfillGovOpenersWithoutAbstract,
   refreshTrendingScores,
 } from '../../governance/sync.js';
 import {
@@ -223,7 +224,11 @@ export const governancePhases: readonly SyncPhaseDef<GovernanceSyncContext>[] = 
     run: async (ctx) => {
       const titles = await backfillGovTopicTitles({ db: ctx.db, network: ctx.cfg.network, limit: 200 });
       console.log(`[gov-title-backfill] scanned=${titles.scanned} updated=${titles.updated}`);
-      return { items: titles.updated };
+      // Openers of actions without an abstract: keep the stand-in line in step with
+      // the anchor verdict. A handful of rows, only-changed.
+      const openers = await backfillGovOpenersWithoutAbstract({ db: ctx.db, network: ctx.cfg.network, limit: 200 });
+      console.log(`[gov-opener-backfill] scanned=${openers.scanned} updated=${openers.updated}`);
+      return { items: titles.updated + openers.updated };
     },
   },
   {

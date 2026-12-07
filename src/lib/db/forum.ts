@@ -337,7 +337,7 @@ export async function createTopic(
  * abstract, and the post-date backfill stamped the submission time onto it.
  * Under this rule no post by another author can be picked, whatever its date.
  */
-const OPENING_POST_MATCH = 'p.author_id = t.author_id AND p.parent_post_id IS NULL';
+export const OPENING_POST_MATCH = 'p.author_id = t.author_id AND p.parent_post_id IS NULL';
 
 /**
  * Selects a topic's opening post id, bound to the topic id. The ORDER BY only
@@ -415,10 +415,29 @@ export async function setGovTopicTitleAndBody(
 ): Promise<void> {
   await db.batch([
     db.prepare('UPDATE topics SET title = ? WHERE id = ?').bind(args.title, args.topicId),
-    db
-      .prepare(`UPDATE posts SET body_md = ?, body_html = ? WHERE id = (${OPENING_POST_SQL})`)
-      .bind(args.bodyMd, args.bodyHtml, args.topicId),
+    buildSetOpeningPostBody(db, args),
   ]);
+}
+
+/** The UPDATE that replaces a topic's opening (system) post body, see OPENING_POST_SQL. */
+function buildSetOpeningPostBody(
+  db: D1Database,
+  args: { topicId: string; bodyMd: string; bodyHtml: string },
+): D1PreparedStatement {
+  return db
+    .prepare(`UPDATE posts SET body_md = ?, body_html = ? WHERE id = (${OPENING_POST_SQL})`)
+    .bind(args.bodyMd, args.bodyHtml, args.topicId);
+}
+
+/**
+ * Replaces only the opening (system) post body of a governance topic, leaving the
+ * title alone. Same opening-post targeting as setGovTopicTitleAndBody.
+ */
+export async function setGovOpeningPostBody(
+  db: D1Database,
+  args: { topicId: string; bodyMd: string; bodyHtml: string },
+): Promise<void> {
+  await buildSetOpeningPostBody(db, args).run();
 }
 
 /**
