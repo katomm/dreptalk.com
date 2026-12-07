@@ -40,11 +40,8 @@ const faqLd = buildFaqLd(d.faqs);
 const faqs = d.faqs ?? [];
 const { body, related } = splitAtRelated(entry.rendered?.html ?? '');
 // Demo markers in the guide become live component examples. An unknown id is
-// a bug caught by the guide marker test, so production just leaves it out.
+// caught by the guide marker test, so rendering just leaves it out.
 const segments = splitAtDemos(body);
-for (const s of segments) {
-  if (s.kind === 'demo' && !isDemoId(s.id) && import.meta.env.DEV) throw new Error(`Unknown help demo "${s.id}" in ${entry.id}`);
-}
 ---
 
 <HelpLayout title={`${d.title} - DRepTalk`} description={d.description} crumb={d.cardLabel} heading={d.title} updated={d.updated} glossaryTerms illustration={`/help/${entry.id}.webp`} ogImage={`/og/help/${entry.id}.png?v=${ogCardVersion([d.title, d.description, d.category, d.updated?.getTime()])}`}>
