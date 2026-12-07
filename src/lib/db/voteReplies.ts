@@ -80,7 +80,16 @@ export async function createVoteReply(
     }
     throw err;
   }
-  if ((results[0]?.meta?.changes ?? 0) === 0) throw new Error('vote_reply_limit');
+  if ((results[0]?.meta?.changes ?? 0) === 0) {
+    // Nothing was inserted: report a taken slot before the full topic.
+    const taken = await db
+      .prepare(
+        'SELECT 1 AS x FROM posts WHERE topic_id = ? AND vote_ref_role = ? AND vote_ref_key = ? AND deleted = 0',
+      )
+      .bind(topicId, ref.role, ref.key)
+      .first();
+    throw new Error(taken ? 'vote_reply_taken' : 'vote_reply_limit');
+  }
 
   return rowToPost({
     id: postId,

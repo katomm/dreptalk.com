@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { env } from 'cloudflare:test';
+import { createVoteReply, getVoteReplyState } from './voteReplies.js';
+import { isActionProposer } from '../auth/actionProposer.js';
+import { VOTE_REPLY_LIMIT } from '../forum/voteReply.js';
 
 async function insertReply(id: string, topicId: string, key: string): Promise<void> {
   await env.DB
@@ -22,10 +25,6 @@ describe('posts.vote_ref', () => {
     await insertReply('p5', 't1', 'drep1abc');
   });
 });
-
-import { createVoteReply, getVoteReplyState } from './voteReplies.js';
-import { isActionProposer } from '../auth/actionProposer.js';
-import { VOTE_REPLY_LIMIT } from '../forum/voteReply.js';
 
 async function seedTopic(id: string, locked = 0): Promise<void> {
   await env.DB
@@ -89,6 +88,12 @@ describe('createVoteReply', () => {
     await expect(reply('vt3', 'drepX')).rejects.toThrow('vote_reply_limit');
     expect(await postCount('vt3')).toBe(before);
     expect(await activityCount('vt3')).toBe(actBefore);
+  });
+
+  it('reports a taken vote before the limit when the topic is full', async () => {
+    await seedTopic('vt7');
+    for (let i = 0; i < VOTE_REPLY_LIMIT; i++) await reply('vt7', `drep${i}`);
+    await expect(reply('vt7', 'drep3')).rejects.toThrow('vote_reply_taken');
   });
 
   it('lets exactly one of two concurrent writers take the last slot', async () => {
