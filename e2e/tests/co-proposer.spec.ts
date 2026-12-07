@@ -42,6 +42,15 @@ const TEAM_BADGE = `Proposer team · ${TEAM}`;
 const CO_NAME = 'Ravi';
 const REPLY = `Reply from the proposer team, run ${Date.now()}`;
 
+// Votes on the main action from the seed, all three with an anchor and a
+// loaded rationale. The pending one waits for confirmation, so it takes no reply.
+const VOTES_TAB = '/t/pfms-bringing-government-scale-adoption-to-cardano-e2ec1/?tab=positions';
+const NO_VOTER = { id: 'drep1seedliamparkq2w4e6r8t0y1u3i5o7p9a1s3d5f7g9h1j3k5l7z9x1c3', name: 'Liam Park' };
+const YES_VOTER = { id: 'drep1seedmayaokaforv5b7n9m1q3w5e7r9t1y3u5i7o9p1a3s5d7f9g1h3j5', name: 'Maya Okafor' };
+const PENDING_VOTER = { id: 'drep1seedstefanvolkovk7l9z1x3c5v7b9n1m3q5w7e9r1t3y5u7i9o1p3a5', name: 'Stefan Volkov' };
+const VOTE_REPLY = `Thanks for the detailed No, here is our answer, run ${Date.now()}`;
+const voterRow = (page: Page, voterId: string) => page.locator(`[id="voter-${voterId}"]`);
+
 /** Signs P in through the proposer door, with the fixture chain naming P as return address of the seeded actions. */
 async function signInProposer(page: Page, koios: KoiosFixture): Promise<void> {
   await koios.set({ proposals: { [P.stakeAddr]: ACTIONS } });
@@ -50,19 +59,27 @@ async function signInProposer(page: Page, koios: KoiosFixture): Promise<void> {
   await waitForHydration(page);
 }
 
-/** A reply POST from inside the page, so it carries the browser's own origin and session cookie. */
-async function postReply(page: Page, topicId: string, bodyMd: string): Promise<{ status: number; error?: string }> {
+/**
+ * A reply POST from inside the page, so it carries the browser's own origin and
+ * session cookie. With voteRef it is a vote reply.
+ */
+async function postReply(
+  page: Page,
+  topicId: string,
+  bodyMd: string,
+  voteRef?: { role: 'drep' | 'spo' | 'cc'; key: string },
+): Promise<{ status: number; error?: string; existingPostId?: string | null }> {
   return page.evaluate(
-    async ([id, body]) => {
+    async ([id, body, ref]) => {
       const res = await fetch(`/api/topics/${id}/posts`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ bodyMd: body }),
+        body: JSON.stringify({ bodyMd: body, voteRef: ref ?? undefined }),
       });
-      const json = (await res.json().catch(() => ({}))) as { error?: string };
-      return { status: res.status, error: json.error };
+      const json = (await res.json().catch(() => ({}))) as { error?: string; existingPostId?: string | null };
+      return { status: res.status, error: json.error, existingPostId: json.existingPostId };
     },
-    [topicId, bodyMd] as const,
+    [topicId, bodyMd, voteRef ?? null] as const,
   );
 }
 
@@ -74,6 +91,7 @@ test.use({ viewport: { width: 1280, height: 900 } });
 
 let inviteUrl = '';
 let coSession: Cookie[] = [];
+let voteReplyPostId = '';
 
 test.describe('proposer', () => {
   test.use({ walletOptions: { accountIndex: P.accountIndex } });
@@ -97,6 +115,48 @@ test.describe('proposer', () => {
     await expect(created).toBeVisible();
     inviteUrl = (await created.locator('.pa__inviteurl').textContent()) ?? '';
     expect(inviteUrl).toMatch(/\/co-proposer\/redeem\?code=[A-Za-z0-9_-]+$/);
+  });
+
+  test('replies to a No vote from the Votes tab, once per vote', async ({ page, koios }) => {
+    await signInProposer(page, koios);
+    await page.goto(VOTES_TAB);
+    await waitForHydration(page);
+    await expect(page.getByText('0 of 10 vote replies used')).toBeVisible();
+    await expect(page.getByText('Your team can reply to each vote once')).toBeVisible();
+
+    // A vote still waiting for confirmation has its rationale but no reply button.
+    const pending = voterRow(page, PENDING_VOTER.id);
+    await pending.locator('summary').click();
+    await expect(pending.locator('.ga-positions__rationale-body')).toBeVisible();
+    await expect(pending.getByRole('link', { name: 'Reply to this vote' })).toHaveCount(0);
+
+    const noRow = voterRow(page, NO_VOTER.id);
+    await noRow.locator('summary').click();
+    await noRow.getByRole('link', { name: 'Reply to this vote' }).click();
+    await page.waitForURL(/[?&]replyVote=drep(:|%3A)/);
+    await waitForHydration(page);
+    const composer = page.locator('#reply');
+    await expect(composer.getByText(`Replying to the vote of ${NO_VOTER.name}`)).toBeVisible();
+    await expect(
+      composer.getByText("This is your team's one reply to this vote. You can edit it later. Follow-ups go in the thread."),
+    ).toBeVisible();
+    await expect(composer.locator('summary', { hasText: 'Show rationale' })).toBeVisible();
+
+    await page.getByPlaceholder('Write your message in Markdown...').fill(VOTE_REPLY);
+    await page.getByRole('button', { name: 'Post reply' }).click();
+    await page.waitForURL(/[?&]tab=discussion#post-/);
+    voteReplyPostId = new URL(page.url()).hash.replace('#post-', '');
+    const reply = page.locator('article', { hasText: VOTE_REPLY });
+    await expect(reply).toBeVisible();
+    const card = reply.locator('.vrc');
+    await expect(card).toContainText(`Replying to the vote of ${NO_VOTER.name}`);
+    await expect(card.getByRole('link', { name: 'Read rationale' })).toBeVisible();
+
+    // Back on the Votes tab the row links the reply and the counter moved.
+    await page.goto(VOTES_TAB);
+    await expect(page.getByText('1 of 10 vote replies used')).toBeVisible();
+    await expect(noRow.getByRole('link', { name: 'View reply' })).toHaveAttribute('href', new RegExp(`#post-${voteReplyPostId}$`));
+    await expect(noRow.getByRole('link', { name: 'Reply to this vote' })).toHaveCount(0);
   });
 });
 
@@ -139,6 +199,25 @@ test.describe('co-proposer', () => {
     await expect(badge).toHaveText(TEAM_BADGE);
     await expect(badge).toHaveAttribute('title', /^Invited by .+, which submitted this action$/);
 
+    // The team shares the vote reply slots: C sees P's reply, and a second
+    // reply to the same vote is refused. An ordinary reply still goes through.
+    expect(voteReplyPostId, 'the vote reply from the proposer test').not.toBe('');
+    await page.goto(VOTES_TAB);
+    await expect(page.getByText('1 of 10 vote replies used')).toBeVisible();
+    await expect(voterRow(page, NO_VOTER.id).getByRole('link', { name: 'View reply' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Proposer replied' })).toHaveCount(0);
+    expect(await postReply(page, 'e2e-coprop-topic-1', 'A second answer to the same vote.', { role: 'drep', key: NO_VOTER.id })).toEqual({
+      status: 409,
+      error: 'vote_reply_taken',
+      existingPostId: voteReplyPostId,
+    });
+    expect((await postReply(page, 'e2e-coprop-topic-1', `A plain reply from the co-proposer, run ${Date.now()}`)).status).toBe(201);
+
+    // A grant alone opens vote mode for a vote nobody on the team answered yet.
+    await page.goto(`/t/pfms-bringing-government-scale-adoption-to-cardano-e2ec1/?tab=discussion&replyVote=drep:${YES_VOTER.id}#reply`);
+    await waitForHydration(page);
+    await expect(page.locator('#reply').getByText(`Replying to the vote of ${YES_VOTER.name}`)).toBeVisible();
+
     // Another thread of the same return address: no composer, and the API refuses a reply.
     await page.goto(OTHER.thread);
     await waitForHydration(page);
@@ -162,6 +241,19 @@ test.describe('co-proposer', () => {
     await expect(draftBadge).not.toContainText('Proposer team');
 
     coSession = await page.context().cookies();
+  });
+});
+
+test.describe('visitor', () => {
+  test('sees that the proposer replied to the vote, without the team controls', async ({ page }) => {
+    // A fresh context with no session cookie.
+    await page.goto(VOTES_TAB);
+    await expect(voterRow(page, NO_VOTER.id).getByRole('link', { name: 'Proposer replied' })).toHaveAttribute(
+      'href',
+      new RegExp(`#post-${voteReplyPostId}$`),
+    );
+    await expect(page.getByText(/vote replies used/)).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'View reply' })).toHaveCount(0);
   });
 });
 
