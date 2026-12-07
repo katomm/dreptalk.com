@@ -80,7 +80,7 @@ import {
 import { getActionVoteHistory, type SupersededVote } from '@/lib/db/voteHistory.js';
 import { getDrepsByIds, type Drep } from '@/lib/db/dreps.js';
 import { loadVoteReplyCards, type VoteReplyCardView } from '@/lib/forum/voteReplyCard.js';
-import { loadVoteRepliesView, type VoteRepliesView } from '@/lib/forum/voteReplyAccess.js';
+import { loadComposerVoteReply, loadVoteRepliesView, parseReplyVoteParam, type ComposerVoteReply, type VoteRepliesView } from '@/lib/forum/voteReplyAccess.js';
 import { getPoolsByIds, type Pool } from '@/lib/db/pools.js';
 import { getSelfDrepId } from '@/lib/db/users.js';
 import VotePanel from '@/components/VotePanel.js';
@@ -182,6 +182,9 @@ const isDrep = user?.roles?.includes('drep') ?? false;
 
 // Governance detail page extras: tab, protocol params, stake participation.
 const tab = parseGaTab(Astro.url.searchParams.get('tab'));
+// A "Reply to this vote" link from the Votes tab. Read on the discussion tab
+// only, a malformed one is ignored.
+const replyVoteRef = tab === 'discussion' ? parseReplyVoteParam(Astro.url.searchParams.get('replyVote')) : null;
 
 // The page reads D1 in as few rounds as its data dependencies allow, because
 // every round that waits on the previous one costs a full network round trip to
@@ -390,6 +393,11 @@ const round2 = await awaitAll({
   voteReplies: db && govAction && topic && tab === 'positions'
     ? loadVoteRepliesView(db, user, govAction, topic)
     : Promise.resolve<VoteRepliesView | null>(null),
+  // Vote reply mode of the composer, for the team only. Anything that keeps
+  // the vote from taking a reply leaves the ordinary composer.
+  composerVoteReply: db && govAction && topic && user && replyVoteRef
+    ? loadComposerVoteReply(db, user, govAction, topic, replyVoteRef)
+    : Promise.resolve<ComposerVoteReply | null>(null),
   // For a governance thread, the draft it grew from.
   draftOrigin: db && govAction?.draftTopicId ? getDraftTopicRef(db, govAction.draftTopicId) : Promise.resolve(null),
   editionIndex: govAction ? loadEditionIndex() : Promise.resolve(null),
@@ -1025,6 +1033,7 @@ const ogImage = topic ? `/og/t/${topic.slug}.png?v=${ogVersion}` : undefined;
                 citablePostIds={citablePostIds}
                 composerMandate={viewerComposerMandate}
                 voteReplyCards={round2.voteReplyCards}
+                composerVoteReply={round2.composerVoteReply}
               />
             ) : tab === 'positions' ? (
               <GaPositions

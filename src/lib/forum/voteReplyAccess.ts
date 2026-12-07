@@ -6,7 +6,9 @@
 import { isActionProposer } from '../auth/actionProposer.js';
 import { getActiveGrantIdForTopic } from '../db/proposerGrants.js';
 import { getVoteReplyState } from '../db/voteReplies.js';
-import { VOTE_REPLY_LIMIT, type VoteRefRole } from './voteReply.js';
+import type { GovernanceAction } from '../db/governance.js';
+import { getVoteReplyTarget, isReplyable } from '../governance/voteReplyTarget.js';
+import { parseVoteRef, VOTE_REPLY_LIMIT, type VoteRefRole } from './voteReply.js';
 
 export interface VoteRepliesView {
   /** The viewer is on the team: sees its own replies and the hidden note. */
@@ -52,6 +54,22 @@ export function voteReplyHref(role: VoteRefRole, key: string): string {
   return `?tab=discussion&replyVote=${role}:${key}#reply`;
 }
 
+// Voter keys are bech32 ids (drep1..., pool1...) or a cold key in hex.
+const REPLY_VOTE_KEY = /^[A-Za-z0-9_]{1,128}$/;
+
+/**
+ * Reads the replyVote parameter of voteReplyHref, `<role>:<key>`. Anything
+ * else is null, and the page then shows the ordinary composer.
+ */
+export function parseReplyVoteParam(raw: string | null): { role: VoteRefRole; key: string } | null {
+  if (!raw) return null;
+  const sep = raw.indexOf(':');
+  if (sep <= 0) return null;
+  const key = raw.slice(sep + 1);
+  if (!REPLY_VOTE_KEY.test(key)) return null;
+  return parseVoteRef({ role: raw.slice(0, sep), key });
+}
+
 /**
  * Loads the view for the Votes tab. The slot state is read for every viewer,
  * since visitors see the markers. The team check runs for signed-in viewers
@@ -72,4 +90,54 @@ export async function loadVoteRepliesView(
       : Promise.resolve(false),
   ]);
   return { isTeam, canReply: isTeam && !topic.locked, used: state.used, byVote: state.byVote };
+}
+
+/** What the discussion composer needs for vote reply mode. */
+export interface ComposerVoteReply {
+  role: VoteRefRole;
+  key: string;
+  /** The voter's name as on the Votes tab. */
+  name: string;
+  /** Vote replies the team has used in this topic. */
+  used: number;
+  /** The live rationale, already sanitized by the rationale pipeline. */
+  bodyHtml: string;
+  /** The vote page, or the committee row on the Votes tab, for quote links. */
+  readHref: string;
+}
+
+/**
+ * Vote reply mode of the discussion composer, for a replyVote link. Null
+ * unless the Votes tab would offer this viewer "Reply to this vote" on that
+ * row: on the team, topic open, slots left, no reply yet and a replyable vote.
+ * The page then shows the ordinary composer.
+ */
+export async function loadComposerVoteReply(
+  db: D1Database,
+  user: { id: string; roles: string[] },
+  ga: GovernanceAction,
+  topic: { id: string; slug: string; locked: boolean },
+  ref: { role: VoteRefRole; key: string },
+): Promise<ComposerVoteReply | null> {
+  const [view, target] = await Promise.all([
+    loadVoteRepliesView(db, user, ga, topic),
+    getVoteReplyTarget(db, ga, topic.slug, ref),
+  ]);
+  if (!target || target.bodyHtml === null) return null;
+  const action = voteRowAction({
+    canReply: view.canReply,
+    isTeam: view.isTeam,
+    used: view.used,
+    replied: view.byVote.get(`${ref.role}:${ref.key}`),
+    replyable: isReplyable(target),
+  });
+  if (action?.kind !== 'reply') return null;
+  return {
+    role: target.role,
+    key: target.key,
+    name: target.displayName,
+    used: view.used,
+    bodyHtml: target.bodyHtml,
+    readHref: target.readHref,
+  };
 }

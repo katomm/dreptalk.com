@@ -1,17 +1,18 @@
 // The contract between a post's floating "Quote reply" button (the QuoteSelection
 // island) and the Composer island, one window event, one detail shape, defined
-// once so dispatcher and listener cannot drift. Mirrors replyEvent.ts.
+// once so dispatcher and listener cannot drift. Mirrors replyEvent.ts. A quote
+// comes from a post or from the rationale panel of a vote reply.
 
 export const QUOTE_EVENT = 'dreptalk:quote';
 
 export interface QuoteEventDetail {
-  /** The post the passage was quoted from. */
-  postId: string;
-  /** That post's author display name, for the attribution link label. */
+  /** The post the passage was quoted from, absent for a vote rationale. */
+  postId?: string;
+  /** The post author's or voter's display name, for the attribution link label. */
   author: string;
-  /** The plain-text selected passage, already clamped to the one post. */
+  /** The plain-text selected passage, already clamped to its post or panel. */
   text: string;
-  /** Local permalink to the source post (pathname + search + hash), no origin. */
+  /** Local link to the source (a post permalink or the vote page), no origin. */
   href: string;
 }
 

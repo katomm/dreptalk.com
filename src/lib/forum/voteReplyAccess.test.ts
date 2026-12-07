@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { voteReplyHref, voteRowAction } from './voteReplyAccess.js';
+import { parseReplyVoteParam, voteReplyHref, voteRowAction } from './voteReplyAccess.js';
 import { VOTE_REPLY_LIMIT } from './voteReply.js';
 
 const team = { canReply: true, isTeam: true };
@@ -75,5 +75,19 @@ describe('voteReplyHref', () => {
   it('opens the discussion composer for the vote, without a page', () => {
     expect(voteReplyHref('drep', 'drep1abc')).toBe('?tab=discussion&replyVote=drep:drep1abc#reply');
     expect(voteReplyHref('cc', 'ab12')).toBe('?tab=discussion&replyVote=cc:ab12#reply');
+  });
+});
+
+describe('parseReplyVoteParam', () => {
+  it('reads the role and key of the link', () => {
+    expect(parseReplyVoteParam('drep:drep1abc')).toEqual({ role: 'drep', key: 'drep1abc' });
+    expect(parseReplyVoteParam('spo:pool1xyz')).toEqual({ role: 'spo', key: 'pool1xyz' });
+    expect(parseReplyVoteParam('cc:ab12ef')).toEqual({ role: 'cc', key: 'ab12ef' });
+  });
+
+  it('refuses anything else', () => {
+    for (const raw of [null, '', 'drep', 'drep:', ':drep1abc', 'voter:drep1abc', 'DRep:drep1abc', 'drep:drep1 abc', 'drep:a:b', 'cc:<b>']) {
+      expect(parseReplyVoteParam(raw)).toBeNull();
+    }
   });
 });

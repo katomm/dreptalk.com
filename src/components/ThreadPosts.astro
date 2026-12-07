@@ -20,6 +20,8 @@ import type { ComposerMandate } from '@/lib/forum/writeMandate.js';
 import type { DraftInviteBadge } from '@/lib/forum/draftInviteBadge.js';
 import { threadPageUrl } from '@/lib/forum/paging.js';
 import type { VoteReplyCardView } from '@/lib/forum/voteReplyCard.js';
+import type { ComposerVoteReply } from '@/lib/forum/voteReplyAccess.js';
+import { enhanceStoredHtml } from '@/lib/markdown.js';
 
 interface Props {
   topic: Topic;
@@ -56,6 +58,8 @@ interface Props {
   inviteBadge?: DraftInviteBadge | null;
   /** Post id -> reference card, for the vote replies on this page. Vote replies are always top-level. */
   voteReplyCards?: Map<string, VoteReplyCardView>;
+  /** Vote reply mode of the composer, set only for the action's team on a replyable vote. */
+  composerVoteReply?: ComposerVoteReply | null;
 }
 
 const {
@@ -80,6 +84,7 @@ const {
   viewerInviteWithdrawn = false,
   inviteBadge = null,
   voteReplyCards,
+  composerVoteReply,
 } = Astro.props;
 
 // Each post carries its own persisted proposer_grant_id (stamped at write
@@ -251,7 +256,31 @@ const participantSlugs = [
         <p class="reply-sub">Share your thoughts. Be respectful and stay on topic.</p>
       </>
     )}
-    <Composer client:load mode="post" topicId={topic.id} categorySlug={topic.category_slug} openingPostId={thread.openingPost?.id} mandateOptions={composerMandate?.options} inviteOnly={composerMandate?.inviteOnly} participantSlugs={participantSlugs} />
+    {composerVoteReply && (
+      <details
+        class="vote-rationale"
+        data-quote-source="vote"
+        data-quote-author={composerVoteReply.name}
+        data-quote-href={composerVoteReply.readHref}
+      >
+        <summary>Show rationale</summary>
+        <div class="prose vote-rationale__body" set:html={enhanceStoredHtml(composerVoteReply.bodyHtml)} />
+      </details>
+    )}
+    <Composer
+      client:load
+      mode="post"
+      topicId={topic.id}
+      topicSlug={topic.slug}
+      categorySlug={topic.category_slug}
+      openingPostId={thread.openingPost?.id}
+      mandateOptions={composerMandate?.options}
+      inviteOnly={composerMandate?.inviteOnly}
+      participantSlugs={participantSlugs}
+      voteReply={composerVoteReply
+        ? { role: composerVoteReply.role, key: composerVoteReply.key, name: composerVoteReply.name, used: composerVoteReply.used }
+        : undefined}
+    />
     <QuoteSelection client:load />
   </section>
 )}
@@ -419,6 +448,22 @@ const participantSlugs = [
     .reply-row--flat-phone :global(.post-reply-to) {
       display: inline;
     }
+  }
+  .vote-rationale {
+    margin: 0 0 1rem;
+    border: 1px solid var(--border);
+    border-radius: 0.375rem;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+  }
+  .vote-rationale summary {
+    cursor: pointer;
+    color: var(--muted);
+  }
+  .vote-rationale__body {
+    margin-top: 0.625rem;
+    max-height: 24rem;
+    overflow-y: auto;
   }
   .join-banner {
     margin-top: 2.5rem;
