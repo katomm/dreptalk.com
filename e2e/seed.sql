@@ -248,3 +248,67 @@ SELECT 'e2e7a700-0000-4000-8000-' || printf('%012d', i), 'e2e-tmap-gap', authors
   '<p>Post ' || i || ' ' || trim(replace(hex(zeroblob(10)), '00', 'paging ')) || '</p>',
   strftime('%s','now')*1000 - 10*86400000 + i * 3600000
 FROM n JOIN authors ON authors.k = (i - 1) % 5;
+
+-- CIP-0185 Governance Action Addendums (tests/addendums.spec.ts).
+DELETE FROM ga_addendum_anchors WHERE ga_id = 'e2ea000000000000000000000000000000000000000000000000000000000001#0';
+DELETE FROM ga_addendums WHERE ga_id = 'e2ea000000000000000000000000000000000000000000000000000000000001#0';
+DELETE FROM ga_action_author_sets WHERE ga_id = 'e2ea000000000000000000000000000000000000000000000000000000000001#0';
+DELETE FROM posts WHERE topic_id = 'e2e-addendum-topic-1';
+DELETE FROM topics WHERE id = 'e2e-addendum-topic-1';
+DELETE FROM governance_actions WHERE id = 'e2ea000000000000000000000000000000000000000000000000000000000001#0';
+
+INSERT INTO topics (id, category_slug, author_id, source, title, slug, pinned, locked, deleted, post_count, last_post_at, created_at) VALUES
+  ('e2e-addendum-topic-1', 'governance-actions', 'gov-sync', 'governance', 'E2E Governance Action With Addendums', 'e2e-addendums-fixture-action', 0, 0, 0, 1, strftime('%s','now')*1000 - 2*86400000, strftime('%s','now')*1000 - 2*86400000);
+
+INSERT INTO governance_actions (id, proposal_id, type, title, abstract, anchor_url, anchor_hash, anchor_status, return_address, deposit, submitted_epoch, expiry_epoch, status, authors, submitted_at, topic_id, created_at, last_synced_at) VALUES
+  ('e2ea000000000000000000000000000000000000000000000000000000000001#0', NULL, 'InfoAction', 'E2E Governance Action With Addendums', 'Fixture action carrying CIP-0185 addendums for end-to-end verification.', NULL, NULL, 'missing', NULL, '100000000000', 289, 295, 'active', '[]', strftime('%s','now') - 2*86400, 'e2e-addendum-topic-1', strftime('%s','now')*1000 - 2*86400000, strftime('%s','now')*1000);
+
+INSERT INTO posts (id, topic_id, author_id, body_md, body_html, created_at) VALUES
+  ('e2e-addendum-post-1', 'e2e-addendum-topic-1', 'gov-sync', 'Fixture action carrying CIP-0185 addendums for end-to-end verification.', '<p>Fixture action carrying CIP-0185 addendums for end-to-end verification.</p>', strftime('%s','now')*1000 - 2*86400000);
+
+INSERT INTO ga_action_author_sets (ga_id, anchor_url, anchor_hash, status, author_keys_json, onchain_mismatch, onchain_mismatch_reason, attempts, verified_at, updated_at) VALUES
+  ('e2ea000000000000000000000000000000000000000000000000000000000001#0', NULL, NULL, 'no-anchor', '[]', 0, NULL, 1, NULL, strftime('%s','now'));
+
+INSERT INTO ga_addendum_anchors (tx_hash, ga_id, data_hash, uri, block_height, block_hash, abs_slot, tx_index, block_time, discovered_at) VALUES
+  ('e2ea111111111111111111111111111111111111111111111111111111111111', 'e2ea000000000000000000000000000000000000000000000000000000000001#0', 'e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1', 'https://example.org/e2e-clarification.jsonld', 14868550, 'e2eb111111111111111111111111111111111111111111111111111111111111', 80000100, 0, strftime('%s','now') - 86400, strftime('%s','now')),
+  ('e2ea222222222222222222222222222222222222222222222222222222222222', 'e2ea000000000000000000000000000000000000000000000000000000000001#0', 'e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2', 'https://example.org/e2e-update.jsonld', 14868560, 'e2eb222222222222222222222222222222222222222222222222222222222222', 80000200, 0, strftime('%s','now') - 43200, strftime('%s','now'));
+
+INSERT INTO ga_addendums (
+  ga_id, data_hash, first_tx_hash, first_uri, first_block_height, first_abs_slot, first_tx_index, first_block_time,
+  anchor_count, fetch_status, fetch_attempts, body_hash, valid_signers_json, invalid_witness_count, total_witness_count,
+  doc_type, signed_gov_action_id, action_match, update_type, sequence_number, supersedes, update_context_html,
+  binding_statements_json, references_json, comment, external_updates_json, extract_warnings_json,
+  verification_status, signed_original_count, original_author_count, matched_authors_json, warnings_json, evaluated_at, updated_at
+) VALUES
+  (
+    'e2ea000000000000000000000000000000000000000000000000000000000001#0',
+    'e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1',
+    'e2ea111111111111111111111111111111111111111111111111111111111111',
+    'https://example.org/e2e-clarification.jsonld',
+    14868550, 80000100, 0, strftime('%s','now') - 86400, 1, 'ok', 1,
+    'b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1',
+    '[{"pubKeyHex":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","name":"Proposer Alice","witnessAlgorithm":"CIP-0008"}]',
+    0, 1, 'GovernanceActionUpdate', 'gov_action1...', 1, 'Clarification', 1, NULL,
+    '<p>Budget milestone breakdown added for clarity.</p>',
+    '[{"field":"budget","originalText":"100k ada","revisedText":"100k ada across 2 milestones","rationale":"Milestone clarity"}]',
+    '[{"@type":"Other","label":"Milestone Addendum","uri":"https://example.org/milestones"}]',
+    'Clarifying payout schedule.', NULL, '[]',
+    'author-complete', 1, 1,
+    '[{"pubKeyHex":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","name":"Proposer Alice"}]',
+    '[]', strftime('%s','now'), strftime('%s','now')
+  ),
+  (
+    'e2ea000000000000000000000000000000000000000000000000000000000001#0',
+    'e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2',
+    'e2ea222222222222222222222222222222222222222222222222222222222222',
+    'https://example.org/e2e-update.jsonld',
+    14868560, 80000200, 0, strftime('%s','now') - 43200, 1, 'ok', 1,
+    'b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2',
+    '[{"pubKeyHex":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","name":"Outsider","witnessAlgorithm":"CIP-0008"}]',
+    0, 1, 'GovernanceActionUpdate', 'gov_action1...', 1, 'Update', 2, NULL,
+    '<p>Third-party note.</p>',
+    NULL, NULL, NULL, NULL, '[]',
+    'unverified', 0, 1, '[]',
+    '[{"code":"non-author-witness","message":"Update claims to be an author update, but includes a signer not in the original proposal authors."}]',
+    strftime('%s','now'), strftime('%s','now')
+  );
