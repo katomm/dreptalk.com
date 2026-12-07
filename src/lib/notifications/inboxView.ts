@@ -24,7 +24,7 @@ export interface InboxItem {
   kind: InboxKind;
   createdAt: number;
   unread: boolean;
-  /** Display name of the acting user for reply/vote_reply/mention rows; null for gov rows. */
+  /** Display name of the acting user for reply/vote_reply/mention rows, null for gov rows. */
   actorName: string | null;
   /** Profile link for the actor, when one exists. */
   actorHref: string | null;

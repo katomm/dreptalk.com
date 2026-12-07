@@ -1836,6 +1836,22 @@ describe('handleCreatePost: vote replies', () => {
     expect(otherRows.map((n) => n.type)).toEqual(['mention']);
   });
 
+  it('sends the voter only vote_reply when the reply does not mention them', async () => {
+    const { topicId, actionId } = await governanceThread();
+    const proposer = await seedProposer('vr-proposer-unmentioned');
+    const voter = await seedDrepVote(actionId);
+    // A prior participant, so the ordinary reply notice would reach them.
+    expect((await handleCreatePost({
+      user: { id: voter.userId!, roles: ['drep'] }, topicId, body: { bodyMd: 'my earlier post' }, db: db(), rateLimiter: rateLimiter(), now: NOW + 1,
+    })).status).toBe(201);
+
+    const res = await postVoteReply(proposer, topicId, { bodyMd: 'Thanks for explaining', voteRef: { role: 'drep', key: voter.drepId } });
+    expect(res.status).toBe(201);
+    const postId = (res.json as { postId: string }).postId;
+    const rows = (await getNotificationsPage(db(), voter.userId!, 10)).filter((n) => n.post_id === postId);
+    expect(rows.map((n) => n.type)).toEqual(['vote_reply']);
+  });
+
   it('sends no vote_reply when the voter has no account', async () => {
     const { topicId, actionId } = await governanceThread();
     const proposer = await seedProposer('vr-proposer-noacct');
