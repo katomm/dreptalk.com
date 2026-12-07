@@ -6,6 +6,6 @@ In short: be respectful, assume good faith, and keep the focus on governance and
 
 ## Reporting
 
-If you experience or witness behavior that breaks this code of conduct, please report it privately to [dreptalk.padding436@passmail.net](mailto:dreptalk.padding436@passmail.net). Reports are handled confidentially.
+If you experience or witness behavior that breaks this code of conduct, please report it privately to [hello@dreptalk.com](mailto:hello@dreptalk.com). Reports are handled confidentially.
 
 Maintainers are responsible for clarifying and enforcing this code, and may remove, edit, or reject contributions and comments that do not align with it.

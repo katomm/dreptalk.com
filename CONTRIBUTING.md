@@ -72,4 +72,4 @@ By contributing, you agree that your contributions are licensed under the projec
 
 ## Security
 
-If you find a vulnerability, please report it privately rather than opening a public issue, so it can be fixed before it is widely known. Email [dreptalk.padding436@passmail.net](mailto:dreptalk.padding436@passmail.net) or use GitHub's private security advisory feature for this repository. See [SECURITY.md](SECURITY.md) for details.
+If you find a vulnerability, please report it privately rather than opening a public issue, so it can be fixed before it is widely known. Email [hello@dreptalk.com](mailto:hello@dreptalk.com) or use GitHub's private security advisory feature for this repository. See [SECURITY.md](SECURITY.md) for details.
