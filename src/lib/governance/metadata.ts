@@ -24,7 +24,7 @@ import { renderMarkdown } from '../markdown.js';
 import { isCardanoPaymentAddress } from '../cardano/identity.js';
 import { selfHostedRef, readSelfHostedBody } from './selfHostedDocs.js';
 import { dedupeLinks, type DocumentLink } from './documentLinks.js';
-import { cip108Body } from './cip108Body.js';
+import { CIP108_BODY_MAX, cip108Body } from './cip108Body.js';
 import {
   REFERENCE_LABEL_MAX,
   REFERENCE_URI_MAX,
@@ -66,10 +66,12 @@ export const META_EXTRACT_VERSION = 5;
 export const META_REEXTRACT_MAX_ATTEMPTS = 10;
 // Rationale merges motivation + rationale and is deposit-gated (100k ada per
 // action), so spam risk is negligible; the 100k cap is purely a page-weight
-// guard against the rare multi-hundred-KB outlier. Title and abstract (the
-// always-visible lede, the fold line above the collapsible rationale) take the
-// shared external-text caps.
-const MAX_RATIONALE_LEN = 100_000;
+// guard against the rare multi-hundred-KB outlier. It never drops below what
+// our own submit form allows (CIP108_BODY_MAX), so an action written on
+// DRepTalk always reads back whole. Title and abstract (the always-visible
+// lede, the fold line above the collapsible rationale) take the shared
+// external-text caps.
+const MAX_RATIONALE_LEN = Math.max(100_000, CIP108_BODY_MAX);
 // Author names are a self-declared label in an untrusted document, so they are
 // capped hard: 80 chars covers the longest real mainnet name (58) with headroom,
 // and 10 entries covers the largest real co-signed action (5).
@@ -301,10 +303,13 @@ function extractCip108(doc: unknown, anchorUrl?: string): AnchorMetadata {
   // motivation. motivation/rationale may carry Markdown, so the merged text is
   // rendered through the hardened sanitizer (marked + xss), capped first.
   const merged = cip108Body(str(body.motivation), str(body.rationale));
-  let rationaleRaw = sanitizeExternalMultiline(merged, MAX_RATIONALE_LEN);
-  // The cap slices at MAX_RATIONALE_LEN, so hitting it means the tail was dropped.
-  // Tell the reader and point at the on-chain anchor for the complete document.
-  if (rationaleRaw.length >= MAX_RATIONALE_LEN) {
+  // Sanitized one char past the cap, so a body of exactly MAX_RATIONALE_LEN
+  // is told apart from a longer one that the cap really cut.
+  let rationaleRaw = sanitizeExternalMultiline(merged, MAX_RATIONALE_LEN + 1);
+  // Past the cap means the tail was dropped. Tell the reader and point at the
+  // on-chain anchor for the complete document.
+  if (rationaleRaw.length > MAX_RATIONALE_LEN) {
+    rationaleRaw = rationaleRaw.slice(0, MAX_RATIONALE_LEN);
     const link = anchorUrl ? resolveAnchorUrl(anchorUrl) : null;
     rationaleRaw += link
       ? `\n\n*Content truncated. Read the full document at the [on-chain anchor](${link}).*`
