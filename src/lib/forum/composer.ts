@@ -89,11 +89,12 @@ export async function submitComposer(args: {
       return { ok: true, postId: data?.postId };
     }
 
-    // Non-2xx: try to read a message from the response body.
+    // Non-2xx: try to read a message from the response body. A readable
+    // message, when the server sends one next to the error code, wins.
     let errorMessage: string | undefined;
     try {
-      const data = (await response.json()) as { error?: string };
-      errorMessage = data.error;
+      const data = (await response.json()) as { error?: string; message?: string };
+      errorMessage = data.message ?? data.error;
     } catch {
       // Body unreadable; fall through to fallback.
     }

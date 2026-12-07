@@ -11,6 +11,8 @@ export interface NotificationInsert {
   // subject to per-channel preferences.
   type:
     | 'reply'
+    // vote_reply goes to the voter a proposer's vote reply answers, gated by the reply pref.
+    | 'vote_reply'
     | 'mention'
     | 'device_paired'
     | 'delegation_changed'

@@ -125,6 +125,18 @@ describe('submitComposer: non-2xx with a JSON error body', () => {
   });
 });
 
+describe('submitComposer: readable message next to the error code', () => {
+  it('shows the server message when the body carries one', async () => {
+    const fetch = fakeFetch(409, { ok: false, error: 'vote_reply_taken', message: 'Your team has already replied to this vote' });
+    const result = await submitComposer({
+      mode: 'post',
+      payload: { topicId: 'tid', bodyMd: 'body' },
+      fetchImpl: fetch as unknown as typeof globalThis.fetch,
+    });
+    expect(result).toEqual({ ok: false, error: 'Your team has already replied to this vote' });
+  });
+});
+
 describe('submitComposer: 500 with unparseable body', () => {
   it('returns ok:false with a fallback error message when body is not JSON', async () => {
     const fetch = vi.fn().mockResolvedValue({

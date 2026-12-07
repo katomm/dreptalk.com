@@ -1575,3 +1575,275 @@ describe('draft invites', () => {
     expect((await editBody(user, postId)).status).toBe(403);
   });
 });
+
+// ---------------------------------------------------------------------------
+// vote replies (proposer and co-proposers answer one vote each)
+// ---------------------------------------------------------------------------
+
+describe('handleCreatePost: vote replies', () => {
+  const PROPOSER_STAKE = 'stake_test1grantproposer';
+  let seq = 0;
+
+  // The proposer account behind the governanceThread action's return address.
+  async function seedProposer(id: string) {
+    await db()
+      .prepare(
+        `INSERT INTO users (id, stake_addr, is_drep, is_proposer, is_spo, is_cc, role, status, created_at, last_verified_at)
+         VALUES (?1, ?2, 0, 1, 0, 0, 'member', 'active', 100, 100)`,
+      )
+      .bind(id, PROPOSER_STAKE)
+      .run();
+    return { id, roles: ['proposer'] };
+  }
+
+  // A DRep (named, with a mention slug) who voted on the action, optionally with an account.
+  async function seedDrepVote(actionId: string, opts: { account?: boolean; body?: string | null; localStatus?: string | null } = {}) {
+    const s = seq++;
+    const drepId = `drep1voter${s}`;
+    const slug = `voter-drep-${s}`;
+    await db()
+      .prepare(
+        `INSERT INTO dreps (drep_id, status, active, last_synced_at, created_at, slug, name)
+         VALUES (?1, 'registered', 1, 0, 0, ?2, 'Voter DRep')`,
+      )
+      .bind(drepId, slug)
+      .run();
+    await db()
+      .prepare(
+        `INSERT INTO drep_votes (ga_id, voter_role, voter_id, voter_hex, vote, synced_at, meta_hash, local_status, block_time)
+         VALUES (?1, 'DRep', ?2, NULL, 'Yes', 1, 'cafe', ?3, 1)`,
+      )
+      .bind(actionId, drepId, opts.localStatus ?? null)
+      .run();
+    const body = opts.body === undefined ? '<p>My reasons.</p>' : opts.body;
+    if (body !== null) {
+      await db()
+        .prepare(
+          `INSERT INTO action_rationale (ga_id, voter_id, body_html, source, anchor_url, status, created_at, fetched_at)
+           VALUES (?1, ?2, ?3, 'onchain', 'https://example.org/r.json', 'ok', 1, 1)`,
+        )
+        .bind(actionId, drepId, body)
+        .run();
+    }
+    let userId: string | null = null;
+    if (opts.account !== false) {
+      userId = `user-voter-${s}`;
+      await db()
+        .prepare('INSERT INTO users (id, drep_id, is_drep, created_at, last_verified_at) VALUES (?1, ?2, 1, 0, 0)')
+        .bind(userId, drepId)
+        .run();
+    }
+    return { drepId, slug, userId };
+  }
+
+  const postVoteReply = (user: { id: string; roles: string[] }, topicId: string, body: Record<string, unknown>) =>
+    handleCreatePost({ user, topicId, body: { bodyMd: 'Thanks for the vote', ...body } as never, db: db(), rateLimiter: rateLimiter(), now: NOW + 10 });
+
+  const voteRefPost = (postId: string) =>
+    db()
+      .prepare('SELECT proposer_grant_id, vote_ref_role, vote_ref_key, vote_ref_vote, vote_ref_hash, parent_post_id FROM posts WHERE id = ?')
+      .bind(postId)
+      .first<{ proposer_grant_id: string | null; vote_ref_role: string; vote_ref_key: string; vote_ref_vote: string; vote_ref_hash: string | null; parent_post_id: string | null }>();
+
+  const countVoteReplies = async (topicId: string) =>
+    (await db().prepare('SELECT COUNT(*) AS n FROM posts WHERE topic_id = ? AND vote_ref_key IS NOT NULL').bind(topicId).first<{ n: number }>())!.n;
+
+  it('lets the proposer reply, stamps no grant and stores the vote and hash from the target', async () => {
+    const { topicId, actionId } = await governanceThread();
+    const proposer = await seedProposer('vr-proposer-1');
+    const { drepId } = await seedDrepVote(actionId);
+
+    // The client claims a different vote and hash, both are ignored.
+    const res = await postVoteReply(proposer, topicId, { voteRef: { role: 'drep', key: drepId, vote: 'No', hash: 'beef' } });
+    expect(res.status).toBe(201);
+    const row = await voteRefPost((res.json as { postId: string }).postId);
+    expect(row).toEqual({
+      proposer_grant_id: null, vote_ref_role: 'drep', vote_ref_key: drepId, vote_ref_vote: 'Yes', vote_ref_hash: 'cafe', parent_post_id: null,
+    });
+  });
+
+  it('stamps a co-proposer reply with the grant', async () => {
+    const { topicId, actionId } = await governanceThread();
+    await insertGrant({ id: 'vr-grant-1', proposerUserId: 'vr-proposer-x', coUserId: 'vr-co-1', govActionId: actionId });
+    const { drepId } = await seedDrepVote(actionId);
+
+    const res = await postVoteReply({ id: 'vr-co-1', roles: ['co-proposer'] }, topicId, { voteRef: { role: 'drep', key: drepId } });
+    expect(res.status).toBe(201);
+    expect(await voteRefPost((res.json as { postId: string }).postId)).toEqual({
+      proposer_grant_id: 'vr-grant-1', vote_ref_role: 'drep', vote_ref_key: drepId, vote_ref_vote: 'Yes', vote_ref_hash: 'cafe', parent_post_id: null,
+    });
+  });
+
+  it('refuses a plain writer with 403', async () => {
+    const { topicId, actionId } = await governanceThread();
+    const { drepId } = await seedDrepVote(actionId);
+    const res = await postVoteReply(WRITER, topicId, { voteRef: { role: 'drep', key: drepId } });
+    expect(res.status).toBe(403);
+    expect(await countVoteReplies(topicId)).toBe(0);
+  });
+
+  it('refuses a co-proposer whose grant was revoked and leaves the slot free', async () => {
+    const { topicId, actionId } = await governanceThread();
+    // A writer role of their own, so only the vote reply gate can refuse.
+    const co = { id: 'vr-co-revoked', roles: ['drep'] };
+    await insertGrant({ id: 'vr-grant-revoked', proposerUserId: 'vr-proposer-y', coUserId: co.id, govActionId: actionId });
+    const { drepId } = await seedDrepVote(actionId);
+    await revokeGrantRow('vr-grant-revoked');
+
+    const before = await db().prepare('SELECT post_count FROM topics WHERE id = ?').bind(topicId).first<{ post_count: number }>();
+    const res = await postVoteReply(co, topicId, { voteRef: { role: 'drep', key: drepId } });
+    expect(res.status).toBe(403);
+    expect(await countVoteReplies(topicId)).toBe(0);
+    const after = await db().prepare('SELECT post_count FROM topics WHERE id = ?').bind(topicId).first<{ post_count: number }>();
+    expect(after?.post_count).toBe(before?.post_count);
+
+    // The proposer can still take the slot.
+    const proposer = await seedProposer('vr-proposer-after-revoke');
+    expect((await postVoteReply(proposer, topicId, { voteRef: { role: 'drep', key: drepId } })).status).toBe(201);
+  });
+
+  it('gives 400 vote_not_replyable for a pending vote, a vote without a rationale and an unknown voter', async () => {
+    const { topicId, actionId } = await governanceThread();
+    const proposer = await seedProposer('vr-proposer-400');
+    const pending = await seedDrepVote(actionId, { localStatus: 'pending' });
+    const bodiless = await seedDrepVote(actionId, { body: null });
+    for (const key of [pending.drepId, bodiless.drepId, 'drep1nobody']) {
+      const res = await postVoteReply(proposer, topicId, { voteRef: { role: 'drep', key } });
+      expect(res.status).toBe(400);
+      expect((res.json as { error: string }).error).toBe('vote_not_replyable');
+    }
+    expect(await countVoteReplies(topicId)).toBe(0);
+  });
+
+  it('gives 400 vote_not_replyable for a committee ballot that is not counted', async () => {
+    const { topicId, actionId } = await governanceThread();
+    await db().prepare("UPDATE governance_actions SET expiry_epoch = 700, status = 'expired' WHERE id = ?").bind(actionId).run();
+    const cold = '44'.repeat(28);
+    const hot = 'b4'.repeat(28);
+    await db().prepare('DELETE FROM committee_member').run();
+    await db().prepare('DELETE FROM committee_hot_key').run();
+    // The term ended at 650, before the action's boundary at 700.
+    await db()
+      .prepare(
+        `INSERT INTO committee_member (cold_key_hex, version_from, version_to, term_expiration, authorized_from, resigned_at)
+         VALUES (?, 600, NULL, 650, 600, NULL)`,
+      )
+      .bind(cold)
+      .run();
+    await db().prepare('INSERT INTO committee_hot_key (hot_key_hex, cold_key_hex) VALUES (?, ?)').bind(hot, cold).run();
+    await db()
+      .prepare(
+        `INSERT INTO drep_votes (ga_id, voter_role, voter_id, voter_hex, vote, synced_at, meta_hash, local_status, block_time)
+         VALUES (?, 'ConstitutionalCommittee', 'cc_hot1vrended', ?, 'No', 1, NULL, NULL, 150)`,
+      )
+      .bind(actionId, hot)
+      .run();
+    await db()
+      .prepare(
+        `INSERT INTO action_rationale (ga_id, voter_id, body_html, source, anchor_url, status, created_at, fetched_at)
+         VALUES (?, 'cc_hot1vrended', '<p>Ended.</p>', 'onchain', 'https://example.org/r.json', 'ok', 1, 1)`,
+      )
+      .bind(actionId)
+      .run();
+    const proposer = await seedProposer('vr-proposer-cc');
+    const res = await postVoteReply(proposer, topicId, { voteRef: { role: 'cc', key: cold } });
+    expect(res.status).toBe(400);
+    expect((res.json as { error: string }).error).toBe('vote_not_replyable');
+  });
+
+  it('rejects a malformed voteRef, a voteRef with a parent post and a thread without an action', async () => {
+    const { topicId, actionId } = await governanceThread();
+    const proposer = await seedProposer('vr-proposer-bad');
+    const { drepId } = await seedDrepVote(actionId);
+    for (const voteRef of [{ role: 'dao', key: drepId }, { role: 'drep', key: '' }, 'drep', [drepId]]) {
+      expect((await postVoteReply(proposer, topicId, { voteRef })).status).toBe(400);
+    }
+    const parent = await postVoteReply(proposer, topicId, {});
+    expect(parent.status).toBe(201);
+    const withParent = await postVoteReply(proposer, topicId, {
+      voteRef: { role: 'drep', key: drepId }, parentPostId: (parent.json as { postId: string }).postId,
+    });
+    expect(withParent.status).toBe(400);
+    expect(await countVoteReplies(topicId)).toBe(0);
+
+    const { topic } = await createTopic(db(), {
+      categorySlug: 'general', authorId: WRITER.id, title: 'No action here', bodyMd: 'x', bodyHtml: '<p>x</p>', now: NOW, rand: 'vrnoact',
+    });
+    const res = await postVoteReply(proposer, topic.id, { voteRef: { role: 'drep', key: drepId } });
+    expect(res.status).toBe(400);
+    expect((res.json as { error: string }).error).toBe('vote_not_replyable');
+  });
+
+  it('gives 409 vote_reply_taken with the existing post id when the team already replied', async () => {
+    const { topicId, actionId } = await governanceThread();
+    const proposer = await seedProposer('vr-proposer-taken');
+    await insertGrant({ id: 'vr-grant-taken', proposerUserId: proposer.id, coUserId: 'vr-co-taken', govActionId: actionId });
+    const { drepId } = await seedDrepVote(actionId);
+
+    const first = await postVoteReply(proposer, topicId, { voteRef: { role: 'drep', key: drepId } });
+    expect(first.status).toBe(201);
+    const second = await postVoteReply({ id: 'vr-co-taken', roles: ['co-proposer'] }, topicId, { voteRef: { role: 'drep', key: drepId } });
+    expect(second.status).toBe(409);
+    expect(second.json).toEqual({
+      ok: false,
+      error: 'vote_reply_taken',
+      message: 'Your team has already replied to this vote',
+      existingPostId: (first.json as { postId: string }).postId,
+    });
+  });
+
+  it('gives 409 vote_reply_limit once the topic holds ten vote replies', async () => {
+    const { topicId, actionId } = await governanceThread();
+    const proposer = await seedProposer('vr-proposer-limit');
+    for (let i = 0; i < 10; i++) {
+      const { drepId } = await seedDrepVote(actionId, { account: false });
+      const res = await handleCreatePost({
+        user: proposer, topicId, body: { bodyMd: `reply ${i}`, voteRef: { role: 'drep', key: drepId } } as never,
+        db: db(), rateLimiter: rateLimiter(), now: NOW + 100 * i,
+      });
+      expect(res.status).toBe(201);
+    }
+    const { drepId } = await seedDrepVote(actionId, { account: false });
+    const res = await postVoteReply(proposer, topicId, { voteRef: { role: 'drep', key: drepId } });
+    expect(res.status).toBe(409);
+    expect((res.json as { error: string }).error).toBe('vote_reply_limit');
+  });
+
+  it('notifies the voter once with vote_reply, also when the reply mentions them', async () => {
+    const { topicId, actionId } = await governanceThread();
+    const proposer = await seedProposer('vr-proposer-notify');
+    const voter = await seedDrepVote(actionId);
+    // The voter took part in the thread before, so a plain reply would notify them too.
+    expect((await handleCreatePost({
+      user: { id: voter.userId!, roles: ['drep'] }, topicId, body: { bodyMd: 'my earlier post' }, db: db(), rateLimiter: rateLimiter(), now: NOW + 1,
+    })).status).toBe(201);
+    // Another participant, mentioned in the reply.
+    const other = await seedDrepVote(actionId, { body: null });
+    expect((await handleCreatePost({
+      user: { id: other.userId!, roles: ['drep'] }, topicId, body: { bodyMd: 'another post' }, db: db(), rateLimiter: rateLimiter(), now: NOW + 2,
+    })).status).toBe(201);
+
+    const res = await postVoteReply(proposer, topicId, {
+      bodyMd: `Thanks @${voter.slug} and @${other.slug}`, voteRef: { role: 'drep', key: voter.drepId },
+    });
+    expect(res.status).toBe(201);
+    const postId = (res.json as { postId: string }).postId;
+
+    const voterRows = (await getNotificationsPage(db(), voter.userId!, 10)).filter((n) => n.post_id === postId);
+    expect(voterRows.map((n) => n.type)).toEqual(['vote_reply']);
+    expect(voterRows[0].actor_id).toBe(proposer.id);
+    const otherRows = (await getNotificationsPage(db(), other.userId!, 10)).filter((n) => n.post_id === postId);
+    expect(otherRows.map((n) => n.type)).toEqual(['mention']);
+  });
+
+  it('sends no vote_reply when the voter has no account', async () => {
+    const { topicId, actionId } = await governanceThread();
+    const proposer = await seedProposer('vr-proposer-noacct');
+    const voter = await seedDrepVote(actionId, { account: false });
+    const res = await postVoteReply(proposer, topicId, { voteRef: { role: 'drep', key: voter.drepId } });
+    expect(res.status).toBe(201);
+    const n = await db().prepare("SELECT COUNT(*) AS n FROM notifications WHERE type = 'vote_reply' AND post_id = ?")
+      .bind((res.json as { postId: string }).postId).first<{ n: number }>();
+    expect(n?.n).toBe(0);
+  });
+});
