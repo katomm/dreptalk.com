@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { coProposerRoles, withCoProposerRole, isWriter, isModerator, CO_PROPOSER_ROLE, roleLabels, rolesFromUser, normalizeSessionRoles } from './roles.js';
+import { coProposerRoles, withCoProposerRole, withDraftAuthorRole, isWriter, isModerator, CO_PROPOSER_ROLE, DRAFT_AUTHOR_ROLE, roleLabels, rolesFromUser, normalizeSessionRoles } from './roles.js';
 
 describe('isWriter', () => {
   it('is true for each on-chain writer role', () => {
@@ -103,5 +103,21 @@ describe('co-proposer role', () => {
     expect(coProposerRoles(none, null)).toEqual(['co-proposer']);
     expect(coProposerRoles({ ...none, is_drep: true }, 'moderator')).toEqual(['drep', 'co-proposer', 'moderator']);
     expect(withCoProposerRole([])).toEqual(['co-proposer']);
+  });
+});
+
+describe('draft-author role', () => {
+  it('has the draft-author constant and label', () => {
+    expect(DRAFT_AUTHOR_ROLE).toBe('draft-author');
+    expect(roleLabels(['draft-author'])).toEqual(['Draft author']);
+  });
+
+  it('is not a writer role', () => {
+    expect(isWriter(['draft-author'])).toBe(false);
+  });
+
+  it('withDraftAuthorRole drops member and adds draft-author', () => {
+    expect(withDraftAuthorRole(['member'])).toEqual(['draft-author']);
+    expect(withDraftAuthorRole(withCoProposerRole([]))).toEqual(['co-proposer', 'draft-author']);
   });
 });

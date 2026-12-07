@@ -8,6 +8,9 @@ export const WRITER_ROLES = ['drep', 'spo', 'cc', 'proposer'] as const;
 /** Session role of a user who acts under a per-action co-proposer grant. Not a writer role. */
 export const CO_PROPOSER_ROLE = 'co-proposer';
 
+/** Session role of a user who may open drafts they were invited to. Not a writer role. */
+export const DRAFT_AUTHOR_ROLE = 'draft-author';
+
 /**
  * Narrow session role of a key DRep whose registration is retired or inactive but whose key sits
  * in the policy of an active DRep group. It lets the key sign group actions and nothing else.
@@ -39,6 +42,7 @@ const ROLE_DISPLAY: Record<string, string> = {
   cc: 'CC',
   proposer: 'Proposer',
   'co-proposer': 'Co-proposer',
+  'draft-author': 'Draft author',
   'group-signer': 'Group signer',
   admin: 'Admin',
   moderator: 'Moderator',
@@ -47,7 +51,7 @@ const ROLE_DISPLAY: Record<string, string> = {
 
 // Badge priority: the governance identity role comes first (it answers "who you
 // are"), then moderation privileges, then the plain member fallback.
-export const ROLE_PRIORITY = ['drep', 'spo', 'cc', 'proposer', 'co-proposer', 'group-signer', 'admin', 'moderator', 'member'] as const;
+export const ROLE_PRIORITY = ['drep', 'spo', 'cc', 'proposer', 'co-proposer', 'draft-author', 'group-signer', 'admin', 'moderator', 'member'] as const;
 
 /**
  * Display labels for the roles a session holds, in priority order. Unknown role
@@ -100,6 +104,14 @@ export function rolesFromUser(
  */
 export function withCoProposerRole(roles: readonly string[]): string[] {
   return normalizeSessionRoles([...roles.filter((r) => r !== 'member'), CO_PROPOSER_ROLE]);
+}
+
+/**
+ * Adds the draft-author role to a session role list: drops the placeholder
+ * member role and normalizes. An empty list yields just the draft-author role.
+ */
+export function withDraftAuthorRole(roles: readonly string[]): string[] {
+  return normalizeSessionRoles([...roles.filter((r) => r !== 'member'), DRAFT_AUTHOR_ROLE]);
 }
 
 /**
