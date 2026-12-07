@@ -1307,7 +1307,7 @@ describe('per-write co-proposer mandates', () => {
     expect(topic?.proposer_grant_id).toBeNull();
   });
 
-  it("a writer's stale 'invite' choice writes as themselves, never under a grant", async () => {
+  it("a writer's stale 'invite' choice counts as 'self' and stamps no grant", async () => {
     await insertGrant({ id: 'm-stale-invite', proposerUserId: 'p1', coUserId: 'm-stale-invite-writer' });
     const writer = { id: 'm-stale-invite-writer', roles: ['drep', 'co-proposer'] };
     const res = await topicIn(writer, { categorySlug: 'proposal-drafts', actAs: 'invite' });

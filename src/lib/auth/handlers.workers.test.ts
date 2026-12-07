@@ -1597,6 +1597,34 @@ describe('handleVerify: draft-author role from draft invites', () => {
     expect(session?.drepId).toBeNull();
   });
 
+  it('proposer door with only a draft invite keeps a moderator key its moderator role', async () => {
+    const now = 1_700_000_000;
+    await env.DB.prepare(
+      `INSERT INTO users (id, stake_addr, drep_id, is_drep, is_proposer, is_spo, is_cc, role, status, created_at, last_verified_at)
+       VALUES (?1, ?1, 'drep1-stale-mod', 1, 0, 1, 1, 'drep', 'active', ?2, ?2)`,
+    ).bind(DELEGATOR_STAKE_ADDR, now).run();
+    await giveDraftInvite(DELEGATOR_STAKE_ADDR, DELEGATOR_STAKE_ADDR, { nowSec: now });
+    const payload = stakeVector.payloadUtf8;
+    const result = await handleVerify(
+      {
+        body: { payload, signatureHex: stakeVector.signatureHex, keyHex: stakeVector.keyHex, role: 'proposer' },
+        sessionKv: env.SESSIONS,
+        db: env.DB,
+        koios: koiosRejectAll(),
+        network: 'preprod',
+        now: now + 100,
+        secure: false,
+      },
+      { consumeNonce: makeSingleUseNonceOverride(payload), getModeratorRole: () => 'moderator' },
+    );
+    expect(result.status).toBe(200);
+    const session = await sessionOf(result, now + 100);
+    expect(session?.roles).toContain('moderator');
+    expect(session?.roles).toContain('draft-author');
+    for (const stale of ['drep', 'spo', 'cc']) expect(session?.roles).not.toContain(stale);
+    expect(session?.drepId).toBeNull();
+  });
+
   it('proposer door stays 401 when every invite is revoked', async () => {
     const now = 1_700_000_000;
     await ensureStakeUser(DELEGATOR_STAKE_ADDR, now);
