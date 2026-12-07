@@ -34,6 +34,10 @@ import { announceLatestEdition } from '../../db/reviewAnnouncements.js';
 import { syncSurveys, type SurveysTessera } from '../../surveys/sync.js';
 import { drepGroupsAvailable } from '../../groups/gate.js';
 import { runDrepGroupsPhase, toPhaseResult } from '../../groups/phase.js';
+import { ADDENDUMS_QUERY_SHARE } from '../../addendums/constants.js';
+import { addendumsAvailable } from '../../addendums/gate.js';
+import { syncAddendums } from '../../addendums/sync.js';
+import { allowance } from '../queryBudget.js';
 import type { QueryMeter } from '../queryBudget.js';
 import type { CoreSyncContext, GovSyncKoios } from './context.js';
 import type { SyncPhaseDef } from './registry.js';
@@ -79,10 +83,12 @@ export interface GovernanceSyncState {
    * predicate before the first phase runs.
    */
   mirrorHealthy: boolean;
+  /** False until CIP-0185 addendum chain discovery completes cleanly. */
+  addendumsHealthy: boolean;
 }
 
 export function initialGovernanceSyncState(): GovernanceSyncState {
-  return { mirrorHealthy: false };
+  return { mirrorHealthy: false, addendumsHealthy: false };
 }
 
 // Per-run tally budget: each run tallies at most this many (stale-first), paced
@@ -227,6 +233,26 @@ export const governancePhases: readonly SyncPhaseDef<GovernanceSyncContext>[] = 
     },
   },
   {
+    name: 'addendums',
+    when: (ctx) => addendumsAvailable(ctx.cfg.network),
+    run: async (ctx) => {
+      const res = await syncAddendums({
+        db: ctx.db,
+        koios: ctx.koios,
+        network: ctx.cfg.network,
+        now: Math.floor(ctx.now / 1000),
+        gateway: ctx.gateway,
+        budget: allowance(ctx.meter, ADDENDUMS_QUERY_SHARE),
+      });
+      if (res.healthy) ctx.state.addendumsHealthy = true;
+      console.log(
+        `[addendums] healthy=${res.healthy} anchors=${res.anchorsDiscovered} fetched=${res.addendumsFetched}` +
+          ` authors=${res.authorSetsResolved} evaluated=${res.evaluated}`,
+      );
+      return { items: res.anchorsDiscovered + res.addendumsFetched + res.evaluated };
+    },
+  },
+  {
     // Unpin InfoAction metadata documents that no governance action anchored:
     // abandoned submissions, and anything pinned to abuse the submit endpoint.
     // After 'metadata' so a document confirmed this run is never a candidate.
@@ -257,6 +283,8 @@ export const governancePhases: readonly SyncPhaseDef<GovernanceSyncContext>[] = 
         anchoredElsewhere: (hashes) => gc.otherNetworkKoios.anchoredHashes(hashes),
         now: Math.floor(ctx.now / 1000),
         limit: PIN_GC_LIMIT,
+        excludeKinds:
+          addendumsAvailable(ctx.cfg.network) && !ctx.state.addendumsHealthy ? ['cip185'] : undefined,
       });
       console.log(
         `[pin-gc] scanned=${res.scanned} deleted=${res.deleted} failed=${res.failed} foreign=${res.foreign}` +
