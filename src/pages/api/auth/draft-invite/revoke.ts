@@ -14,8 +14,8 @@ export const prerender = false;
 const USER_RATE_MAX = 10;
 const IP_RATE_MAX = 20;
 const RATE_WINDOW_SEC = 600;
-// Invite ids are crypto.randomUUID() output (36 chars); the cap is generous
-// headroom, not a tight fit to the real length.
+// Invite ids are crypto.randomUUID() output (36 chars). The cap leaves
+// generous headroom above that length.
 const MAX_INVITE_ID_LEN = 100;
 
 export const POST: APIRoute = async ({ request, locals }) => {

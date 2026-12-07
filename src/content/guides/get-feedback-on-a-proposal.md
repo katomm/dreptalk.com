@@ -11,7 +11,7 @@ faqs:
   - q: "Who can open a proposal draft?"
     a: "Any signed-in DRep, SPO, Constitutional Committee member, proposer or co-proposer, and anyone holding a valid draft invite. Everyone can read drafts."
   - q: "I have no governance role. Can I still open a draft?"
-    a: "Yes, if a DRep, SPO, Constitutional Committee member or proposer sends you a single-use invite link. After you redeem it with your own wallet you have 30 days to open one draft. An invite means the inviter let this person open a draft, not that they support it."
+    a: "Yes, if a DRep, SPO, Constitutional Committee member or proposer sends you a single-use invite link. After you redeem it with your own wallet you have 30 days to open one draft. An invite only means the inviter let this person open a draft. It says nothing about whether they support the proposal."
   - q: "How do I connect my draft to the governance action?"
     a: "Put the draft thread's link into `body.references` of your action's metadata. DRepTalk connects both threads once the action is on-chain."
   - q: "What happens to the draft once it is connected?"
@@ -59,8 +59,8 @@ it over a private channel, because whoever opens it first can use it.
 3. The draft shows **Invited by** with the inviter's role and name, so readers
    know who let you in.
 
-An invite means the inviter let this person open a draft, not that they support
-it. The inviter can withdraw the invite at any time. After that you cannot write
+An invite only means the inviter let this person open a draft. It says nothing
+about whether they support the proposal. The inviter can withdraw the invite at any time. After that you cannot write
 in the draft anymore, but it stays readable and shows that the invite was
 withdrawn. Once your action is on-chain, linking works like it does for any
 other draft.
