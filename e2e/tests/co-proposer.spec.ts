@@ -83,9 +83,10 @@ async function postReply(
   );
 }
 
-// The four tests are one story told by two people, each with their own wallet
+// The tests are one story told by two people, each with their own wallet
 // and browser context, so they run in order and share the invite link and C's
-// session through these variables.
+// session through these variables. The vote reply tests expect a fresh
+// `npm run db:seed:e2e`, since a vote slot stays used once a reply exists.
 test.describe.configure({ mode: 'serial' });
 test.use({ viewport: { width: 1280, height: 900 } });
 

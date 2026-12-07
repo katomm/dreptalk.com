@@ -103,7 +103,7 @@ The button opens the Discussion composer in vote-reply mode. A collapsed "Show r
 
 The reply is a normal top-level post in the discussion. Above your text it carries a reference card with the voter, the vote badge, a short excerpt of the rationale and a "Read rationale" link. If the voter also posted the rationale in the thread, the card adds "Also posted in this thread". When the voter later changes their vote or their rationale, the card says so, so readers know your reply was written against an earlier version.
 
-**One reply per vote.** The whole proposer team shares one reply for each vote. You can edit it later, but you cannot delete it. If the conversation continues, follow up in the thread under your reply.
+**One reply per vote.** The whole proposer team shares one reply for each vote. You can edit it later (a co-proposer only while their mandate is active), but you cannot delete it. If the conversation continues, follow up in the thread under your reply.
 
 **Ten replies per action.** Each action allows up to 10 vote replies from the team, and the Votes tab shows "N of 10 vote replies used". At 10 the buttons go away. The limit is there so a reply stays a considered answer to a particular voter instead of a reaction to every vote. Pick the votes where an answer helps most, and when several voters raise the same point, answer it once in a post in the thread instead.
 
