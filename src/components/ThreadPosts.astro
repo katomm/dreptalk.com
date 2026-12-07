@@ -17,6 +17,7 @@ import { PROPOSAL_DRAFTS_CATEGORY_SLUG } from '../../config/categories.js';
 import { DRAFT_FOLD_CHARS, plainTextLength } from '@/lib/forum/postLimits.js';
 import type { MandateBadge } from '@/lib/forum/mandate.js';
 import type { ComposerMandate } from '@/lib/forum/writeMandate.js';
+import type { DraftInviteBadge } from '@/lib/forum/draftInviteBadge.js';
 import { threadPageUrl } from '@/lib/forum/paging.js';
 
 interface Props {
@@ -48,6 +49,8 @@ interface Props {
   composerMandate?: ComposerMandate;
   /** The viewer opened this draft under their own invite: their unstamped posts stay editable. */
   viewerInviteAuthor?: boolean;
+  /** Who invited the author of this draft, shown on the opening post. */
+  inviteBadge?: DraftInviteBadge | null;
 }
 
 const {
@@ -69,6 +72,7 @@ const {
   citablePostIds,
   composerMandate,
   viewerInviteAuthor = false,
+  inviteBadge = null,
 } = Astro.props;
 
 // Each post carries its own persisted proposer_grant_id (stamped at write
@@ -165,6 +169,7 @@ const participantSlugs = [
           mandate={mandateFor(post)}
           stampedGrantActive={grantActiveFor(post)}
           inviteAuthor={viewerInviteAuthor}
+          inviteBadge={isOpening ? inviteBadge : null}
           citable={citablePostIds.has(post.id)}
           foldable={isOpening && topic.category_slug === PROPOSAL_DRAFTS_CATEGORY_SLUG && plainTextLength(post.body_html) > DRAFT_FOLD_CHARS}
         />

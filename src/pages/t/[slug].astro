@@ -90,6 +90,7 @@ import { loadMandatesWithGrants, type MandateBadge } from '@/lib/forum/mandate.j
 import { mayEditRow } from '@/lib/forum/editPolicy.js';
 import { composerMandate } from '@/lib/forum/writeMandate.js';
 import { mayWriteInInviteTopic } from '@/lib/forum/inviteAuthority.js';
+import { loadDraftInviteBadge } from '@/lib/forum/draftInviteBadge.js';
 import { canEditTitle as titleEditable } from '@/lib/forum/postVisibility.js';
 import { AVATAR_SIZE } from '@/lib/forum/avatarSizes.js';
 import { isWriter, isModerator } from '@/lib/auth/roles.js';
@@ -186,7 +187,7 @@ const tab = parseGaTab(Astro.url.searchParams.get('tab'));
 // round two needs the thread page and the governance action. Inside a round, a
 // read that depends on another read chains onto that read's promise instead of
 // waiting for the whole round. All read from D1 ("as of").
-const [thread, citablePostIds, relatedTopicRows, viewerComposerMandate, govAction, surveyRow, draftLinked, viewerDrepId, viewerInviteAuthor] =
+const [thread, citablePostIds, relatedTopicRows, viewerComposerMandate, govAction, surveyRow, draftLinked, viewerDrepId, viewerInviteAuthor, inviteBadge] =
   await Promise.all([
     topic && db
       ? getThreadPage(db, topic.id, { limit: PAGE_SIZE, offset })
@@ -220,6 +221,9 @@ const [thread, citablePostIds, relatedTopicRows, viewerComposerMandate, govActio
     db && user && topic && isDraftTopic && !viewerIsWriter && topic.draft_invite_id
       ? mayWriteInInviteTopic(db, user.id, topic)
       : Promise.resolve(false),
+    // Proposal Drafts: who invited the author, shown to everyone. Only drafts
+    // opened under an invite carry one.
+    db && topic && isDraftTopic && topic.draft_invite_id ? loadDraftInviteBadge(db, topic.id) : Promise.resolve(null),
   ]);
 
 // A page past the last one (a stale link after deletions, a typed number) goes
@@ -517,6 +521,9 @@ const viewerIsDraftAuthor =
   topic.author_id === user.id &&
   mayEditRow(topic.proposer_grant_id, true, !!topic.proposer_grant_id && viewerActiveGrantIds.has(topic.proposer_grant_id));
 const viewerCanUnlink = viewerIsDraftAuthor || (!!user && isModerator(user.roles));
+// Withdrawing the invite is for the inviter and moderators, while it is live.
+const viewerCanWithdrawInvite =
+  !!inviteBadge?.canWithdraw && !!user && (user.id === inviteBadge.inviterUserId || isModerator(user.roles));
 
 const { flaggedPostIds, reactions: viewerReactions } = round2.viewerPostState;
 
@@ -1196,6 +1203,7 @@ const ogImage = topic ? `/og/t/${topic.slug}.png?v=${ogVersion}` : undefined;
           citablePostIds={citablePostIds}
           composerMandate={viewerComposerMandate}
           viewerInviteAuthor={viewerInviteAuthor}
+          inviteBadge={inviteBadge}
         />
         {!surveyRow && !isDraftTopic && <ThreadMap variant="rail" />}
         {relatedTopics.length > 0 && !isDraftTopic && (
@@ -1219,6 +1227,8 @@ const ogImage = topic ? `/og/t/${topic.slug}.png?v=${ogVersion}` : undefined;
             linked={draftLinked}
             viewerIsAuthor={viewerIsDraftAuthor}
             viewerCanUnlink={viewerCanUnlink}
+            inviteBadge={inviteBadge}
+            viewerCanWithdrawInvite={viewerCanWithdrawInvite}
             createdAt={topic.created_at}
             related={relatedTopics}
             categorySlug={topic.category_slug}
