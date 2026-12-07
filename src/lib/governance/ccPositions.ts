@@ -1,4 +1,5 @@
-// Assembles the CC vote breakdown rows for one action. Pure, no I/O. Eligible
+// Assembles the CC vote breakdown rows for one action. The builders are pure,
+// loadCcPositions does the reads for them. Eligible
 // members are those counted at the action's committee boundary (the same set
 // the CC tally resolves, see committeeBoundaryForAction), so breakdown and tally
 // never disagree. Votes are
@@ -6,10 +7,15 @@
 // DReps: the caller renders them directly (identicon + name), never through
 // voterDescriptor/AuthorIdentity/drepPath. Ballots of credentials the boundary does
 // not count come from buildUncountedCcPositions, a separate list the tally never sees.
-import { activeCommitteeMembersAtBoundary, committeeStanding, versionCovers, type CommitteeMemberTerm } from '../koios/committeeTimeline.js';
+import { activeCommitteeMembersAtBoundary, committeeBoundaryForAction, committeeStanding, versionCovers, type CommitteeMemberTerm } from '../koios/committeeTimeline.js';
 import { finalCcVoteByMember } from '../koios/corrections.js';
-import type { CcVoteRow } from '../db/committee.js';
-import type { CcNameIndex } from './ccNames.js';
+import { getActionCcVoteRows, getCommitteeTimeline, type CcVoteRow } from '../db/committee.js';
+import { getActionRationaleStatuses } from '../db/actionRationale.js';
+import { getAllCcMemberNames } from '../db/ccMemberName.js';
+import { getProtocolParams } from '../db/protocolParams.js';
+import type { GovernanceAction } from '../db/governance.js';
+import { buildCcNameIndex, type CcNameIndex } from './ccNames.js';
+import { isCcEligible } from './view.js';
 import { parseInternalVote, type CcInternalVote } from './ccInternalVote.js';
 
 export interface CcPositionRow {
@@ -168,4 +174,32 @@ export function buildUncountedCcPositions(input: {
   const label = (r: CcUncountedRow) => (r.displayName ?? r.coldKeyHex ?? r.hotKeyHex).toLowerCase();
   rows.sort((a, b) => VOTE_ORDER[a.vote] - VOTE_ORDER[b.vote] || label(a).localeCompare(label(b)) || a.voterId.localeCompare(b.voterId));
   return rows;
+}
+
+/**
+ * Both committee lists of one action as the Votes tab shows them: the members
+ * counted at the action's committee boundary, then the ballots that boundary
+ * does not count. Empty for an action type the committee does not vote on, or
+ * when the timeline or the current epoch cannot place the boundary.
+ */
+export async function loadCcPositions(
+  db: D1Database,
+  ga: GovernanceAction,
+): Promise<{ ccRows: CcPositionRow[]; ccUncounted: CcUncountedRow[] }> {
+  if (!isCcEligible(ga.type)) return { ccRows: [], ccUncounted: [] };
+  const [{ members, hotToCold }, params, votes, nameRows, rationales] = await Promise.all([
+    getCommitteeTimeline(db),
+    getProtocolParams(db),
+    getActionCcVoteRows(db, ga.id),
+    getAllCcMemberNames(db),
+    getActionRationaleStatuses(db, ga.id),
+  ]);
+  const currentEpoch = params?.epoch ?? null;
+  const epoch = committeeBoundaryForAction(ga, currentEpoch);
+  if (members.length === 0 || epoch == null) return { ccRows: [], ccUncounted: [] };
+  const nameIndex = buildCcNameIndex(nameRows, hotToCold);
+  return {
+    ccRows: buildCcPositions({ members, hotToCold, votes, epoch, currentEpoch, nameIndex, rationales }),
+    ccUncounted: buildUncountedCcPositions({ members, hotToCold, votes, epoch, nameIndex, rationales }),
+  };
 }
