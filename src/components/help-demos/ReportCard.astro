@@ -1,0 +1,23 @@
+---
+// Help demo: the governance record card of a fictional DRep. Made-up numbers
+// on purpose, so the guide does not hold up a real DRep as the example.
+import HelpDemo from './HelpDemo.astro';
+import DrepVotingStats from '@/components/DrepVotingStats.astro';
+---
+
+<HelpDemo
+  panel={false}
+  label="Example: a fictional DRep's governance record card with participation, rationale coverage, vote pattern and vote timing"
+  caption="A fictional DRep. The numbers are made up."
+>
+  <DrepVotingStats
+    compact
+    headingTag="p"
+    breakdown={{ yes: 31, no: 9, abstain: 6, total: 46 }}
+    rationale={{ total: 46, withRationale: 38, without: 8 }}
+    participation={{ eligible: 52, voted: 46 }}
+    changes={{ actionsChanged: 2, totalChanges: 3 }}
+    percentiles={{ participationAheadPct: 71, rationaleAheadPct: 64, cohortSize: 312, rationaleCohortSize: 288 }}
+    timing={{ medianDay: 4, timed: 44, totalVotes: 46 }}
+  />
+</HelpDemo>

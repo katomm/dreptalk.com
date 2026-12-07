@@ -14,6 +14,8 @@ faqs:
 
 Every [DRep profile](/dreps/) carries a governance record card: how much of the governance a DRep has taken part in, whether its votes carry a published rationale, when in a voting window it tends to vote, and how its power and delegator count have moved over time. The card is informational. It describes patterns in a DRep's on-chain record, it does not grade the DRep or rank it against some ideal.
 
+<div data-demo="report-card"></div>
+
 ## Participation and its percentile
 
 Participation counts the eligible actions a DRep voted on. An action is eligible for a DRep once it is concluded and at least one DRep cast a vote on it, counted from the epoch the DRep itself registered onward. Actions decided before a DRep existed are never held against it.

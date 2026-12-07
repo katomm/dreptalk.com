@@ -9,6 +9,8 @@ import ReleaseList from '@/components/ReleaseList.astro';
 import { buildBreadcrumbLd } from '@/lib/jsonld/breadcrumb.js';
 import { buildArticleLd, buildFaqLd } from '@/lib/help/jsonld.js';
 import { splitAtRelated } from '@/lib/help/related.js';
+import { isDemoId, splitAtDemos } from '@/lib/help/demos.js';
+import { DEMOS } from '@/components/help-demos/index.js';
 import { splitInlineCode } from '@/lib/help/inlineCode.js';
 import { ogCardVersion } from '@/lib/og/version.js';
 import { releasesWithFallback } from '@/lib/github/lastGoodReleases.js';
@@ -37,6 +39,12 @@ const faqLd = buildFaqLd(d.faqs);
 // and its Related list, so the page shows what the FAQ data describes.
 const faqs = d.faqs ?? [];
 const { body, related } = splitAtRelated(entry.rendered?.html ?? '');
+// Demo markers in the guide become live component examples. An unknown id is
+// a bug caught by the guide marker test, so production just leaves it out.
+const segments = splitAtDemos(body);
+for (const s of segments) {
+  if (s.kind === 'demo' && !isDemoId(s.id) && import.meta.env.DEV) throw new Error(`Unknown help demo "${s.id}" in ${entry.id}`);
+}
 ---
 
 <HelpLayout title={`${d.title} - DRepTalk`} description={d.description} crumb={d.cardLabel} heading={d.title} updated={d.updated} glossaryTerms illustration={`/help/${entry.id}.webp`} ogImage={`/og/help/${entry.id}.png?v=${ogCardVersion([d.title, d.description, d.category, d.updated?.getTime()])}`}>
@@ -44,7 +52,12 @@ const { body, related } = splitAtRelated(entry.rendered?.html ?? '');
   <JsonLd data={articleLd} />
   {faqLd && <JsonLd data={faqLd} />}
 
-  <Fragment set:html={body} />
+  {segments.map((s) => {
+    if (s.kind === 'html') return <Fragment set:html={s.html} />;
+    if (!isDemoId(s.id)) return null;
+    const Demo = DEMOS[s.id];
+    return <Demo />;
+  })}
   {faqs.length > 0 && (
     <>
       <h2 id="frequently-asked-questions">Frequently asked questions</h2>

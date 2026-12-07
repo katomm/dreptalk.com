@@ -33,6 +33,8 @@ badge and how many participants have earned it.
 - **Hidden badges.** A few badges only reveal their name and criterion
   when earned. They show up as ??? cards until then.
 
+<div data-demo="badge-tiers"></div>
+
 Awards are recalculated about once an hour from synced on-chain data, so a fresh
 vote can take a little while to show up. Deleted or hidden forum posts never count
 toward badges, and neither do vote rationales cross-posted into a discussion,

@@ -1,0 +1,21 @@
+---
+// Governance action status pill (Active, Enacted, Expired ...). Shared by the
+// action rows, the treasury recipient history and the help status demo.
+import { statusBadge } from '@/lib/governance/view.js';
+
+interface Props {
+  status: string;
+}
+
+const badge = statusBadge(Astro.props.status);
+---
+
+<span class={`status-pill status-pill--${badge.tone}`}>{badge.label}</span>
+
+<style>
+  .status-pill { white-space: nowrap; font-size: 0.625rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; padding: 2px 7px; border-radius: 999px; }
+  .status-pill--active { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+  .status-pill--positive { background: color-mix(in srgb, var(--c-pos) 14%, transparent); color: var(--c-pos); }
+  .status-pill--neutral { background: var(--surface-2); color: var(--muted); }
+  .status-pill--negative { background: color-mix(in srgb, var(--c-neg) 14%, transparent); color: var(--c-neg); }
+</style>

@@ -48,6 +48,11 @@ describe('flattenMarkdown', () => {
   it('drops fenced code blocks, including review charts', () => {
     expect(flattenMarkdown('intro\n```chart\ntype: matrix\n```\nafter')).toBe('intro after');
   });
+  it('drops raw HTML tags but keeps image alt text', () => {
+    expect(flattenMarkdown('Intro\n\n<div data-demo="badge-tiers"></div>\n\n<img class="shot" src="/x.webp" alt="The signing page" width="10">\n\nAfter')).toBe(
+      'Intro The signing page After',
+    );
+  });
   it('drops list bullets and table rules but keeps hyphenated words', () => {
     expect(flattenMarkdown('- a well-known item\n\n| A | B |\n|---|---|\n| 1 | 2 |')).toBe('a well-known item A B 1 2');
   });
