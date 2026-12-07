@@ -5,6 +5,7 @@ import Layout from '@/layouts/Layout.astro';
 import JsonLd from '@/components/JsonLd.astro';
 import ActivityFeed from '@/components/ActivityFeed.astro';
 import CategorySidebar from '@/components/CategorySidebar.astro';
+import CategoryChips from '@/components/CategoryChips.astro';
 import { getCategoryStats } from '@/lib/db/forum.js';
 import { loadActivityFeed, parseActivityFilter, type ActivityFilter } from '@/lib/forum/activityFeed.js';
 import { getCategories } from '../../config/categories.js';
@@ -72,32 +73,46 @@ const breadcrumbLd = {
   <div class="discussions-grid">
     <CategorySidebar categories={categories} stats={stats} now={now} />
 
-    <ActivityFeed
-      events={feed.events}
-      now={now}
-      variant="discussions"
-      title="Latest activity"
-      subtitle="Stay up to date with the latest discussions across all categories."
-      tabs={{ active: filter, hrefFor: tabHref }}
-      pagination={{ prevHref, nextHref, page, totalPages }}
-      footer={true}
-    />
+    <div class="discussions-main">
+      <CategoryChips categories={categories} stats={stats} />
+
+      <ActivityFeed
+        events={feed.events}
+        now={now}
+        variant="discussions"
+        title="Latest activity"
+        subtitle="Stay up to date with the latest discussions across all categories."
+        tabs={{ active: filter, hrefFor: tabHref }}
+        pagination={{ prevHref, nextHref, page, totalPages }}
+        footer={true}
+      />
+    </div>
   </div>
 
   <RecentlyActiveCard faces={activeFaces} counts={activeCounts} />
 </Layout>
 
 <style>
+  /* Same breakpoint as the category pages: below 60rem the sidebar gives way
+     to the chip row, so the feed starts right under the heading on a phone. */
   .discussions-grid {
     display: grid;
     grid-template-columns: 1fr;
     gap: 2rem;
     align-items: start;
   }
-  @media (min-width: 820px) {
+  .discussions-main {
+    min-width: 0;
+  }
+  @media (min-width: 60rem) {
     .discussions-grid {
       grid-template-columns: 20rem 1fr;
       gap: 2.5rem;
+    }
+  }
+  @media (max-width: 60rem) {
+    .discussions-grid > :global(.cat-sidebar) {
+      display: none;
     }
   }
 </style>

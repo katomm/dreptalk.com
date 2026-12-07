@@ -6,6 +6,7 @@
 // layout change from having to be made three times and land twice.
 import type { Category } from '../../config/categories.js';
 import CategorySidebar from '@/components/CategorySidebar.astro';
+import CategoryChips from '@/components/CategoryChips.astro';
 import Pager from '@/components/Pager.astro';
 
 interface Props {
@@ -46,13 +47,7 @@ const { category, categories, stats, now, pager } = Astro.props;
 <div class="cat-layout">
   <CategorySidebar categories={categories} stats={stats} selectedSlug={category.slug} now={now} />
   <div class="cat-main">
-    <nav class="cat-chips" aria-label="Categories">
-      {categories.map((c) => (
-        <a class:list={['cat-chip', { 'cat-chip--on': c.slug === category.slug }]} href={`/c/${c.slug}/`}>
-          {c.name}<span>{stats.get(c.slug)?.topicCount ?? 0}</span>
-        </a>
-      ))}
-    </nav>
+    <CategoryChips categories={categories} stats={stats} selectedSlug={category.slug} />
 
     <slot />
 
@@ -96,39 +91,5 @@ const { category, categories, stats, now, pager } = Astro.props;
     .cat-layout > :global(.cat-sidebar) {
       display: none;
     }
-  }
-
-  /* Mobile category chip row: replaces the sidebar (hidden below 60rem) with a
-     horizontal-scroll list of all categories. */
-  .cat-chips {
-    display: none;
-    gap: 0.5rem;
-    overflow-x: auto;
-    padding-bottom: 0.5rem;
-    margin-bottom: 1rem;
-  }
-  @media (max-width: 60rem) {
-    .cat-chips {
-      display: flex;
-    }
-  }
-  .cat-chip {
-    display: inline-flex;
-    gap: 0.35rem;
-    align-items: center;
-    white-space: nowrap;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    border-radius: 999px;
-    padding: 0.4rem 0.75rem;
-    font-size: 0.8125rem;
-    text-decoration: none;
-    color: var(--fg);
-  }
-  .cat-chip--on {
-    background: color-mix(in srgb, var(--accent) 12%, transparent);
-    color: var(--accent);
-    border-color: transparent;
-    font-weight: 600;
   }
 </style>
