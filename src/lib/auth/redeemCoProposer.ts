@@ -21,11 +21,24 @@ import type { CardanoNetwork } from '../config/network.js';
 export interface RedeemCoProposerResult {
   ok: boolean;
   error?: string;
+  /** Where the server says to go next, when it names a place. */
+  next?: string;
 }
 
 interface Deps {
   fetchImpl?: typeof fetch;
 }
+
+/** The challenge and redeem endpoints of one invite kind. */
+export interface InviteRedeemEndpoints {
+  challenge: string;
+  redeem: string;
+}
+
+const CO_PROPOSER_ENDPOINTS: InviteRedeemEndpoints = {
+  challenge: '/api/auth/co-proposer/challenge',
+  redeem: '/api/auth/co-proposer/redeem',
+};
 
 /**
  * Runs the full wallet-sign invite redemption flow against
@@ -35,6 +48,22 @@ interface Deps {
 export async function redeemCoProposerInvite(
   api: WalletApi,
   network: CardanoNetwork,
+  code: string,
+  displayName: string,
+  deps?: Deps,
+): Promise<RedeemCoProposerResult> {
+  return redeemInviteWithWallet(api, network, CO_PROPOSER_ENDPOINTS, code, displayName, deps);
+}
+
+/**
+ * The wallet-sign redemption flow for any invite kind with the same
+ * challenge and redeem contract (co-proposer grants, draft invites). Never
+ * throws, all failures come back as { ok: false, error }.
+ */
+export async function redeemInviteWithWallet(
+  api: WalletApi,
+  network: CardanoNetwork,
+  endpoints: InviteRedeemEndpoints,
   code: string,
   displayName: string,
   deps?: Deps,
@@ -53,7 +82,7 @@ export async function redeemCoProposerInvite(
 
   try {
     // Step 1: get the redeem-challenge payload for this invite code.
-    const challengeRes = await fetchFn('/api/auth/co-proposer/challenge', {
+    const challengeRes = await fetchFn(endpoints.challenge, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ code }),
@@ -74,17 +103,17 @@ export async function redeemCoProposerInvite(
     const { signature, key } = await api.signData(addr, payloadHex);
 
     // Step 3: POST the redeem body.
-    const redeemRes = await fetchFn('/api/auth/co-proposer/redeem', {
+    const redeemRes = await fetchFn(endpoints.redeem, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ code, payload, signatureHex: signature, keyHex: key, displayName }),
     });
-    const data = (await redeemRes.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+    const data = (await redeemRes.json().catch(() => null)) as { ok?: boolean; error?: string; next?: unknown } | null;
 
     if (!redeemRes.ok || !data?.ok) {
       return { ok: false, error: data?.error || `redeem failed (HTTP ${redeemRes.status})` };
     }
-    return { ok: true };
+    return typeof data.next === 'string' ? { ok: true, next: data.next } : { ok: true };
   } catch (err) {
     const detail = walletErrorDetail(err) ?? 'wallet connection or network error';
     return { ok: false, error: detail };

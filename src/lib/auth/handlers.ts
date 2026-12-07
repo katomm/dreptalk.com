@@ -23,7 +23,8 @@ import { upsertUserFromAuth, getUserByStakeAddr, type AuthRole, type User } from
 import { createSession, revokeSession, buildSessionCookie, clearSessionCookie, parseSessionToken } from './session.js';
 import { sessionDeviceLabel } from './deviceLabel.js';
 import { sessionActivityHook } from './sessionActivity.js';
-import { rolesFromUser, coProposerRoles, withCoProposerRole } from './roles.js';
+import { CO_PROPOSER_ROLE, DRAFT_AUTHOR_ROLE, rolesFromUser, withDerivedRole } from './roles.js';
+import { sessionGrantRoles } from './derivedRoles.js';
 import type { CardanoNetwork } from '../config/network.js';
 import { WALLET_NETWORK_MISMATCH } from '../wallet/networkGuard.js';
 import { resolveDelegatorAccount } from './delegatorLogin.js';
@@ -31,7 +32,6 @@ import { ensureFollow, setExpectedDelegation } from '../db/delegatorFollows.js';
 import { normalizeExpectedDrepId } from '../delegation/expectedDrepId.js';
 import { parseSignupRef } from '../analytics/signupRef.js';
 import { resolveFollow } from '../delegation/refresh.js';
-import { hasActiveGrantForCoUser } from '../db/proposerGrants.js';
 import { GROUP_SIGNER_ROLE, isGroupSigner } from './groupSigner.js';
 
 // ---------------------------------------------------------------------------
@@ -331,11 +331,10 @@ async function verifyWalletCip8(
     // Decision A: the delegator door always mints a member-capped session and
     // never a drepId, regardless of the routed account's roles. Writer rights
     // require the writer door, which revalidates on-chain. An active co-proposer
-    // grant adds the co-proposer role, which is not a writer role, so the member
-    // cap still holds.
-    const hasGrant = await hasActiveGrantForCoUser(db, user.id);
+    // grant or a draft invite adds a derived role (co-proposer, draft-author),
+    // neither of which is a writer role, so the member cap still holds.
     const result = mintSessionResult(input, user, null, {
-      roles: hasGrant ? withCoProposerRole([]) : ['member'],
+      roles: await sessionGrantRoles(db, user.id, ['member'], verifiedAt),
       drepId: null,
     });
     // Resolve after minting: deferred via waitUntil when the runtime exposes it
@@ -369,15 +368,28 @@ async function verifyWalletCip8(
     const resolution = await resolveProposer(koios, stakeAddr);
     modRole = getModeratorRole(stakeAddr);
     if (!resolution.isProposer) {
-      // Not an on-chain proposer: an active co-proposer grant still opens a
-      // session, carrying the co-proposer role. Grants are keyed by user id, so
-      // look the account up read-only first: a failed login must write nothing.
+      // Not an on-chain proposer: an active co-proposer grant or a draft invite
+      // still opens a session, carrying the derived role. Both are keyed by user
+      // id, so look the account up read-only first: a failed login must write nothing.
+      // The derived roles are read once, on the existing account's id, which is
+      // the id resolveDelegatorAccount returns for it.
+      const verifiedAt = Math.floor(now ?? Date.now() / 1000);
       const existing = await getUserByStakeAddr(db, stakeAddr);
-      if (existing && (await hasActiveGrantForCoUser(db, existing.id))) {
-        const verifiedAt = Math.floor(now ?? Date.now() / 1000);
+      const derived = existing ? await sessionGrantRoles(db, existing.id, [], verifiedAt) : [];
+      const withDerived = (base: string[]) => derived.reduce(withDerivedRole, base);
+      if (derived.includes(CO_PROPOSER_ROLE)) {
         const user = await resolveDelegatorAccount(db, stakeAddr, verifiedAt);
-        const roles = coProposerRoles(user, modRole);
+        const roles = withDerived(rolesFromUser(user, modRole));
         return mintSessionResult(input, user, modRole, { roles, drepId: user.drep_id });
+      }
+      if (derived.includes(DRAFT_AUTHOR_ROLE)) {
+        // Only the draft invite opens this session, so it is member capped with
+        // no drepId, like the delegator door. Stale writer flags on the users
+        // row never come back without the writer door. A moderator key keeps
+        // its role, the allowlist was checked against the signed address.
+        const user = await resolveDelegatorAccount(db, stakeAddr, verifiedAt);
+        const roles = withDerived(modRole ? [modRole] : ['member']);
+        return mintSessionResult(input, user, modRole, { roles, drepId: null });
       }
       if (!modRole) {
         return { status: 401, json: { ok: false, error: 'not a proposer or moderator' } };
@@ -497,25 +509,21 @@ async function finishLogin(
   const { db, now } = input;
   const { drepId, stakeAddr, poolId, ccCred, grantedRoles, modRole, sessionRoles } = args;
 
+  const nowSec = Math.floor(now ?? Date.now() / 1000);
   const user = await upsertUserFromAuth(db, {
     drepId,
     stakeAddr,
     poolId,
     ccCred,
     roles: grantedRoles,
-    now: Math.floor(now ?? Date.now() / 1000),
+    now: nowSec,
     signupRef: parseSignupRef(input.body.ref),
   });
 
-  const hasGrant = await hasActiveGrantForCoUser(db, user.id);
-  if (sessionRoles) {
-    // The roles come from the override, never from the users row: a former DRep keeps is_drep = 1
-    // there and must not get the drep role back.
-    const roles = hasGrant ? withCoProposerRole(sessionRoles) : sessionRoles;
-    return mintSessionResult(input, user, modRole, { roles, drepId: user.drep_id });
-  }
-  if (!hasGrant) return mintSessionResult(input, user, modRole);
-  const roles = coProposerRoles(user, modRole);
+  // With a sessionRoles override the roles come from it, never from the users row: a former DRep
+  // keeps is_drep = 1 there and must not get the drep role back.
+  const base = sessionRoles ?? rolesFromUser(user, modRole);
+  const roles = await sessionGrantRoles(db, user.id, base, nowSec);
   return mintSessionResult(input, user, modRole, { roles, drepId: user.drep_id });
 }
 

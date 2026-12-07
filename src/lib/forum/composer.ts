@@ -9,7 +9,7 @@ export interface ComposerPayload {
   /** Reply target for mode 'post' (one-level threading). */
   parentPostId?: string;
   /** Proposal Drafts only: whose voice the write speaks with. Omitted when there is no choice. */
-  actAs?: 'self' | { proposerStakeAddr: string };
+  actAs?: 'self' | 'invite' | { proposerStakeAddr: string };
 }
 
 /** A proposer the viewer holds an active grant from, as the composer's picker lists it. */
@@ -23,6 +23,11 @@ export interface MandateOptions {
   proposers: MandateProposer[];
   /** The viewer holds a writer role of their own and may post as themselves. */
   allowSelf: boolean;
+  /**
+   * "<role word> <name>" of the inviter, present when the viewer may write as
+   * themselves under a draft invite. Only sessions without a writer role get it.
+   */
+  inviteLabel?: string;
 }
 
 export interface ComposerResult {

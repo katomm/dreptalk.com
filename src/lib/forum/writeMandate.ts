@@ -10,20 +10,28 @@ import { PROPOSAL_DRAFTS_CATEGORY_SLUG } from '../../../config/categories.js';
 import { getActiveGrantIdForTopic, listActiveGrantsForCoUser } from '../db/proposerGrants.js';
 import { isWriter } from '../auth/roles.js';
 import { proposerName } from './mandate.js';
+import { inviteOfOwnTopic, ownUsedInvite } from './inviteAuthority.js';
+import { inviterLabel } from './draftInviteBadge.js';
+import { loadAuthorIdentity } from './author.js';
+import { getValidActiveInvite, type DraftInvite } from '../db/draftInvites.js';
 import type { MandateOptions, MandateProposer } from './composer.js';
 
-/** Who a Proposal Drafts write speaks for: the writer alone, or one of their proposers. */
-export type ActAs = 'self' | { proposerStakeAddr: string };
+/**
+ * Who a Proposal Drafts write speaks for: the writer alone, one of their
+ * proposers, or (for a session without a writer role) the person alone under a
+ * draft invite.
+ */
+export type ActAs = 'self' | 'invite' | { proposerStakeAddr: string };
 
 export type MandateResult = { grantId: string } | { grantId: null } | { error: 'choose_proposer' };
 
 /**
- * Reads the client's actAs field strictly: exactly 'self', or a plain object
- * holding nothing but a non-empty proposerStakeAddr string. Anything else is
- * treated as absent.
+ * Reads the client's actAs field strictly: exactly 'self' or 'invite', or a
+ * plain object holding nothing but a non-empty proposerStakeAddr string.
+ * Anything else is treated as absent.
  */
 export function parseActAs(raw: unknown): ActAs | undefined {
-  if (raw === 'self') return 'self';
+  if (raw === 'self' || raw === 'invite') return raw;
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined;
   const keys = Object.keys(raw);
   if (keys.length !== 1 || keys[0] !== 'proposerStakeAddr') return undefined;
@@ -32,13 +40,13 @@ export function parseActAs(raw: unknown): ActAs | undefined {
 }
 
 /**
- * The Proposal Drafts choice. 'self' takes no mandate. A proposer choice takes
+ * The Proposal Drafts choice. 'self' and 'invite' take no mandate. A proposer choice takes
  * the oldest active grant of this user from that proposer, else none, so a
  * forged address borrows nothing. Without a choice, grants from exactly one
  * proposer pick its oldest grant and grants from several need a choice.
  */
 async function resolveDraftMandate(db: D1Database, userId: string, actAs: ActAs | undefined): Promise<MandateResult> {
-  if (actAs === 'self') return { grantId: null };
+  if (actAs === 'self' || actAs === 'invite') return { grantId: null };
   // Oldest first, so the first match per proposer is its oldest grant.
   const grants = await listActiveGrantsForCoUser(db, userId);
   if (actAs !== undefined) {
@@ -99,40 +107,80 @@ export async function mandateProposers(
 }
 
 export interface ComposerMandate {
-  /** The viewer's write here would be stamped with a grant, so the composer shows even without a writer role. */
+  /**
+   * The viewer may write here without a writer role: a grant would stamp the
+   * write, or (Proposal Drafts) a draft invite covers it. The composer shows.
+   */
   hasMandate: boolean;
   /** Proposal Drafts only: the picker data when there is a real choice, else undefined. */
   options?: MandateOptions;
+  /** The draft invite is the only authority, so the composer sends actAs 'invite' with no picker. */
+  inviteOnly?: true;
 }
 
 /**
  * What the page needs to decide on the reply or topic composer. In an action
  * thread the grant for that action decides, no picker. In Proposal Drafts a
  * picker is offered only with two or more choices: several proposers, or one
- * proposer plus the viewer's own writer role.
+ * proposer plus the viewer's own writer role or the draft invite this topic
+ * was opened under. Only a session without a writer role uses an invite.
+ *
+ * `topicInvite` is the row of topic.draft_invite_id when the caller already
+ * loads it (any status, any invitee), so it is not read twice. Omitted, the
+ * invite is read here.
  */
 export async function composerMandate(
   db: D1Database,
   user: { id: string; roles: string[] },
-  topic: { id: string; category_slug: string },
+  topic: { id: string; category_slug: string; draft_invite_id: string | null },
+  topicInvite?: Promise<DraftInvite | null>,
 ): Promise<ComposerMandate> {
   if (topic.category_slug !== PROPOSAL_DRAFTS_CATEGORY_SLUG) {
     const mandate = await resolvePostMandate(db, user.id, topic);
     return { hasMandate: 'grantId' in mandate && mandate.grantId !== null };
   }
-  return draftComposerMandate(db, user);
+  const ownInvite = isWriter(user.roles)
+    ? null
+    : topicInvite
+      ? topicInvite.then((invite) => ownUsedInvite(invite, user.id))
+      : inviteOfOwnTopic(db, user.id, topic);
+  const [proposers, invite] = await Promise.all([mandateProposers(db, user.id), ownInvite]);
+  return draftMandate(db, user, proposers, invite);
 }
 
-/** The same decision for the new-topic composer in the Proposal Drafts category. */
+/**
+ * The same decision for the new-topic composer in the Proposal Drafts
+ * category, where a valid active invite counts. `nowSec` is unix seconds.
+ */
 export async function draftComposerMandate(
   db: D1Database,
   user: { id: string; roles: string[] },
+  nowSec: number,
 ): Promise<ComposerMandate> {
-  const proposers = await mandateProposers(db, user.id);
+  const [proposers, invite] = await Promise.all([
+    mandateProposers(db, user.id),
+    isWriter(user.roles) ? null : getValidActiveInvite(db, user.id, nowSec),
+  ]);
+  return draftMandate(db, user, proposers, invite);
+}
+
+/** Shared Proposal Drafts rule. `invite` is only ever set for a session without a writer role. */
+async function draftMandate(
+  db: D1Database,
+  user: { roles: string[] },
+  proposers: MandateProposer[],
+  invite: Pick<DraftInvite, 'inviter_user_id' | 'inviter_role'> | null,
+): Promise<ComposerMandate> {
+  if (proposers.length === 0) {
+    return invite ? { hasMandate: true, inviteOnly: true } : { hasMandate: false, options: undefined };
+  }
   const allowSelf = isWriter(user.roles);
-  const choices = proposers.length + (allowSelf ? 1 : 0);
-  return {
-    hasMandate: proposers.length > 0,
-    options: proposers.length > 0 && choices >= 2 ? { proposers, allowSelf } : undefined,
-  };
+  const choices = proposers.length + (allowSelf ? 1 : 0) + (invite ? 1 : 0);
+  if (choices < 2) return { hasMandate: true, options: undefined };
+  const options: MandateOptions = { proposers, allowSelf };
+  if (invite) {
+    const identity = await loadAuthorIdentity(db, invite.inviter_user_id);
+    options.inviteLabel = inviterLabel(invite.inviter_role, identity.displayName);
+  }
+  return { hasMandate: true, options };
 }

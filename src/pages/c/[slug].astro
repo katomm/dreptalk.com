@@ -23,6 +23,7 @@ import {
   DISCUSSION_SORTS,
   type DiscussionSort,
 } from '@/lib/db/discussions.js';
+import { isWriter } from '@/lib/auth/roles.js';
 import { draftComposerMandate } from '@/lib/forum/writeMandate.js';
 import { getGovernanceActionTopicIdsPage, getGovernanceActionsByTopicIds } from '@/lib/db/governance.js';
 import { getProtocolParams, type ProtocolParams } from '@/lib/db/protocolParams.js';
@@ -229,15 +230,19 @@ if (!notFound) {
 
 const siteOrigin = Astro.site?.origin ?? SITE_ORIGIN;
 
-// Show composer only for authenticated users on discussion (non-governance) categories.
 const user = Astro.locals.user;
-const showComposer = !!user && !!category && isDiscussion(category.slug);
-// Proposal Drafts: the proposer picker, only when the viewer has a real choice.
+// Proposal Drafts: the proposer picker, only when the viewer has a real choice,
+// and for a session without a writer role a valid draft invite.
 const draftMandate = db && user && category?.slug === PROPOSAL_DRAFTS_CATEGORY_SLUG
-  ? await draftComposerMandate(db, user)
+  ? await draftComposerMandate(db, user, Math.floor(Date.now() / 1000))
   : undefined;
 // DReps get a shortcut from the governance overview to their personal voting
 // dashboard (otherwise buried in the account menu). Role check only, no query.
+// Proposal Drafts hint: shown unless the viewer holds a writer role or a valid invite.
+const canWriteDrafts = !!user && (isWriter(user.roles) || !!draftMandate?.hasMandate);
+// Show composer only for authenticated users on discussion (non-governance)
+// categories, and in Proposal Drafts only to a session that may open a draft.
+const showComposer = !!user && !!category && isDiscussion(category.slug) && (!isProposalDraftsCategory || canWriteDrafts);
 const isDrepViewer = user?.roles.includes('drep') ?? false;
 
 const prevPage = page > 1 ? page - 1 : null;
@@ -506,6 +511,12 @@ const breadcrumbLd = {
               <a href="/help/get-feedback-on-a-proposal/">How proposal drafts work</a>.
             </p>
           )}
+          {isProposalDraftsCategory && !canWriteDrafts && (
+            <p class="svy-help">
+              Opening a draft takes a governance role or an invite.{' '}
+              <a href="/help/get-feedback-on-a-proposal/#no-governance-role-yet">No governance role yet?</a>
+            </p>
+          )}
 
           {treasuryOverview && (
             <TreasuryOverview data={treasuryOverview} detailHref="/treasury/" />
@@ -550,7 +561,7 @@ const breadcrumbLd = {
         {showComposer && (
           <section style="margin-top:2.5rem;border-top:1px solid var(--border);padding-top:2rem;">
             <h2 style="margin:0 0 1rem;font-size:1.125rem;">Start a new topic</h2>
-            <Composer client:load mode="topic" categorySlug={category.slug} mandateOptions={draftMandate?.options} />
+            <Composer client:load mode="topic" categorySlug={category.slug} mandateOptions={draftMandate?.options} inviteOnly={draftMandate?.inviteOnly} />
           </section>
         )}
       </Fragment>

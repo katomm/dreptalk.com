@@ -9,6 +9,14 @@ import { maxPostBody } from '@/lib/forum/postLimits.js';
 import MarkdownEditor, { type MarkdownEditorHandle } from '@/components/MarkdownEditor.js';
 
 const SELF_VALUE = 'self';
+const INVITE_VALUE = 'invite';
+
+/** Maps the picker's select value to the actAs field the API expects. */
+function toActAs(value: string): 'self' | 'invite' | { proposerStakeAddr: string } {
+  if (value === SELF_VALUE) return 'self';
+  if (value === INVITE_VALUE) return 'invite';
+  return { proposerStakeAddr: value };
+}
 
 interface ComposerProps {
   mode: 'topic' | 'post';
@@ -18,12 +26,15 @@ interface ComposerProps {
   openingPostId?: string;
   /** Proposal Drafts only. The picker shows when there are two or more choices. */
   mandateOptions?: MandateOptions;
+  /** Proposal Drafts only: the draft invite is the only authority, so every write sends actAs 'invite'. */
+  inviteOnly?: boolean;
   /** Profile slugs of the thread's participants, listed first by the @mention picker. */
   participantSlugs?: string[];
 }
 
-export default function Composer({ mode, categorySlug, topicId, openingPostId, mandateOptions, participantSlugs }: ComposerProps) {
-  const choiceCount = (mandateOptions?.proposers.length ?? 0) + (mandateOptions?.allowSelf ? 1 : 0);
+export default function Composer({ mode, categorySlug, topicId, openingPostId, mandateOptions, inviteOnly, participantSlugs }: ComposerProps) {
+  const choiceCount =
+    (mandateOptions?.proposers.length ?? 0) + (mandateOptions?.allowSelf ? 1 : 0) + (mandateOptions?.inviteLabel ? 1 : 0);
   const showPicker = choiceCount >= 2;
   // Default is the first proposer, the mandate, as the spec asks.
   const [actAsValue, setActAsValue] = useState(mandateOptions?.proposers[0]?.proposerStakeAddr ?? SELF_VALUE);
@@ -136,7 +147,7 @@ export default function Composer({ mode, categorySlug, topicId, openingPostId, m
         topicId,
         bodyMd: bodyMd.trim(),
         parentPostId: replyTo?.postId,
-        actAs: showPicker ? (actAsValue === SELF_VALUE ? 'self' : { proposerStakeAddr: actAsValue }) : undefined,
+        actAs: showPicker ? toActAs(actAsValue) : inviteOnly ? 'invite' : undefined,
       },
     });
 
@@ -337,6 +348,9 @@ export default function Composer({ mode, categorySlug, topicId, openingPostId, m
               </option>
             ))}
             {mandateOptions.allowSelf && <option value={SELF_VALUE}>As yourself</option>}
+            {mandateOptions.inviteLabel && (
+              <option value={INVITE_VALUE}>As yourself, invited by {mandateOptions.inviteLabel}</option>
+            )}
           </select>
         </div>
       )}

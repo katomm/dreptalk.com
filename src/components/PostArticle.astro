@@ -16,6 +16,7 @@ import type { Reaction } from '@/lib/db/postReactions.js';
 import type { AuthorDescriptor } from '@/lib/forum/author.js';
 import { AVATAR_SIZE } from '@/lib/forum/avatarSizes.js';
 import type { MandateBadge } from '@/lib/forum/mandate.js';
+import type { DraftInviteBadge } from '@/lib/forum/draftInviteBadge.js';
 
 interface Props {
   post: Post;
@@ -41,6 +42,10 @@ interface Props {
   mandate?: MandateBadge | null;
   /** The post's stored grant is still active for the viewer (edit rights on a stamped post). */
   stampedGrantActive?: boolean;
+  /** The viewer opened this draft under their own invite (edit rights on an unstamped own post). */
+  inviteAuthor?: boolean;
+  /** Opening post of a draft opened under an invite: shows who invited the author. */
+  inviteBadge?: DraftInviteBadge | null;
   /** Whether this post has an emitted CIP-100 document, i.e. /cite/<id>/ and the
       /cip100/post/<id>.json behind it actually resolve. Drives the Cite
       affordance in PostActions, defaults to false so a caller that forgets to
@@ -52,9 +57,9 @@ interface Props {
   depth?: number;
 }
 
-const { post, author, authorVote, authorHasNotVoted = false, user, flagged, viewerReaction, canReply, now, compact = false, replyTo, topicLocked = false, postNumber, mandate, stampedGrantActive = false, citable = false, foldable = false, depth = 0 } = Astro.props;
+const { post, author, authorVote, authorHasNotVoted = false, user, flagged, viewerReaction, canReply, now, compact = false, replyTo, topicLocked = false, postNumber, mandate, stampedGrantActive = false, inviteAuthor = false, inviteBadge = null, citable = false, foldable = false, depth = 0 } = Astro.props;
 
-const { canSeeContent, canFlag, reactions, isOwnPost, canEdit } = postViewerContext(post, user, !!author.isSystem, stampedGrantActive);
+const { canSeeContent, canFlag, reactions, isOwnPost, canEdit } = postViewerContext(post, user, !!author.isSystem, stampedGrantActive, inviteAuthor);
 
 // A hidden post's version index answers 404 for as long as it is hidden, and
 // the action row still renders for its author and for moderators, so the Cite
@@ -106,6 +111,11 @@ const changedVoteHref = author.drepId ? positionsVoterAnchor(author.drepId) : '?
     )}
     {isVoteRationale && (
       <span class="vr-rationale-badge">Rationale</span>
+    )}
+    {inviteBadge && (
+      <span style="border:1px solid var(--border);border-radius:0.25rem;padding:0.125rem 0.375rem;font-size:0.75rem;">
+        {inviteBadge.href ? <a href={inviteBadge.href}>{inviteBadge.text}</a> : inviteBadge.text}
+      </span>
     )}
     <span>{formatRelativeTime(post.created_at, now)}</span>
     {post.edited_at && canSeeContent && !isVoteRationale && (

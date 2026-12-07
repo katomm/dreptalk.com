@@ -27,6 +27,8 @@ export interface Topic {
   title_edited_at: number | null;
   /** The co-proposer grant active at write time, or null for a personal post. Immutable after write. */
   proposer_grant_id: string | null;
+  /** The draft invite this Proposal Draft was opened under, or null. Immutable after write. */
+  draft_invite_id: string | null;
 }
 
 export interface Post {
@@ -77,6 +79,8 @@ export interface TopicRow {
   created_at: number;
   title_edited_at: number | null;
   proposer_grant_id: string | null;
+  // Optional so rows read without the column (older selects) still map.
+  draft_invite_id?: string | null;
 }
 
 interface PostRow {
@@ -127,6 +131,7 @@ export function rowToTopic(row: TopicRow): Topic {
     created_at: row.created_at,
     title_edited_at: row.title_edited_at,
     proposer_grant_id: row.proposer_grant_id,
+    draft_invite_id: row.draft_invite_id ?? null,
   };
 }
 
@@ -173,12 +178,13 @@ export function slugify(title: string, rand: string): string {
   return `${base}-${rand}`;
 }
 
-/** A precondition the topic and its first post are inserted under. When the
- * fragment matches no row nothing is written and `createTopic` returns null,
- * so a caller claiming a one-thread-per-row slot can lose the claim to a
- * concurrent run and write nothing at all, rather than a thread the claim can
- * no longer take. Statements passed through `batchWith` are not wrapped: they
- * carry their own predicate, which is what makes them the claim. */
+/** A precondition the topic, its first post and its activity event are
+ * inserted under. When the fragment matches no row nothing is written and
+ * `createTopic` returns null, so a caller claiming a one-thread-per-row slot
+ * can lose the claim to a concurrent run and write nothing at all, rather than
+ * a thread the claim can no longer take. Statements passed through `prepend`
+ * or `batchWith` are not wrapped: they carry their own predicate, which is
+ * what makes them the claim. */
 export interface TopicGuard {
   /** A SELECT the whole batch is conditioned on, used as `WHERE EXISTS (...)`. */
   sql: string;
@@ -204,6 +210,14 @@ interface CreateTopicArgs {
   // Extra statements to commit atomically in the same batch as the topic and
   // first post (e.g. a governance_actions row). Receives the new topic id.
   batchWith?: (topicId: string) => D1PreparedStatement[];
+  // Statements that run first in the batch, before the topic insert, so a
+  // guard can see what they wrote (e.g. a claim on a draft invite).
+  prepend?: D1PreparedStatement[];
+  // The new topic's id when the caller needs it before the call (for a
+  // prepended claim or the guard binds). A fresh UUID otherwise.
+  topicId?: string;
+  // The draft invite the topic is opened under, or null/omitted.
+  draftInviteId?: string | null;
   guard?: TopicGuard;
 }
 
@@ -224,25 +238,32 @@ export async function createTopic(
 export async function createTopic(
   db: D1Database,
   args: CreateTopicArgs,
+): Promise<{ topic: Topic; firstPost: Post } | null>;
+export async function createTopic(
+  db: D1Database,
+  args: CreateTopicArgs,
 ): Promise<{ topic: Topic; firstPost: Post } | null> {
   const { categorySlug, authorId, title, bodyMd, bodyHtml, source = 'user', now, rand, batchWith, guard } = args;
   const postedAt = args.postedAt ?? now;
   const proposerGrantId = args.proposerGrantId ?? null;
+  const draftInviteId = args.draftInviteId ?? null;
+  const prepend = args.prepend ?? [];
   const slug = slugify(title, rand);
-  const topicId = crypto.randomUUID();
+  const topicId = args.topicId ?? crypto.randomUUID();
   const postId = crypto.randomUUID();
 
   // `SELECT ... WHERE EXISTS` rather than VALUES so the guard, when there is
-  // one, applies to both inserts. An unguarded SELECT with no FROM yields
-  // exactly one row, so the plain path writes what it always did.
+  // one, applies to every insert (topic, post, event). An unguarded SELECT
+  // with no FROM yields exactly one row, so the plain path writes what it
+  // always did.
   const where = guard ? ` WHERE EXISTS (${guard.sql})` : '';
   const guardBinds = guard ? guard.binds : [];
 
   const insertTopic = db
     .prepare(
       `INSERT INTO topics
-         (id, category_slug, author_id, source, title, slug, post_count, last_post_at, created_at, proposer_grant_id)
-       SELECT ?, ?, ?, ?, ?, ?, 1, ?, ?, ?${where}`,
+         (id, category_slug, author_id, source, title, slug, post_count, last_post_at, created_at, proposer_grant_id, draft_invite_id)
+       SELECT ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?${where}`,
     )
     .bind(
       topicId,
@@ -254,6 +275,7 @@ export async function createTopic(
       postedAt,
       postedAt,
       proposerGrantId,
+      draftInviteId,
       ...guardBinds,
     );
 
@@ -271,12 +293,13 @@ export async function createTopic(
   // from gov sync (it has the on-chain action context), a survey one nothing yet.
   const events =
     source === 'user'
-      ? [activityInsert(db, { type: 'topic_created', topicId, actorId: authorId, createdAt: postedAt })]
+      ? [activityInsert(db, { type: 'topic_created', topicId, actorId: authorId, createdAt: postedAt }, guard)]
       : [];
-  const written = await db.batch([insertTopic, insertPost, ...events, ...extra]);
-  // The batch is one transaction, so a guard that no longer holds left every
-  // statement in it a no-op, this call included.
-  if (guard && (written[0].meta.changes ?? 0) === 0) return null;
+  const written = await db.batch([...prepend, insertTopic, insertPost, ...events, ...extra]);
+  // The guard covers the topic, post and event inserts, so a guard that no
+  // longer holds left all three a no-op. Prepended and batchWith statements
+  // carry their own predicates.
+  if (guard && (written[prepend.length].meta.changes ?? 0) === 0) return null;
 
   // Construct return objects from the known inputs and D1 column defaults;
   // avoids a SELECT round-trip after the batch insert.
@@ -296,6 +319,7 @@ export async function createTopic(
     created_at: postedAt,
     title_edited_at: null,
     proposer_grant_id: proposerGrantId,
+    draft_invite_id: draftInviteId,
   });
 
   const firstPost = rowToPost({
@@ -759,13 +783,18 @@ export interface EditablePost {
   created_at: number;
   source: string | null;
   proposer_grant_id: string | null;
+  /** The draft invite the post's topic was opened under, or null. */
+  draft_invite_id: string | null;
 }
 
 /** Reads a post for an edit, or null when there is no such row. */
 export async function getPostForEdit(db: D1Database, postId: string): Promise<EditablePost | null> {
   return db
     .prepare(
-      'SELECT id, topic_id, author_id, body_md, body_html, hidden, deleted, created_at, source, proposer_grant_id FROM posts WHERE id = ?',
+      `SELECT p.id, p.topic_id, p.author_id, p.body_md, p.body_html, p.hidden, p.deleted, p.created_at, p.source,
+              p.proposer_grant_id, t.draft_invite_id
+         FROM posts p LEFT JOIN topics t ON t.id = p.topic_id
+        WHERE p.id = ?`,
     )
     .bind(postId)
     .first<EditablePost>();
@@ -849,12 +878,13 @@ export interface EditableTopic {
   deleted: number;
   locked: number;
   proposer_grant_id: string | null;
+  draft_invite_id: string | null;
 }
 
 /** Reads a topic for a title edit, or null when there is no such row. */
 export async function getTopicForEdit(db: D1Database, topicId: string): Promise<EditableTopic | null> {
   return db
-    .prepare('SELECT author_id, source, deleted, locked, proposer_grant_id FROM topics WHERE id = ?')
+    .prepare('SELECT author_id, source, deleted, locked, proposer_grant_id, draft_invite_id FROM topics WHERE id = ?')
     .bind(topicId)
     .first<EditableTopic>();
 }

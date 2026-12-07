@@ -4,7 +4,7 @@ description: "How DRepTalk shows who proposed a governance action, and how propo
 cardLabel: "Proposers"
 category: "Understanding governance"
 order: 5
-updated: 2026-11-30
+updated: 2026-12-07
 ---
 
 Every governance action has a proposer, identified on-chain by the reward
@@ -100,7 +100,9 @@ time.
 You can share a draft of your governance action in
 [Proposal Drafts](/c/proposal-drafts/) and collect feedback from DReps first.
 Once the action is on-chain, the draft connects to its thread. See
-[Get feedback on a proposal](/help/get-feedback-on-a-proposal/).
+[Get feedback on a proposal](/help/get-feedback-on-a-proposal/). As a proposer
+you can also [invite someone without a governance role](/help/get-feedback-on-a-proposal/#no-governance-role-yet)
+to open a draft.
 
 ## Related
 

@@ -11,7 +11,7 @@ import Avatar from '@/components/Avatar.astro';
 import DrepPowerSparkline from '@/components/DrepPowerSparkline.astro';
 import DrepVotingStats from '@/components/DrepVotingStats.astro';
 import MyDelegation from '@/components/MyDelegation.astro';
-import { roleLabels, isWriter, CO_PROPOSER_ROLE } from '@/lib/auth/roles';
+import { roleLabels, isWriter, CO_PROPOSER_ROLE, DRAFT_AUTHOR_ROLE } from '@/lib/auth/roles';
 import { runtimeEnv, currentNetwork } from '@/lib/api/response';
 import { resolveNetwork } from '@/lib/config/network';
 import { getSelfDrepId } from '@/lib/db/users';
@@ -38,6 +38,9 @@ import CoProposerMandates from '@/components/CoProposerMandates.astro';
 import ProposerIdentity from '@/components/ProposerIdentity.astro';
 import { requireGrantManager } from '@/lib/auth/coProposerManage';
 import { MAX_GRANTS_PER_ACTION } from '@/lib/auth/coProposerLimits';
+import DraftInvites from '@/components/DraftInvites.tsx';
+import { loadInviterInviteViews, loadNewcomerInviteCard } from '@/lib/db/draftInviteHome';
+import { MAX_OPEN_DRAFT_INVITES } from '@/lib/db/draftInvites';
 import { listMandates, loadProposerActionViews } from '@/lib/db/proposerHome';
 
 const user = Astro.locals.user;
@@ -84,7 +87,10 @@ const proposerHomeLoad =
       })
     : null;
 const mandatesLoad = db && user.roles.includes('co-proposer') ? listMandates(db, user.id) : [];
-const [[account, unreadCount], votableRows, activeFaces, activeCounts, hotTopic, voteBreakdown, rationaleStats, participation, powerSeries, delegationData, drepLink, proposerHome, mandates] =
+const nowSec = Math.floor(nowMs / 1000);
+const draftInvitesLoad = db ? loadInviterInviteViews(db, user.id, nowSec) : [];
+const newcomerCardLoad = db && user.roles.includes(DRAFT_AUTHOR_ROLE) ? loadNewcomerInviteCard(db, user.id, nowSec) : null;
+const [[account, unreadCount], votableRows, activeFaces, activeCounts, hotTopic, voteBreakdown, rationaleStats, participation, powerSeries, delegationData, drepLink, proposerHome, mandates, draftInvites, newcomerCard] =
   await Promise.all([
     loadSessionHeader(Astro.locals, user.id),
     drepId && db ? getVotableActionsForViewer(db, drepId) : [],
@@ -107,6 +113,8 @@ const [[account, unreadCount], votableRows, activeFaces, activeCounts, hotTopic,
       : null,
     proposerHomeLoad,
     mandatesLoad,
+    draftInvitesLoad,
+    newcomerCardLoad,
   ]);
 
 // The "... active in the last 30 days on DRepTalk" label (built from activeCounts).
@@ -131,7 +139,8 @@ const canWrite = isWriter(user.roles);
 // Delegation tracking belongs to delegator sign-ins. A co-proposer account has
 // no tracking row (the grant does not create one), so its note would only
 // advise signing in again to no effect.
-const followsAsDelegator = !canWrite && !user.roles.includes(CO_PROPOSER_ROLE);
+const followsAsDelegator =
+  !canWrite && !user.roles.includes(CO_PROPOSER_ROLE) && !user.roles.includes(DRAFT_AUTHOR_ROLE);
 
 const plural = (n: number, word: string) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
 
@@ -347,6 +356,14 @@ const cards: HomeCard[] = [
     </section>
   )}
 
+  {newcomerCard && (
+    <section class="home-section" aria-labelledby="home-draft-card-label">
+      <p id="home-draft-card-label" class="home-review__label">Your draft invite</p>
+      <p class="home-section__intro">You were invited to write a proposal draft on DRepTalk.</p>
+      <a class="btn btn-primary" href={newcomerCard.href}>{newcomerCard.linkLabel}</a>
+    </section>
+  )}
+
   {(delegationData.view.kind !== 'no-follow' || followsAsDelegator) && (
     <div class="home-note">
       <MyDelegation data={delegationData} now={nowMs} network={network} />
@@ -411,6 +428,14 @@ const cards: HomeCard[] = [
     </section>
   )}
 
+  {/* Below the cards: most role holders invite rarely, so the section stays out of the way. */}
+  {(canWrite || draftInvites.length > 0) && (
+    <section class="home-section home-section--after-grid" aria-labelledby="home-draft-invites-label">
+      <p id="home-draft-invites-label" class="home-review__label">Draft invites</p>
+      <DraftInvites invites={draftInvites} canCreate={canWrite} maxOpen={MAX_OPEN_DRAFT_INVITES} client:load />
+    </section>
+  )}
+
   {latestReview && (
     <section class="home-review" aria-labelledby="home-review-label">
       <p id="home-review-label" class="home-review__label">Latest Governance Review</p>
@@ -441,6 +466,9 @@ const cards: HomeCard[] = [
      review teaser's small uppercase treatment. */
   .home-section {
     margin: 0 0 1.75rem;
+  }
+  .home-section--after-grid {
+    margin: 2rem 0 0;
   }
   .home-section__head {
     display: flex;

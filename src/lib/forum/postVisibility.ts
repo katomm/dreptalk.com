@@ -33,19 +33,25 @@ export interface PostViewerContext {
   /**
    * The viewer may edit this post: their own, not system, not hidden, and
    * either stamped with a grant that is still active for them, or unstamped
-   * and the viewer holds an own writer role.
+   * and the viewer holds an own writer role or writes in this draft under
+   * their own invite.
    */
   canEdit: boolean;
 }
 
-/** The opening-post author may edit the title of their own non-locked user topic. */
+/**
+ * The opening-post author may edit the title of their own non-locked user
+ * topic. inviteAuthor (the viewer opened this draft under their own invite)
+ * counts like a writer role on an unstamped topic.
+ */
 export function canEditTitle(
   topic: { author_id: string; source: string; locked: boolean; proposer_grant_id: string | null },
   user: { id: string; roles: readonly string[] } | null,
   stampedGrantActive: boolean,
+  inviteAuthor = false,
 ): boolean {
   if (!user || topic.source !== 'user' || topic.author_id !== user.id || topic.locked) return false;
-  return mayEditRow(topic.proposer_grant_id, isWriter(user.roles), stampedGrantActive);
+  return mayEditRow(topic.proposer_grant_id, isWriter(user.roles) || inviteAuthor, stampedGrantActive);
 }
 
 /**
@@ -60,12 +66,15 @@ export function canEditTitle(
  *   to the real tally.
  * - canEdit: see mayEditRow. stampedGrantActive says whether the post's
  *   stored grant is active for this viewer, false when the post is unstamped.
+ *   inviteAuthor (the viewer writes in this draft under their own invite)
+ *   counts like a writer role for an unstamped post, and for nothing else.
  */
 export function postViewerContext(
   post: { author_id: string; hidden: boolean; proposer_grant_id?: string | null },
   user: { id: string; roles: readonly string[] } | null,
   authorIsSystem: boolean,
   stampedGrantActive = false,
+  inviteAuthor = false,
 ): PostViewerContext {
   const isOwnPost = !!user && post.author_id === user.id;
   const roles = user?.roles ?? [];
@@ -78,6 +87,6 @@ export function postViewerContext(
       ? 'interactive'
       : 'readonly';
   const canEdit =
-    isOwnPost && !authorIsSystem && !post.hidden && mayEditRow(post.proposer_grant_id, isWriter(roles), stampedGrantActive);
+    isOwnPost && !authorIsSystem && !post.hidden && mayEditRow(post.proposer_grant_id, isWriter(roles) || inviteAuthor, stampedGrantActive);
   return { isOwnPost, canSeeContent, canFlag, reactions, canEdit };
 }

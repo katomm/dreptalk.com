@@ -85,3 +85,37 @@ describe('Composer proposer picker', () => {
     expect('actAs' in sentBody(fetchMock)).toBe(false);
   });
 });
+
+describe('Composer draft invite', () => {
+  const ONE = { proposers: [TWO.proposers[0]], allowSelf: false, inviteLabel: 'DRep Alice' };
+
+  it('Composer shows the picker for one grant plus an invite', () => {
+    render(<Composer mode="topic" categorySlug="proposal-drafts" mandateOptions={ONE} />);
+    const select = screen.getByLabelText('Post as') as unknown as HTMLSelectElement;
+    expect(select.value).toBe('stake1aaa');
+    expect(Array.from(select.options).map((o) => o.text)).toEqual(['Org A', 'As yourself, invited by DRep Alice']);
+  });
+
+  it('sends invite when the invite entry is chosen', async () => {
+    const fetchMock = stubFetch();
+    render(<Composer mode="topic" categorySlug="proposal-drafts" mandateOptions={ONE} />);
+    const select = screen.getByLabelText('Post as') as unknown as HTMLSelectElement;
+    const inviteOption = Array.from(select.options).find((o) => o.text.startsWith('As yourself, invited by'))!;
+    fireEvent.change(select, { target: { value: inviteOption.value } });
+    fireEvent.change(document.getElementById('composer-title') as HTMLInputElement, { target: { value: 'My draft' } });
+    fireEvent.change(document.querySelector('textarea') as HTMLTextAreaElement, { target: { value: 'Body text' } });
+    fireEvent.submit(document.querySelector('form') as HTMLFormElement);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(sentBody(fetchMock).actAs).toBe('invite');
+  });
+
+  it('inviteOnly sends invite without a picker', async () => {
+    const fetchMock = stubFetch();
+    render(<Composer mode="post" topicId="t1" categorySlug="proposal-drafts" inviteOnly />);
+    expect(screen.queryByLabelText('Post as')).toBeNull();
+    fireEvent.change(document.querySelector('textarea') as HTMLTextAreaElement, { target: { value: 'A reply' } });
+    fireEvent.submit(document.querySelector('form') as HTMLFormElement);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(sentBody(fetchMock).actAs).toBe('invite');
+  });
+});
