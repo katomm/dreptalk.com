@@ -10,7 +10,7 @@ import type { CardanoNetwork } from '@/lib/config/network.js';
 import type { GroupProfileInput } from '@/lib/groups/profileDocs.js';
 import { fetchWithTimeout } from '@/lib/http/fetchWithTimeout.js';
 import { h3, JOIN_OPEN_NOTE, JOIN_PERMISSIONED_NOTE, ProgressLine, part } from './groupUi.js';
-import { inviteLoginHref, inviteState } from './inviteState.js';
+import { inviteLoginHref, inviteState, joinLoginHref } from './inviteState.js';
 
 const GroupActionsPanel = lazy(() => import('./GroupActionsPanel.js'));
 
@@ -64,6 +64,8 @@ const INVITE_HEADING = (name: string) => `You are invited to join ${name}`;
 const INVITE_CLOSED = 'This group no longer takes new members.';
 const INVITE_NOT_DREP = 'Only DReps can join groups.';
 const INVITE_LOGIN = 'Log in as a DRep';
+const JOIN_HINT = { open: 'DReps can join this group.', permissioned: 'DReps can request to join this group.' } as const;
+const JOIN_LOGIN = 'Log in as a DRep to join';
 
 export default function GroupActions({ groupId, network, profile = null, groupName, mode, pageStatus }: GroupActionsProps) {
   // The state with the performance clock reading of when it arrived.
@@ -169,9 +171,18 @@ export default function GroupActions({ groupId, network, profile = null, groupNa
       </section>
     );
 
+  // A signed out visitor on an active group learns that DReps can join, the invite box says it already on an invite link.
+  const joinHint =
+    v !== null && !v.signedIn && v.status === 'active' && pageStatus === 'active' && !inviteBox ? (
+      <p className="group-join-hint">
+        {JOIN_HINT[mode]} <a href={joinLoginHref(groupId)}>{JOIN_LOGIN}</a>
+      </p>
+    ) : null;
+
   return (
     <>
       {invitePortal}
+      {joinHint}
       {manage}
     </>
   );
