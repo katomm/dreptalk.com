@@ -74,6 +74,11 @@ describe('parseActAs', () => {
       expect(parseActAs(bad)).toBeUndefined();
     }
   });
+
+  it('parseActAs accepts invite', () => {
+    expect(parseActAs('invite')).toBe('invite');
+    expect(parseActAs('INVITE')).toBeUndefined();
+  });
 });
 
 describe('resolvePostMandate: governance threads', () => {

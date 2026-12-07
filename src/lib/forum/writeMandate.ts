@@ -12,18 +12,22 @@ import { isWriter } from '../auth/roles.js';
 import { proposerName } from './mandate.js';
 import type { MandateOptions, MandateProposer } from './composer.js';
 
-/** Who a Proposal Drafts write speaks for: the writer alone, or one of their proposers. */
-export type ActAs = 'self' | { proposerStakeAddr: string };
+/**
+ * Who a Proposal Drafts write speaks for: the writer alone, one of their
+ * proposers, or (for a session without a writer role) the person alone under a
+ * draft invite.
+ */
+export type ActAs = 'self' | 'invite' | { proposerStakeAddr: string };
 
 export type MandateResult = { grantId: string } | { grantId: null } | { error: 'choose_proposer' };
 
 /**
- * Reads the client's actAs field strictly: exactly 'self', or a plain object
- * holding nothing but a non-empty proposerStakeAddr string. Anything else is
- * treated as absent.
+ * Reads the client's actAs field strictly: exactly 'self' or 'invite', or a
+ * plain object holding nothing but a non-empty proposerStakeAddr string.
+ * Anything else is treated as absent.
  */
 export function parseActAs(raw: unknown): ActAs | undefined {
-  if (raw === 'self') return 'self';
+  if (raw === 'self' || raw === 'invite') return raw;
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined;
   const keys = Object.keys(raw);
   if (keys.length !== 1 || keys[0] !== 'proposerStakeAddr') return undefined;
@@ -32,13 +36,13 @@ export function parseActAs(raw: unknown): ActAs | undefined {
 }
 
 /**
- * The Proposal Drafts choice. 'self' takes no mandate. A proposer choice takes
+ * The Proposal Drafts choice. 'self' and 'invite' take no mandate. A proposer choice takes
  * the oldest active grant of this user from that proposer, else none, so a
  * forged address borrows nothing. Without a choice, grants from exactly one
  * proposer pick its oldest grant and grants from several need a choice.
  */
 async function resolveDraftMandate(db: D1Database, userId: string, actAs: ActAs | undefined): Promise<MandateResult> {
-  if (actAs === 'self') return { grantId: null };
+  if (actAs === 'self' || actAs === 'invite') return { grantId: null };
   // Oldest first, so the first match per proposer is its oldest grant.
   const grants = await listActiveGrantsForCoUser(db, userId);
   if (actAs !== undefined) {

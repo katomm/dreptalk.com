@@ -12,6 +12,7 @@ import { getNotificationsPage } from '../db/notifications.js';
 import { buildInsertGovernanceAction } from '../db/governance.js';
 import { buildDraftLinkStatements } from '../db/draftLinks.js';
 import { DRAFT_OPENING_BODY_MAX, POST_BODY_MAX } from './postLimits.js';
+import { createDraftInvite, redeemDraftInvite, revokeDraftInvite } from '../db/draftInvites.js';
 
 // Stable fake user with a real on-chain writer role (drep). 'writer' is not a
 // real role; posting is gated by isWriter() which only accepts drep/spo/cc/proposer.
@@ -1322,5 +1323,242 @@ describe('per-write co-proposer mandates', () => {
     expect(chosen.status).toBe(201);
     const topic = await getTopicBySlug(db(), (chosen.json as { slug: string }).slug);
     expect(topic?.proposer_grant_id).toBe('m-two-b');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Draft invites: a newcomer without a writer role writes in one draft
+// ---------------------------------------------------------------------------
+
+describe('draft invites', () => {
+  // Invites live in unix seconds, the handlers take the ms NOW.
+  const NOW_SEC = Math.floor(NOW / 1000);
+  let inviteSeq = 0;
+
+  /** Creates and redeems an invite for `inviteeId`, both in seconds, as the real flow does. */
+  async function activeInvite(inviteeId: string) {
+    const n = inviteSeq++;
+    const inviterId = `dinv-inviter-${n}`;
+    const created = await createDraftInvite(db(), {
+      inviterUserId: inviterId, inviterRole: 'drep', inviterStakeAddr: `stake_test1dinviter${n}`, now: NOW_SEC,
+    });
+    expect(created).not.toBeNull();
+    const redeemed = await redeemDraftInvite(db(), {
+      inviteId: created!.inviteId, inviteeUserId: inviteeId, inviteeStakeAddr: `stake_test1dinvitee${n}`,
+      displayName: 'Newcomer', now: NOW_SEC,
+    });
+    expect(redeemed.ok).toBe(true);
+    return { inviteId: created!.inviteId, inviterId };
+  }
+
+  const revoke = (invite: { inviteId: string; inviterId: string }) =>
+    revokeDraftInvite(db(), { inviteId: invite.inviteId, actorUserId: invite.inviterId, isModerator: false, now: NOW_SEC + 1 });
+
+  const inviteRow = (id: string) =>
+    db().prepare('SELECT status, topic_id FROM draft_invites WHERE id = ?').bind(id).first<{ status: string; topic_id: string | null }>();
+
+  const invitee = (id: string, extra: string[] = []) => ({ id, roles: ['member', 'draft-author', ...extra] });
+
+  const openDraft = (
+    user: { id: string; roles: string[] },
+    body: Record<string, unknown> = { actAs: 'invite' },
+    database: D1Database = db(),
+  ) =>
+    handleCreateTopic({
+      user,
+      body: { categorySlug: 'proposal-drafts', title: 'An invited draft', bodyMd: 'draft body', ...body } as never,
+      db: database,
+      rateLimiter: rateLimiter(),
+      now: NOW,
+    });
+
+  const replyIn = (user: { id: string; roles: string[] }, topicId: string, body: Record<string, unknown> = {}) =>
+    handleCreatePost({ user, topicId, body: { bodyMd: 'an invited reply', ...body }, db: db(), rateLimiter: rateLimiter(), now: NOW + 1 });
+
+  const editBody = (user: { id: string; roles: string[] }, postId: string) =>
+    handleEditPost({ user, postId, body: { bodyMd: 'edited body' }, db: db(), rateLimiter: rateLimiter(), now: NOW + 2 });
+
+  const editTitleOf = (user: { id: string; roles: string[] }, topicId: string) =>
+    handleEditTitle({ user, topicId, body: { title: 'A sharper invited title' }, db: db(), rateLimiter: rateLimiter(), now: NOW + 2 });
+
+  const topicOf = async (res: { json: unknown }) => getTopicBySlug(db(), (res.json as { slug: string }).slug);
+
+  const openingPostId = async (topicId: string) =>
+    (await db()
+      .prepare('SELECT id FROM posts WHERE topic_id = ? AND parent_post_id IS NULL ORDER BY created_at, id LIMIT 1')
+      .bind(topicId)
+      .first<{ id: string }>())!.id;
+
+  /** Topics, posts and activity events this user wrote. */
+  async function writesBy(userId: string) {
+    const count = async (sql: string) => (await db().prepare(sql).bind(userId).first<{ n: number }>())!.n;
+    return {
+      topics: await count('SELECT COUNT(*) AS n FROM topics WHERE author_id = ?'),
+      posts: await count('SELECT COUNT(*) AS n FROM posts WHERE author_id = ?'),
+      events: await count('SELECT COUNT(*) AS n FROM activity WHERE actor_id = ?'),
+    };
+  }
+
+  /** A DB whose batch runs `before` first, so it runs between the handler's pre-check and its write. */
+  function beforeBatch(before: () => Promise<unknown>): D1Database {
+    return new Proxy(db(), {
+      get(target, prop) {
+        if (prop === 'batch') {
+          return async (stmts: D1PreparedStatement[]) => {
+            await before();
+            return target.batch(stmts);
+          };
+        }
+        const v = Reflect.get(target, prop);
+        return typeof v === 'function' ? v.bind(target) : v;
+      },
+    }) as D1Database;
+  }
+
+  it('invitee opens a draft with actAs invite', async () => {
+    const user = invitee('dinv-open');
+    const invite = await activeInvite(user.id);
+    const res = await openDraft(user);
+    expect(res.status).toBe(201);
+    const topic = await topicOf(res);
+    expect(topic?.draft_invite_id).toBe(invite.inviteId);
+    expect(topic?.proposer_grant_id).toBeNull();
+    expect(await inviteRow(invite.inviteId)).toEqual({ status: 'used', topic_id: topic!.id });
+  });
+
+  it('invitee without actAs invite gets 403', async () => {
+    const user = invitee('dinv-noact');
+    const invite = await activeInvite(user.id);
+    expect((await openDraft(user, {})).status).toBe(403);
+    expect((await openDraft(user, { actAs: 'self' })).status).toBe(403);
+    expect((await inviteRow(invite.inviteId))?.status).toBe('active');
+    expect((await writesBy(user.id)).topics).toBe(0);
+  });
+
+  it('invitee cannot open a topic in another category', async () => {
+    const user = invitee('dinv-general');
+    const invite = await activeInvite(user.id);
+    expect((await openDraft(user, { actAs: 'invite', categorySlug: 'general' })).status).toBe(403);
+    expect((await inviteRow(invite.inviteId))?.status).toBe('active');
+  });
+
+  it('a member without any invite cannot open a draft with actAs invite', async () => {
+    expect((await openDraft(invitee('dinv-none'))).status).toBe(403);
+  });
+
+  it('second draft from same invite', async () => {
+    const user = invitee('dinv-twice');
+    const invite = await activeInvite(user.id);
+    // Both batches wait until both requests passed their pre-check.
+    let arrived = 0;
+    let release!: () => void;
+    const both = new Promise<void>((r) => (release = r));
+    const barrier = beforeBatch(async () => {
+      arrived += 1;
+      if (arrived === 2) release();
+      await both;
+    });
+    const results = await Promise.all([openDraft(user, undefined, barrier), openDraft(user, undefined, barrier)]);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+    const loser = results.find((r) => r.status === 409)!;
+    expect((loser.json as { error: string }).error).toBe('invite_unavailable');
+    expect(await writesBy(user.id)).toEqual({ topics: 1, posts: 1, events: 1 });
+    const winner = await topicOf(results.find((r) => r.status === 201)!);
+    expect(await inviteRow(invite.inviteId)).toEqual({ status: 'used', topic_id: winner!.id });
+  });
+
+  it('lost claim writes nothing', async () => {
+    const user = invitee('dinv-lost');
+    const invite = await activeInvite(user.id);
+    const res = await openDraft(user, undefined, beforeBatch(() => revoke(invite)));
+    expect(res.status).toBe(409);
+    expect((res.json as { error: string }).error).toBe('invite_unavailable');
+    expect(await writesBy(user.id)).toEqual({ topics: 0, posts: 0, events: 0 });
+  });
+
+  it('revoke racing topic creation', async () => {
+    const user = invitee('dinv-race');
+    const invite = await activeInvite(user.id);
+    const res = await openDraft(user, undefined, beforeBatch(() => revoke(invite)));
+    expect(res.status).toBe(409);
+    const stray = await db().prepare('SELECT COUNT(*) AS n FROM topics WHERE draft_invite_id = ?').bind(invite.inviteId).first<{ n: number }>();
+    expect(stray?.n).toBe(0);
+    // The revoke stands, the losing request did not flip it to used.
+    expect(await inviteRow(invite.inviteId)).toEqual({ status: 'revoked', topic_id: null });
+  });
+
+  it('units: an invite created and redeemed in seconds opens a draft from a handler called in ms', async () => {
+    const user = invitee('dinv-units');
+    const invite = await activeInvite(user.id);
+    const res = await openDraft(user);
+    expect(res.status).toBe(201);
+    expect((await inviteRow(invite.inviteId))?.status).toBe('used');
+  });
+
+  it('writer with invite opens unstamped draft', async () => {
+    const user = { id: 'dinv-writer', roles: ['drep'] };
+    const invite = await activeInvite(user.id);
+    for (const body of [{ actAs: 'self' }, {}, { actAs: 'invite' }]) {
+      const res = await openDraft(user, body);
+      expect(res.status).toBe(201);
+      const topic = await topicOf(res);
+      expect(topic?.draft_invite_id).toBeNull();
+      expect(topic?.proposer_grant_id).toBeNull();
+    }
+    expect(await inviteRow(invite.inviteId)).toEqual({ status: 'active', topic_id: null });
+  });
+
+  it('invitee replies and edits only in their draft', async () => {
+    const user = invitee('dinv-writes');
+    await activeInvite(user.id);
+    const draft = await topicOf(await openDraft(user));
+    expect((await replyIn(user, draft!.id)).status).toBe(201);
+
+    const { topic: otherDraft } = await createTopic(db(), {
+      categorySlug: 'proposal-drafts', authorId: WRITER.id, title: 'A writer draft', bodyMd: 'x', bodyHtml: '<p>x</p>',
+      source: 'user', now: NOW, rand: 'dinvo1',
+    });
+    expect((await replyIn(user, otherDraft.id)).status).toBe(403);
+    const gov = await governanceThread();
+    expect((await replyIn(user, gov.topicId)).status).toBe(403);
+
+    // Another invitee's draft is not theirs either.
+    const other = invitee('dinv-writes-other');
+    await activeInvite(other.id);
+    const theirDraft = await topicOf(await openDraft(other));
+    expect((await replyIn(user, theirDraft!.id)).status).toBe(403);
+
+    expect((await editBody(user, await openingPostId(draft!.id))).status).toBe(200);
+    expect((await editTitleOf(user, draft!.id)).status).toBe(200);
+  });
+
+  it('revoked invitee gets 403 on reply, edit and title', async () => {
+    const user = invitee('dinv-revoked');
+    const invite = await activeInvite(user.id);
+    const draft = await topicOf(await openDraft(user));
+    expect((await replyIn(user, draft!.id)).status).toBe(201);
+    expect(await revoke(invite)).toBe(true);
+    expect((await replyIn(user, draft!.id)).status).toBe(403);
+    expect((await editBody(user, await openingPostId(draft!.id))).status).toBe(403);
+    expect((await editTitleOf(user, draft!.id)).status).toBe(403);
+  });
+
+  it('stamped grant row ignores invite', async () => {
+    const user = invitee('dinv-stamped', ['co-proposer']);
+    await activeInvite(user.id);
+    await insertGrant({ id: 'dinv-grant', proposerUserId: 'p1', coUserId: user.id });
+    const opened = await openDraft(user);
+    expect(opened.status).toBe(201);
+    const draft = await topicOf(opened);
+    expect(draft?.proposer_grant_id).toBeNull();
+    // Without a choice the grant default stamps the reply.
+    const reply = await replyIn(user, draft!.id);
+    expect(reply.status).toBe(201);
+    const postId = (reply.json as { postId: string }).postId;
+    const stamp = await db().prepare('SELECT proposer_grant_id FROM posts WHERE id = ?').bind(postId).first<{ proposer_grant_id: string }>();
+    expect(stamp?.proposer_grant_id).toBe('dinv-grant');
+
+    await revokeGrantRow('dinv-grant');
+    expect((await editBody(user, postId)).status).toBe(403);
   });
 });

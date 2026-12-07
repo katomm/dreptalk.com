@@ -50,6 +50,9 @@ export interface ActivityRow {
  * notification cursors (see migration 0067 and govThreadsSinceSql).
  * `'db-now'` stamps the database clock (DB_NOW_MS). Governance events use it,
  * since notified_at is what the delivery cursors compare against.
+ *
+ * `guard`, when given, conditions the insert on `EXISTS (guard.sql)`, so the
+ * event is written only together with the guarded write it belongs to.
  */
 export function activityInsert(
   db: D1Database,
@@ -62,6 +65,7 @@ export function activityInsert(
     createdAt: number;
     notifiedAt?: number | 'db-now';
   },
+  guard?: { sql: string; binds: unknown[] },
 ): D1PreparedStatement {
   const notified = notifiedAtValue(a.notifiedAt, a.createdAt);
   const binds: unknown[] = [
@@ -74,12 +78,14 @@ export function activityInsert(
     a.createdAt,
     ...notified.binds,
   ];
+  const values = `?, ?, ?, ?, ?, ?, ?, ${notified.sql}`;
+  const source = guard ? `SELECT ${values} WHERE EXISTS (${guard.sql})` : `VALUES (${values})`;
   return db
     .prepare(
       `INSERT INTO activity (id, type, actor_id, topic_id, ref_post_id, payload, created_at, notified_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ${notified.sql})`,
+       ${source}`,
     )
-    .bind(...binds);
+    .bind(...binds, ...(guard ? guard.binds : []));
 }
 
 /**
