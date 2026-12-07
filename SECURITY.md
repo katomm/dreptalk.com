@@ -17,7 +17,7 @@ DRepTalk is a continuously deployed web application. The live site at [dreptalk.
 
 Please report security issues privately, not in a public GitHub issue, so they can be fixed before they are widely known.
 
-- Email: [dreptalk.padding436@passmail.net](mailto:dreptalk.padding436@passmail.net).
+- Email: [hello@dreptalk.com](mailto:hello@dreptalk.com).
 - Alternative: open a private advisory through GitHub's [Report a vulnerability](https://github.com/katomm/dreptalk.com/security/advisories/new) feature for this repository.
 
 When reporting, please include:
