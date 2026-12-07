@@ -4,7 +4,7 @@ description: "How to sign in to DRepTalk on a phone or tablet by approving a pai
 cardLabel: "Pair a device"
 category: "Start here"
 order: 5
-updated: 2026-11-30
+updated: 2026-12-08
 ---
 
 Signing in to DRepTalk normally means connecting a Cardano wallet or signing a
@@ -32,6 +32,11 @@ will not carry over: the app will still show you as signed out.
    **Settings** from the account menu and the **Devices** tab.
 4. Enter the code shown on your phone, check that the device shown matches
    what you expect, and confirm.
+
+<div class="shot-pair">
+<img class="shot" src="/help/shots/pair-phone.webp" alt="On the phone: the pairing code in large letters, with the hint to enter it under Settings, Devices on a signed-in computer" width="390" height="354" loading="lazy" />
+<img class="shot" src="/help/shots/pair-desktop.webp" alt="On the computer: Settings, Devices, Pair a new device, asking to confirm the device with its code, browser and request time" width="600" height="371" loading="lazy" />
+</div>
 
 Your phone picks up the approval automatically and signs itself in. There is
 nothing more to tap on the phone.

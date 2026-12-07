@@ -162,4 +162,14 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600'
     margin: 0.75rem 0 0.5rem;
     background: #fff;
   }
+  /* Two related shots side by side (phone and desktop), stacked on phones. */
+  .prose :global(.shot-pair) {
+    display: grid;
+    grid-template-columns: 2fr 3fr;
+    gap: 0.75rem;
+    align-items: start;
+  }
+  @media (max-width: 560px) {
+    .prose :global(.shot-pair) { grid-template-columns: 1fr; }
+  }
 </style>
