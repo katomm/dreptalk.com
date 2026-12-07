@@ -2,7 +2,7 @@
 // with their wallet. Same form as the co-proposer redeem (RedeemInviteForm),
 // pointed at the draft invite endpoints. Rendered on /draft-invite/redeem,
 // which resolves the invite server-side and passes only the opaque code down.
-import { redeemDraftInvite, friendlyDraftRedeemError, draftRedeemDest } from '@/lib/auth/redeemDraftInvite.js';
+import { redeemDraftInvite, friendlyDraftRedeemError, DRAFT_REDEEM_DEST } from '@/lib/auth/redeemDraftInvite.js';
 import type { CardanoNetwork } from '@/lib/config/network.js';
 import RedeemInviteForm from '@/components/RedeemInviteForm.js';
 
@@ -17,7 +17,7 @@ export default function RedeemDraftInvite({ network, code }: RedeemDraftInvitePr
     <RedeemInviteForm
       redeem={(api, name) => redeemDraftInvite(api, network, code, name)}
       friendlyError={(error) => friendlyDraftRedeemError(error, network)}
-      destination={draftRedeemDest}
+      destination={() => DRAFT_REDEEM_DEST}
       nameInputId="draft-invite-name"
       submitLabel="Sign and continue"
       joinedText="You are in. Taking you to the proposal drafts..."

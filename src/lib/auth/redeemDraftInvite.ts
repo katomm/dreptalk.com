@@ -5,7 +5,7 @@ import { redeemInviteWithWallet, friendlyRedeemError, type RedeemCoProposerResul
 import type { WalletApi } from './walletLogin.js';
 import type { CardanoNetwork } from '../config/network.js';
 
-/** Fallback destination when the server names none. Matches DRAFT_REDEEM_NEXT on the server. */
+/** Where the client goes after redeeming. Matches DRAFT_REDEEM_NEXT on the server. */
 export const DRAFT_REDEEM_DEST = '/c/proposal-drafts/';
 
 const DRAFT_INVITE_ENDPOINTS = {
@@ -22,12 +22,6 @@ export function redeemDraftInvite(
   deps?: { fetchImpl?: typeof fetch },
 ): Promise<RedeemCoProposerResult> {
   return redeemInviteWithWallet(api, network, DRAFT_INVITE_ENDPOINTS, code, displayName, deps);
-}
-
-/** A same-site path to go to after redeeming, never an absolute or protocol-relative URL. */
-export function draftRedeemDest(next: string | undefined): string {
-  // Browsers read "/\host" like "//host", so a backslash after the slash is refused too.
-  return next !== undefined && /^\/(?![/\\])/.test(next) ? next : DRAFT_REDEEM_DEST;
 }
 
 /** Maps the draft invite error codes to sentences, the rest to the shared co-proposer wording. */

@@ -160,6 +160,7 @@ test.describe('second newcomer', () => {
     await waitForHydration(drep);
     const row = drep.locator('.pa__grant', { hasText: 'Link redeemed, no draft yet' });
     await expect(row).toHaveCount(1);
+    drep.once('dialog', (d) => void d.accept());
     await row.getByRole('button', { name: 'Revoke' }).click();
     await expect(drep.locator('.pa__grant', { hasText: 'Link redeemed, no draft yet' })).toHaveCount(0);
     await drep.context().close();
@@ -171,17 +172,13 @@ test.describe('second newcomer', () => {
     expect((await refused).request().postDataJSON()).toMatchObject({ actAs: 'invite' });
     await expect(page).toHaveURL(new RegExp(`${DRAFTS}$`));
 
-    // After a reload the invite is gone: the hint is back and the composer,
-    // which the category shows to every signed-in account, no longer writes
-    // under an invite. The server refuses that write too.
+    // After a reload the invite is gone: the hint is back and the category
+    // renders no composer for a session that cannot open a draft.
     await page.reload();
     await waitForHydration(page);
     await expect(page.getByText(NO_INVITE_HINT)).toBeVisible();
-    await fillDraft(page);
-    const plain = page.waitForResponse(isCreateTopic);
-    await page.getByRole('button', { name: 'Post topic' }).click();
-    expect((await plain).status()).toBe(403);
-    expect((await plain).request().postDataJSON()).not.toHaveProperty('actAs');
+    await expect(page.getByRole('heading', { name: 'Start a new topic' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Post topic' })).toHaveCount(0);
   });
 });
 

@@ -26,6 +26,7 @@ type CreateState =
 function friendlyError(error: string | undefined): string {
   const e = (error ?? '').toLowerCase();
   if (e.includes('limit reached')) return 'You already have the most open invites. Withdraw or revoke one to create another.';
+  if (e.includes('registration has ended')) return 'Your DRep registration has ended, so you cannot create invites.';
   if (e.includes('rate_limited')) return 'Too many attempts. Please wait a bit and try again.';
   if (e.includes('unauthorized') || e.includes('forbidden')) return 'Please sign in again.';
   return 'Could not create an invite. Please try again.';
@@ -98,7 +99,7 @@ export default function DraftInvites({ invites, canCreate, maxOpen }: Props) {
         <div className="pa__head">
           <div className="pa__headtext">
             <p className="pa__note">
-              An invite means you let this person open a draft, not that you support it. Up to {maxOpen} open invites at a time.
+              An invite only means you let this person open a draft. It says nothing about whether you support the proposal. Up to {maxOpen} open invites at a time.
             </p>
           </div>
           <div className="pa__headactions">
@@ -166,7 +167,11 @@ export default function DraftInvites({ invites, canCreate, maxOpen }: Props) {
                       type="button"
                       className="btn btn-secondary pa__btn"
                       disabled={busyId === i.id}
-                      onClick={() => void post('/api/auth/draft-invite/revoke', i.id)}
+                      onClick={() => {
+                        // Same question as the draft sidebar asks before a revoke.
+                        if (!window.confirm('Withdraw this invite? The author can no longer write in this draft.')) return;
+                        void post('/api/auth/draft-invite/revoke', i.id);
+                      }}
                     >
                       Revoke
                     </button>

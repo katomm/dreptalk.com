@@ -101,6 +101,35 @@ describe('handleCreateDraftInvite', () => {
     }
   });
 
+  it('a DRep whose registration ended gets the posting 403', async () => {
+    const id = `draftinv-deregistered-${NOW}`;
+    const drepId = `drep1-${id}`;
+    await db()
+      .prepare(
+        `INSERT INTO users (id, drep_id, stake_addr, is_drep, role, status, created_at, last_verified_at)
+         VALUES (?1, ?2, NULL, 1, 'drep', 'active', ?3, ?3)`,
+      )
+      .bind(id, drepId, NOW)
+      .run();
+    await db()
+      .prepare(
+        `INSERT INTO dreps (drep_id, status, active, last_synced_at, created_at)
+         VALUES (?1, 'deregistered', 0, ?2, ?2)`,
+      )
+      .bind(drepId, NOW)
+      .run();
+    const res = await handleCreateDraftInvite({ db: db(), user: { id, roles: ['drep'] }, now: NOW });
+    expect(res).toEqual({
+      status: 403,
+      json: { ok: false, error: 'Your DRep registration has ended, so posting is disabled.' },
+    });
+    const row = await db()
+      .prepare('SELECT COUNT(*) AS n FROM draft_invites WHERE inviter_user_id = ?1')
+      .bind(id)
+      .first<{ n: number }>();
+    expect(row?.n).toBe(0);
+  });
+
   it('fourth open invite gets 409', async () => {
     const u = await makeUser(['drep']);
     const user = { id: u.userId, roles: ['drep'] };
@@ -177,5 +206,53 @@ describe('draft invites on the home page', () => {
     expect(await loadNewcomerInviteCard(db(), invitee, NOW)).toBeNull();
     const views = await loadInviterInviteViews(db(), u.userId, NOW);
     expect(views.find((v) => v.id === inviteId)?.status).toBe('revoked');
+  });
+
+  it('lists more than 100 used invites with their draft links', async () => {
+    const u = await makeUser();
+    const stmts: D1PreparedStatement[] = [];
+    for (let i = 0; i < 105; i++) {
+      const inviteId = `inv-many-${u.userId}-${i}`;
+      const topicId = `topic-many-${u.userId}-${i}`;
+      stmts.push(
+        db()
+          .prepare(
+            `INSERT INTO topics (id, category_slug, author_id, title, slug, last_post_at, created_at, draft_invite_id)
+             VALUES (?1, 'proposal-drafts', 'someone', 'Draft', ?2, ?3, ?3, ?4)`,
+          )
+          .bind(topicId, `draft-many-${u.userId}-${i}`, NOW, inviteId),
+        db()
+          .prepare(
+            `INSERT INTO draft_invites
+               (id, inviter_user_id, inviter_role, invite_code_hash, status, topic_id, created_at, expires_at, used_at)
+             VALUES (?1, ?2, 'drep', ?3, 'used', ?4, ?5, ?5, ?5)`,
+          )
+          .bind(inviteId, u.userId, `hash-many-${u.userId}-${i}`, topicId, NOW - 100 + i),
+      );
+    }
+    await db().batch(stmts);
+    const views = await loadInviterInviteViews(db(), u.userId, NOW);
+    expect(views).toHaveLength(105);
+    expect(views.find((v) => v.id === `inv-many-${u.userId}-7`)?.draftHref).toBe(`/t/draft-many-${u.userId}-7/`);
+  });
+
+  it('newcomer card ignores a used invite whose draft was deleted', async () => {
+    const u = await makeUser();
+    const inviteId = await openActive(u.userId);
+    const row = await db().prepare('SELECT invitee_user_id FROM draft_invites WHERE id = ?1').bind(inviteId).first<{ invitee_user_id: string }>();
+    const invitee = row!.invitee_user_id;
+    const topicId = `topic-deleted-${inviteId}`;
+    await db().batch([
+      db()
+        .prepare(
+          `INSERT INTO topics (id, category_slug, author_id, title, slug, deleted, last_post_at, created_at, draft_invite_id)
+           VALUES (?1, 'proposal-drafts', ?2, 'Gone', ?3, 1, ?4, ?4, ?5)`,
+        )
+        .bind(topicId, invitee, `deleted-draft-${inviteId}`, NOW, inviteId),
+      db()
+        .prepare(`UPDATE draft_invites SET status = 'used', topic_id = ?1, used_at = ?2 WHERE id = ?3`)
+        .bind(topicId, NOW, inviteId),
+    ]);
+    expect(await loadNewcomerInviteCard(db(), invitee, NOW)).toBeNull();
   });
 });
