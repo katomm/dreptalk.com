@@ -3,6 +3,10 @@ import { env } from 'cloudflare:test';
 import { createVoteReply, getVoteReplyState } from './voteReplies.js';
 import { isActionProposer } from '../auth/actionProposer.js';
 import { VOTE_REPLY_LIMIT } from '../forum/voteReply.js';
+import { getLiveVoteRationalePostIds, removeVoteRationalePost, upsertVoteRationalePost } from './voteRationalePost.js';
+import { loadVoteReplyCards } from '../forum/voteReplyCard.js';
+import { threadPageUrl } from '../forum/paging.js';
+import type { GovernanceAction } from './governance.js';
 
 async function insertReply(id: string, topicId: string, key: string): Promise<void> {
   await env.DB
@@ -112,6 +116,47 @@ describe('createVoteReply', () => {
     await expect(reply('missing', 'drep1a')).rejects.toThrow('topic_not_found');
     await seedTopic('vt5', 1);
     await expect(reply('vt5', 'drep1a')).rejects.toThrow('topic_locked');
+  });
+});
+
+describe('vote reply after its cross-post is removed', () => {
+  it('keeps the reply live and its slot used while the card stops linking the cross-post', async () => {
+    await seedTopic('vt8');
+    await env.DB
+      .prepare(
+        `INSERT INTO users (id, stake_addr, drep_id, is_drep, is_proposer, is_spo, is_cc, role, status, created_at, last_verified_at)
+         VALUES ('voter1', 'stake1voter', 'drep1voter', 1, 0, 0, 0, 'member', 'active', 100, 100)`,
+      )
+      .run();
+    await upsertVoteRationalePost(env.DB, { topicId: 'vt8', authorId: 'voter1', vote: 'no', bodyMd: 'r', bodyHtml: '<p>r</p>', now: 1500 });
+    const crossPostId = (await getLiveVoteRationalePostIds(env.DB, 'vt8', ['voter1'])).get('voter1');
+    expect(crossPostId).toBeTruthy();
+
+    const post = await reply('vt8', 'drep1voter');
+    const ga = { id: 'ga-vt8' } as GovernanceAction;
+    const topic = { id: 'vt8', slug: 'vt8' };
+    const before = (await loadVoteReplyCards(env.DB, ga, topic, [post])).get(post.id);
+    expect(before?.crossPostHref).toBe(threadPageUrl({ slug: 'vt8', governance: true, hash: `#post-${crossPostId}` }));
+
+    // The voter re-votes with cross-posting turned off.
+    await removeVoteRationalePost(env.DB, { topicId: 'vt8', authorId: 'voter1', now: 3000 });
+
+    const row = await env.DB
+      .prepare('SELECT deleted, parent_post_id FROM posts WHERE id = ?')
+      .bind(post.id)
+      .first<{ deleted: number; parent_post_id: string | null }>();
+    expect(row).toEqual({ deleted: 0, parent_post_id: null });
+    const state = await getVoteReplyState(env.DB, 'vt8');
+    expect(state.used).toBe(1);
+    expect(state.byVote.get('drep:drep1voter')?.postId).toBe(post.id);
+    expect((await getLiveVoteRationalePostIds(env.DB, 'vt8', ['voter1'])).get('voter1') ?? null).toBeNull();
+
+    const after = (await loadVoteReplyCards(env.DB, ga, topic, [post])).get(post.id);
+    expect(after).toBeDefined();
+    expect(after!.crossPostHref).toBeNull();
+    // No vote row is seeded, so the card falls back to the stored vote.
+    expect(after!.missing).toBe(true);
+    expect(after!.vote).toBe('No');
   });
 });
 

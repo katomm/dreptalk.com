@@ -79,6 +79,7 @@ import {
 } from '@/lib/db/actionRationale.js';
 import { getActionVoteHistory, type SupersededVote } from '@/lib/db/voteHistory.js';
 import { getDrepsByIds, type Drep } from '@/lib/db/dreps.js';
+import { loadVoteReplyCards, type VoteReplyCardView } from '@/lib/forum/voteReplyCard.js';
 import { getPoolsByIds, type Pool } from '@/lib/db/pools.js';
 import { getSelfDrepId } from '@/lib/db/users.js';
 import VotePanel from '@/components/VotePanel.js';
@@ -378,6 +379,11 @@ const round2 = await awaitAll({
   viewerPostState: db && user && viewerIsWriter
     ? loadViewerPostState(db, user.id, pagePosts.map((p) => p.id))
     : Promise.resolve(emptyViewerPostState()),
+  // Reference cards of the vote replies on this page, one batched load. Reads
+  // nothing when the page holds no vote reply.
+  voteReplyCards: db && govAction && topic && tab === 'discussion'
+    ? loadVoteReplyCards(db, govAction, topic, thread.topLevel)
+    : Promise.resolve(new Map<string, VoteReplyCardView>()),
   // For a governance thread, the draft it grew from.
   draftOrigin: db && govAction?.draftTopicId ? getDraftTopicRef(db, govAction.draftTopicId) : Promise.resolve(null),
   editionIndex: govAction ? loadEditionIndex() : Promise.resolve(null),
@@ -1012,6 +1018,7 @@ const ogImage = topic ? `/og/t/${topic.slug}.png?v=${ogVersion}` : undefined;
                 viewerActiveGrantIds={viewerActiveGrantIds}
                 citablePostIds={citablePostIds}
                 composerMandate={viewerComposerMandate}
+                voteReplyCards={round2.voteReplyCards}
               />
             ) : tab === 'positions' ? (
               <GaPositions

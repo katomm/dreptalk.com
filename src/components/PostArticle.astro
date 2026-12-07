@@ -5,6 +5,7 @@
 import AuthorIdentity from '@/components/AuthorIdentity.astro';
 import VoteBadge from '@/components/VoteBadge.astro';
 import PostActions from '@/components/PostActions.astro';
+import VoteReplyCard from '@/components/VoteReplyCard.astro';
 import { postViewerContext, type SessionUser } from '@/lib/forum/postVisibility.js';
 import { formatRelativeTime } from '@/lib/forum/view.js';
 import { enhanceStoredHtml } from '@/lib/markdown.js';
@@ -17,6 +18,7 @@ import type { AuthorDescriptor } from '@/lib/forum/author.js';
 import { AVATAR_SIZE } from '@/lib/forum/avatarSizes.js';
 import type { MandateBadge } from '@/lib/forum/mandate.js';
 import type { DraftInviteBadge } from '@/lib/forum/draftInviteBadge.js';
+import type { VoteReplyCardView } from '@/lib/forum/voteReplyCard.js';
 
 interface Props {
   post: Post;
@@ -55,9 +57,11 @@ interface Props {
   foldable?: boolean;
   /** Reply depth for the thread map: 0 top-level, the buildReplyTree depth for replies (1 = direct reply). */
   depth?: number;
+  /** The reference card of a vote reply, built from live vote data. */
+  voteReply?: VoteReplyCardView;
 }
 
-const { post, author, authorVote, authorHasNotVoted = false, user, flagged, viewerReaction, canReply, now, compact = false, replyTo, topicLocked = false, postNumber, mandate, stampedGrantActive = false, inviteAuthor = false, inviteBadge = null, citable = false, foldable = false, depth = 0 } = Astro.props;
+const { post, author, authorVote, authorHasNotVoted = false, user, flagged, viewerReaction, canReply, now, compact = false, replyTo, topicLocked = false, postNumber, mandate, stampedGrantActive = false, inviteAuthor = false, inviteBadge = null, citable = false, foldable = false, depth = 0, voteReply } = Astro.props;
 
 const { canSeeContent, canFlag, reactions, isOwnPost, canEdit } = postViewerContext(post, user, !!author.isSystem, stampedGrantActive, inviteAuthor);
 
@@ -147,6 +151,7 @@ const changedVoteHref = author.drepId ? positionsVoterAnchor(author.drepId) : '?
       <a href={changedVoteHref} class="vr-anchor-link" rel="nofollow">current position</a>.
     </p>
   )}
+  {voteReply && canSeeContent && <VoteReplyCard card={voteReply} />}
   {canSeeContent && foldable ? (
     <div class="post-fold">
       {/* CSS-only fold, the same checkbox pattern as the governance overview's

@@ -19,6 +19,7 @@ import type { MandateBadge } from '@/lib/forum/mandate.js';
 import type { ComposerMandate } from '@/lib/forum/writeMandate.js';
 import type { DraftInviteBadge } from '@/lib/forum/draftInviteBadge.js';
 import { threadPageUrl } from '@/lib/forum/paging.js';
+import type { VoteReplyCardView } from '@/lib/forum/voteReplyCard.js';
 
 interface Props {
   topic: Topic;
@@ -53,6 +54,8 @@ interface Props {
   viewerInviteWithdrawn?: boolean;
   /** Who invited the author of this draft, shown on the opening post. */
   inviteBadge?: DraftInviteBadge | null;
+  /** Post id -> reference card, for the vote replies on this page. Vote replies are always top-level. */
+  voteReplyCards?: Map<string, VoteReplyCardView>;
 }
 
 const {
@@ -76,6 +79,7 @@ const {
   viewerInviteAuthor = false,
   viewerInviteWithdrawn = false,
   inviteBadge = null,
+  voteReplyCards,
 } = Astro.props;
 
 // Each post carries its own persisted proposer_grant_id (stamped at write
@@ -174,6 +178,7 @@ const participantSlugs = [
           inviteAuthor={viewerInviteAuthor}
           inviteBadge={isOpening ? inviteBadge : null}
           citable={citablePostIds.has(post.id)}
+          voteReply={voteReplyCards?.get(post.id)}
           foldable={isOpening && topic.category_slug === PROPOSAL_DRAFTS_CATEGORY_SLUG && plainTextLength(post.body_html) > DRAFT_FOLD_CHARS}
         />
         {children.length > 0 && (
