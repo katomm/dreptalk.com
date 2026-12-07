@@ -122,7 +122,7 @@ export default function DraftInvites({ invites, canCreate, maxOpen }: Props) {
               <CopyButton value={create.url} label="Copy invite link" />
             </div>
             <p className="pa__invitehint">
-              Shown only once. Valid until {formatEpochDate(create.expiresAt)}, single use. Share it over a private channel.
+              Shown only once. Valid until {formatEpochDate(create.expiresAt)}, single use. <a href="/help/get-feedback-on-a-proposal/#no-governance-role-yet">Share it over a private channel.</a>
             </p>
           </div>
         </div>

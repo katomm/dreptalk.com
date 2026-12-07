@@ -23,6 +23,7 @@ import {
   DISCUSSION_SORTS,
   type DiscussionSort,
 } from '@/lib/db/discussions.js';
+import { isWriter } from '@/lib/auth/roles.js';
 import { draftComposerMandate } from '@/lib/forum/writeMandate.js';
 import { getGovernanceActionTopicIdsPage, getGovernanceActionsByTopicIds } from '@/lib/db/governance.js';
 import { getProtocolParams, type ProtocolParams } from '@/lib/db/protocolParams.js';
@@ -239,6 +240,8 @@ const draftMandate = db && user && category?.slug === PROPOSAL_DRAFTS_CATEGORY_S
   : undefined;
 // DReps get a shortcut from the governance overview to their personal voting
 // dashboard (otherwise buried in the account menu). Role check only, no query.
+// Proposal Drafts hint: shown unless the viewer holds a writer role or a valid invite.
+const canWriteDrafts = !!user && (isWriter(user.roles) || !!draftMandate?.hasMandate);
 const isDrepViewer = user?.roles.includes('drep') ?? false;
 
 const prevPage = page > 1 ? page - 1 : null;
@@ -505,6 +508,12 @@ const breadcrumbLd = {
             <p class="svy-help">
               Share a governance action before you submit it and collect feedback from DReps.{' '}
               <a href="/help/get-feedback-on-a-proposal/">How proposal drafts work</a>.
+            </p>
+          )}
+          {isProposalDraftsCategory && !canWriteDrafts && (
+            <p class="svy-help">
+              Opening a draft takes a governance role or an invite.{' '}
+              <a href="/help/get-feedback-on-a-proposal/#no-governance-role-yet">No governance role yet?</a>
             </p>
           )}
 

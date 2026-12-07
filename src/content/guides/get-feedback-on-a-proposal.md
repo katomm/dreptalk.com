@@ -4,12 +4,14 @@ description: "Share a draft governance action with DReps on DRepTalk, collect fe
 cardLabel: "Feedback on a proposal"
 category: "Understanding governance"
 order: 6
-updated: 2026-11-30
+updated: 2026-12-07
 faqs:
   - q: "Can I get feedback on a Cardano governance action before I submit it?"
     a: "Yes. Open a thread in Proposal Drafts, and anyone with a governance role can reply before anything is on-chain."
   - q: "Who can open a proposal draft?"
-    a: "Any signed-in DRep, SPO, Constitutional Committee member, proposer or co-proposer. Everyone can read drafts."
+    a: "Any signed-in DRep, SPO, Constitutional Committee member, proposer or co-proposer, and anyone holding a valid draft invite. Everyone can read drafts."
+  - q: "I have no governance role. Can I still open a draft?"
+    a: "Yes, if a DRep, SPO, Constitutional Committee member or proposer sends you a single-use invite link. After you redeem it with your own wallet you have 30 days to open one draft. An invite means the inviter let this person open a draft, not that they support it."
   - q: "How do I connect my draft to the governance action?"
     a: "Put the draft thread's link into `body.references` of your action's metadata. DRepTalk connects both threads once the action is on-chain."
   - q: "What happens to the draft once it is connected?"
@@ -43,6 +45,25 @@ you refine the proposal before it goes on-chain.
 Drafts are public. Anyone can read them, and anyone with a governance role can
 reply. Not sure which action type fits? See
 [Governance action types](/help/governance-action-types/).
+
+## No governance role yet?
+
+You can still open a draft if someone with a governance role invites you. A
+DRep, SPO, Constitutional Committee member or proposer creates an invite link
+on their [home page](/home/). The link works once and is valid for 7 days. Share
+it over a private channel, because whoever opens it first can use it.
+
+1. Open the link and sign in with your own wallet. That redeems the invite.
+2. You then have 30 days to open one draft in
+   [Proposal Drafts](/c/proposal-drafts/).
+3. The draft shows **Invited by** with the inviter's role and name, so readers
+   know who let you in.
+
+An invite means the inviter let this person open a draft, not that they support
+it. The inviter can withdraw the invite at any time. After that you cannot write
+in the draft anymore, but it stays readable and shows that the invite was
+withdrawn. Once your action is on-chain, linking works like it does for any
+other draft.
 
 ## What makes a draft useful
 
