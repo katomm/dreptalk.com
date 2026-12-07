@@ -143,7 +143,7 @@ export function rowToTopic(row: TopicRow): Topic {
 }
 
 /** Maps a raw D1 row to the Post type (0/1 integers to JS booleans). */
-function rowToPost(row: PostRow | PostRowNoBody): Post {
+export function rowToPost(row: PostRow | PostRowNoBody): Post {
   const post: Post = {
     id: row.id,
     topic_id: row.topic_id,
