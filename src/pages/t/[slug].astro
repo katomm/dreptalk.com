@@ -17,6 +17,16 @@ import GaPositions from '@/components/ga/GaPositions.astro';
 import GaOnchain from '@/components/ga/GaOnchain.astro';
 import GaHistory from '@/components/ga/GaHistory.astro';
 import GaSidebar from '@/components/ga/GaSidebar.astro';
+import AddendumsBanner from '@/components/addendums/AddendumsBanner.astro';
+import GaAddendums from '@/components/addendums/GaAddendums.astro';
+import { addendumsAvailable } from '@/lib/addendums/gate.js';
+import {
+  getAddendumsForAction,
+  getAnchorUrisWithStatusForAction,
+  getAuthorSetForAction,
+} from '@/lib/addendums/db.js';
+import { buildAddendumTimelineView } from '@/lib/addendums/evaluate.js';
+import { encodeGovActionId, parseActionKey } from '@/lib/addendums/govActionId.js';
 import { drepPassList } from '@/lib/governance/votingCardRows.js';
 import GlossaryTerms from '@/components/glossary/GlossaryTerms.astro';
 import ShareButton from '@/components/ShareButton.astro';
@@ -99,7 +109,7 @@ import { getCategory, PROPOSAL_DRAFTS_CATEGORY_SLUG } from '../../../config/cate
 import { getDraftLinkedActions, getDraftTopicRef } from '@/lib/db/draftLinks.js';
 import DraftSidebar from '@/components/DraftSidebar.astro';
 import { parsePage, pageToOffset, cacheControlFor, formatRelativeTime, truncateId, excerptFromHtml, SITE_ORIGIN } from '@/lib/forum/view.js';
-import { parseGaTab } from '@/lib/governance/tab.js';
+import { parseGaTab, parseAddendumsBucket } from '@/lib/governance/tab.js';
 import { ogCardVersion } from '@/lib/og/version.js';
 import { decodeOnchainChanges } from '@/lib/governance/onchain.js';
 import { getProtocolParams } from '@/lib/db/protocolParams.js';
@@ -176,8 +186,13 @@ const user = Astro.locals.user;
 const viewerIsWriter = !!user && isWriter(user.roles);
 const isDrep = user?.roles?.includes('drep') ?? false;
 
-// Governance detail page extras: tab, protocol params, stake participation.
-const tab = parseGaTab(Astro.url.searchParams.get('tab'));
+const netCfg = currentNetwork();
+const network = netCfg.network;
+const addendumsEnabled = addendumsAvailable(network);
+
+// Governance detail page extras: tab, bucket, protocol params, stake participation.
+const tab = parseGaTab(Astro.url.searchParams.get('tab'), { allowAddendums: addendumsEnabled });
+const addendumsBucket = parseAddendumsBucket(Astro.url.searchParams.get('bucket'));
 
 // The page reads D1 in as few rounds as its data dependencies allow, because
 // every round that waits on the previous one costs a full network round trip to
@@ -443,6 +458,14 @@ const round2 = await awaitAll({
     db && tab === 'overview' && (govAction?.type === 'UpdateCommittee' || govAction?.type === 'NewCommittee')
       ? getAllCcMemberNames(db)
       : Promise.resolve(null),
+  addendumData:
+    db && govAction && addendumsEnabled
+      ? Promise.all([
+          getAddendumsForAction(db, govAction.id),
+          getAuthorSetForAction(db, govAction.id),
+          getAnchorUrisWithStatusForAction(db, govAction.id),
+        ])
+      : Promise.resolve(null),
 });
 
 const identities = round2.identities;
@@ -466,8 +489,29 @@ if (!notFound) {
 
 const siteOrigin = Astro.site?.origin ?? SITE_ORIGIN;
 const now = Date.now();
-const netCfg = currentNetwork();
-const network = netCfg.network;
+
+const addendumTimeline =
+  govAction && round2.addendumData && addendumsEnabled
+    ? buildAddendumTimelineView({
+        addendums: round2.addendumData[0],
+        authorSet: round2.addendumData[1],
+        anchorsByHash: round2.addendumData[2],
+        action: {
+          status: govAction.status,
+          ratifiedEpoch: govAction.ratifiedEpoch,
+          decidedEpoch: govAction.decidedEpoch,
+          expiryEpoch: govAction.expiryEpoch,
+        },
+        cfg: netCfg,
+      })
+    : null;
+const addendumsVerifiedCount = addendumTimeline?.verifiedCount ?? 0;
+const addendumsUnverifiedCount = addendumTimeline?.unverifiedCount ?? 0;
+const addendumActionKey = govAction ? parseActionKey(govAction.id) : null;
+const addendumBech32Id = govAction
+  ? (govAction.proposalId ??
+    (addendumActionKey ? encodeGovActionId(addendumActionKey.txHash, addendumActionKey.index) : govAction.id))
+  : '';
 
 // CIP-100 discovery, layer 1: the thread manifest. A per-post alternate is not
 // possible, posts have no pages of their own, they live at /t/<slug>/#post-<id>.
@@ -978,11 +1022,22 @@ const ogImage = topic ? `/og/t/${topic.slug}.png?v=${ogVersion}` : undefined;
             appUrl={env.TESSERA_APP_URL}
           />
         )}
+        {addendumsEnabled && addendumTimeline?.banner && (
+          <AddendumsBanner
+            slug={topic.slug}
+            banner={addendumTimeline.banner}
+            onAddendumsTab={tab === 'addendums'}
+          />
+        )}
         <GaTabs
           slug={topic.slug}
           active={tab}
           commentCount={Math.max(0, topic.post_count - 1)}
           positionsCount={positionsTotal}
+          showAddendums={addendumsEnabled}
+          addendumsVerifiedCount={addendumsVerifiedCount}
+          addendumsUnverifiedCount={addendumsUnverifiedCount}
+          addendumsBucket={addendumsBucket}
         />
         <div class:list={['ga-detail-layout', { 'ga-detail-layout--sidebar-first': tab === 'overview' }]}>
           <div class="ga-detail-layout__main">
@@ -1047,6 +1102,17 @@ const ogImage = topic ? `/og/t/${topic.slug}.png?v=${ogVersion}` : undefined;
               <GaOnchain action={govAction} network={network} />
             ) : tab === 'history' ? (
               <GaHistory action={govAction} network={network} trendRows={trendRows} ccVotes={ccVotes} committee={committee} params={params} now={now} compare={compare} compareCandidates={compareCandidates} compareSlug={compareSlug} slug={topic.slug} />
+            ) : tab === 'addendums' && addendumsEnabled && addendumTimeline ? (
+              <GaAddendums
+                slug={topic.slug}
+                bucket={addendumsBucket}
+                gaId={govAction.id}
+                govActionId={addendumBech32Id}
+                network={network}
+                timeline={addendumTimeline}
+                isSignedIn={Boolean(user)}
+                loginHref={`/login?next=${encodeURIComponent(`/t/${topic.slug}/?tab=addendums&bucket=${addendumsBucket}`)}`}
+              />
             ) : (
               <>
                 <div class="ga-overview-block">

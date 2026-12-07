@@ -16,6 +16,8 @@
 // never records a file id at all (see pinata.ts). Two rows therefore cannot
 // share a pinata_file_id, which is why nothing here guards against it.
 
+import { sqlPlaceholders } from './sql.js';
+
 /** One document the collector may consider deleting. */
 export interface CollectablePin {
   hash: string;
@@ -23,7 +25,7 @@ export interface CollectablePin {
 }
 
 /** What a gov_action_metadata row hosts. Informational only, hash stays the key. */
-export type GovActionMetadataKind = 'cip108' | 'constitution';
+export type GovActionMetadataKind = 'cip108' | 'constitution' | 'cip185';
 
 /**
  * Hands a previously pinned CID back to a submitter, or null if there is none.
@@ -51,6 +53,19 @@ export async function serveGovActionMetadata(
     .bind(now, hash)
     .first<{ cid: string; kind: GovActionMetadataKind }>();
   return row ? { cid: row.cid, kind: row.kind } : null;
+}
+
+/**
+ * Read-only lookup of stored metadata bytes by exact blake2b-256 hash.
+ * Intentionally does NOT update `last_served_at` so indexer/UI read paths
+ * cannot extend pin-GC grace periods.
+ */
+export async function getGovActionMetadataBody(db: D1Database, hash: string): Promise<string | null> {
+  const row = await db
+    .prepare('SELECT body FROM gov_action_metadata WHERE hash = ?')
+    .bind(hash)
+    .first<{ body: string }>();
+  return row?.body ?? null;
 }
 
 export async function putGovActionMetadata(
@@ -96,6 +111,7 @@ const COLLECTABLE_WHERE = `
           AND (deleting_at IS NULL OR deleting_at < ?)
           AND last_served_at < ?
           AND hash NOT IN (SELECT anchor_hash FROM governance_actions WHERE anchor_hash IS NOT NULL)
+          AND hash NOT IN (SELECT data_hash FROM ga_addendum_anchors)
           AND NOT EXISTS (
             SELECT 1 FROM governance_actions g
              WHERE g.type = 'NewConstitution'
@@ -109,6 +125,8 @@ export interface CollectableOpts {
   /** Unix seconds; a claim older than this is treated as abandoned. */
   staleClaimCutoff: number;
   limit: number;
+  /** Optional document kinds to exclude from collection (e.g. when a sync pass failed). */
+  excludeKinds?: readonly GovActionMetadataKind[];
 }
 
 /**
@@ -129,15 +147,17 @@ export async function getCollectablePins(
   db: D1Database,
   opts: CollectableOpts,
 ): Promise<{ pins: CollectablePin[]; total: number }> {
+  const excluded = opts.excludeKinds ?? [];
+  const kindFilter = excluded.length > 0 ? ` AND kind NOT IN (${sqlPlaceholders(excluded)})` : '';
   const res = await db
     .prepare(
       `SELECT hash, pinata_file_id, COUNT(*) OVER () AS total
          FROM gov_action_metadata
-         ${COLLECTABLE_WHERE}
+         ${COLLECTABLE_WHERE}${kindFilter}
         ORDER BY delete_attempts ASC, last_served_at ASC
         LIMIT ?`,
     )
-    .bind(opts.staleClaimCutoff, opts.graceCutoff, opts.limit)
+    .bind(opts.staleClaimCutoff, opts.graceCutoff, ...excluded, opts.limit)
     .all<{ hash: string; pinata_file_id: string; total: number }>();
   const rows = res.results ?? [];
   return {
