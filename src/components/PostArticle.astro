@@ -41,6 +41,8 @@ interface Props {
   mandate?: MandateBadge | null;
   /** The post's stored grant is still active for the viewer (edit rights on a stamped post). */
   stampedGrantActive?: boolean;
+  /** The viewer opened this draft under their own invite (edit rights on an unstamped own post). */
+  inviteAuthor?: boolean;
   /** Whether this post has an emitted CIP-100 document, i.e. /cite/<id>/ and the
       /cip100/post/<id>.json behind it actually resolve. Drives the Cite
       affordance in PostActions, defaults to false so a caller that forgets to
@@ -52,9 +54,9 @@ interface Props {
   depth?: number;
 }
 
-const { post, author, authorVote, authorHasNotVoted = false, user, flagged, viewerReaction, canReply, now, compact = false, replyTo, topicLocked = false, postNumber, mandate, stampedGrantActive = false, citable = false, foldable = false, depth = 0 } = Astro.props;
+const { post, author, authorVote, authorHasNotVoted = false, user, flagged, viewerReaction, canReply, now, compact = false, replyTo, topicLocked = false, postNumber, mandate, stampedGrantActive = false, inviteAuthor = false, citable = false, foldable = false, depth = 0 } = Astro.props;
 
-const { canSeeContent, canFlag, reactions, isOwnPost, canEdit } = postViewerContext(post, user, !!author.isSystem, stampedGrantActive);
+const { canSeeContent, canFlag, reactions, isOwnPost, canEdit } = postViewerContext(post, user, !!author.isSystem, stampedGrantActive, inviteAuthor);
 
 // A hidden post's version index answers 404 for as long as it is hidden, and
 // the action row still renders for its author and for moderators, so the Cite

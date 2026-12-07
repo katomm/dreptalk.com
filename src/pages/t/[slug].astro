@@ -89,6 +89,7 @@ import { loadAuthorIdentities, systemAuthor, authorProfileHref, type AuthorDescr
 import { loadMandatesWithGrants, type MandateBadge } from '@/lib/forum/mandate.js';
 import { mayEditRow } from '@/lib/forum/editPolicy.js';
 import { composerMandate } from '@/lib/forum/writeMandate.js';
+import { mayWriteInInviteTopic } from '@/lib/forum/inviteAuthority.js';
 import { canEditTitle as titleEditable } from '@/lib/forum/postVisibility.js';
 import { AVATAR_SIZE } from '@/lib/forum/avatarSizes.js';
 import { isWriter, isModerator } from '@/lib/auth/roles.js';
@@ -185,7 +186,7 @@ const tab = parseGaTab(Astro.url.searchParams.get('tab'));
 // round two needs the thread page and the governance action. Inside a round, a
 // read that depends on another read chains onto that read's promise instead of
 // waiting for the whole round. All read from D1 ("as of").
-const [thread, citablePostIds, relatedTopicRows, viewerComposerMandate, govAction, surveyRow, draftLinked, viewerDrepId] =
+const [thread, citablePostIds, relatedTopicRows, viewerComposerMandate, govAction, surveyRow, draftLinked, viewerDrepId, viewerInviteAuthor] =
   await Promise.all([
     topic && db
       ? getThreadPage(db, topic.id, { limit: PAGE_SIZE, offset })
@@ -206,13 +207,19 @@ const [thread, citablePostIds, relatedTopicRows, viewerComposerMandate, govActio
     // signed-in viewers of an unlocked thread. A writer outside Proposal Drafts
     // needs no lookup, the composer shows anyway and the badge is set at write time.
     db && user && topic && !topic.locked && (!viewerIsWriter || isDraftTopic)
-      ? composerMandate(db, user, { id: topic.id, category_slug: topic.category_slug })
+      ? composerMandate(db, user, { id: topic.id, category_slug: topic.category_slug, draft_invite_id: topic.draft_invite_id })
       : Promise.resolve(undefined),
     isGovernanceTopic && db && topic ? getGovernanceActionByTopicId(db, topic.id) : Promise.resolve(null),
     isSurveyTopic && db && topic ? getSurveyByTopicId(db, topic.id) : Promise.resolve(null),
     // Proposal Drafts: the linked on-chain actions for a draft thread.
     isDraftTopic && db && topic ? getDraftLinkedActions(db, topic.id) : Promise.resolve([]),
     isDrep && (isGovernanceTopic || isSurveyTopic) && db ? getSelfDrepId(db, user) : Promise.resolve(null),
+    // Proposal Drafts: the viewer opened this draft under their own invite, so
+    // their unstamped posts and the title stay editable without a writer role.
+    // Writers never act under an invite.
+    db && user && topic && isDraftTopic && !viewerIsWriter && topic.draft_invite_id
+      ? mayWriteInInviteTopic(db, user.id, topic)
+      : Promise.resolve(false),
   ]);
 
 // A page past the last one (a stale link after deletions, a typed number) goes
@@ -498,7 +505,7 @@ if (user && mandateLoad) {
 // The opening-post author may edit the title of their own non-locked user topic.
 const canEditTitle =
   !!topic &&
-  titleEditable(topic, user, !!topic.proposer_grant_id && viewerActiveGrantIds.has(topic.proposer_grant_id));
+  titleEditable(topic, user, !!topic.proposer_grant_id && viewerActiveGrantIds.has(topic.proposer_grant_id), viewerInviteAuthor);
 
 // The same rule as isDraftAuthor (the unlink endpoint), answered from the grants
 // already loaded: unlinking needs no writer role, a stamped draft its grant.
@@ -1188,6 +1195,7 @@ const ogImage = topic ? `/og/t/${topic.slug}.png?v=${ogVersion}` : undefined;
           viewerActiveGrantIds={viewerActiveGrantIds}
           citablePostIds={citablePostIds}
           composerMandate={viewerComposerMandate}
+          viewerInviteAuthor={viewerInviteAuthor}
         />
         {!surveyRow && !isDraftTopic && <ThreadMap variant="rail" />}
         {relatedTopics.length > 0 && !isDraftTopic && (

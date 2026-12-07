@@ -7,6 +7,7 @@ import { createTopic } from '../db/forum.js';
 import { buildInsertGovernanceAction } from '../db/governance.js';
 import { PROPOSAL_DRAFTS_CATEGORY_SLUG } from '../../../config/categories.js';
 import { resolvePostMandate, resolveTopicMandate, mandateProposers, parseActAs, composerMandate, draftComposerMandate } from './writeMandate.js';
+import { createDraftInvite, redeemDraftInvite, markUsedStmt } from '../db/draftInvites.js';
 
 const db = () => env.DB;
 const NOW = 1_753_000_000_000;
@@ -63,7 +64,7 @@ async function governanceThread() {
   return { topic: { id: topic.id, category_slug: topic.category_slug }, actionId };
 }
 
-const draftTopic = { id: 'not-a-real-draft', category_slug: PROPOSAL_DRAFTS_CATEGORY_SLUG };
+const draftTopic = { id: 'not-a-real-draft', category_slug: PROPOSAL_DRAFTS_CATEGORY_SLUG, draft_invite_id: null };
 
 describe('parseActAs', () => {
   it('accepts self and a proposer address, nothing else', () => {
@@ -175,9 +176,9 @@ describe('composerMandate', () => {
     const a = await governanceThread();
     const b = await governanceThread();
     await insertGrant({ id: 'wm-c-1', coUserId: 'wm-c', govActionId: a.actionId });
-    const hit = await composerMandate(db(), { id: 'wm-c', roles: ['co-proposer'] }, a.topic);
+    const hit = await composerMandate(db(), { id: 'wm-c', roles: ['co-proposer'] }, { ...a.topic, draft_invite_id: null });
     expect(hit).toEqual({ hasMandate: true });
-    const miss = await composerMandate(db(), { id: 'wm-c', roles: ['co-proposer'] }, b.topic);
+    const miss = await composerMandate(db(), { id: 'wm-c', roles: ['co-proposer'] }, { ...b.topic, draft_invite_id: null });
     expect(miss.hasMandate).toBe(false);
   });
 
@@ -186,17 +187,116 @@ describe('composerMandate', () => {
     const one = await composerMandate(db(), { id: 'wm-d1', roles: ['co-proposer'] }, draftTopic);
     expect(one).toEqual({ hasMandate: true, options: undefined });
 
-    const withSelf = await draftComposerMandate(db(), { id: 'wm-d1', roles: ['co-proposer', 'drep'] });
+    const withSelf = await draftComposerMandate(db(), { id: 'wm-d1', roles: ['co-proposer', 'drep'] }, NOW / 1000);
     expect(withSelf.options?.allowSelf).toBe(true);
     expect(withSelf.options?.proposers).toHaveLength(1);
 
     await insertGrant({ id: 'wm-d-2', coUserId: 'wm-d2', govActionId: actionIdFor(91) });
     await insertGrant({ id: 'wm-d-3', coUserId: 'wm-d2', govActionId: actionIdFor(92), proposerStakeAddr: PROPOSER_B });
-    const two = await draftComposerMandate(db(), { id: 'wm-d2', roles: ['co-proposer'] });
+    const two = await draftComposerMandate(db(), { id: 'wm-d2', roles: ['co-proposer'] }, NOW / 1000);
     expect(two.options?.proposers).toHaveLength(2);
     expect(two.options?.allowSelf).toBe(false);
 
-    const none = await draftComposerMandate(db(), { id: 'wm-d3', roles: ['drep'] });
+    const none = await draftComposerMandate(db(), { id: 'wm-d3', roles: ['drep'] }, NOW / 1000);
     expect(none).toEqual({ hasMandate: false, options: undefined });
+  });
+});
+
+describe('draft invites in the composer', () => {
+  // Invites live in unix seconds, NOW in this file is ms.
+  const NOW_SEC = Math.floor(NOW / 1000);
+  let inviteSeq = 0;
+  const member = (id: string) => ({ id, roles: ['member', 'draft-author'] });
+
+  /** Creates and redeems an invite for `inviteeId`, in seconds as the real flow does. */
+  async function activeInvite(inviteeId: string) {
+    const n = inviteSeq++;
+    const created = await createDraftInvite(db(), {
+      inviterUserId: `wm-inviter-${n}`, inviterRole: 'drep', inviterStakeAddr: `stake_test1wminviter${n}`, now: NOW_SEC,
+    });
+    const redeemed = await redeemDraftInvite(db(), {
+      inviteId: created!.inviteId, inviteeUserId: inviteeId, inviteeStakeAddr: `stake_test1wminvitee${n}`,
+      displayName: 'Newcomer', now: NOW_SEC,
+    });
+    expect(redeemed.ok).toBe(true);
+    return created!.inviteId;
+  }
+
+  /** Opens a draft under the invite, which turns it used, as the create handler does. */
+  async function inviteDraft(inviteeId: string, inviteId: string) {
+    const topicId = crypto.randomUUID();
+    const s = seq++;
+    const { topic } = await createTopic(db(), {
+      categorySlug: PROPOSAL_DRAFTS_CATEGORY_SLUG, authorId: inviteeId, title: `Invited ${s}`, bodyMd: 'x', bodyHtml: '<p>x</p>',
+      now: NOW, rand: `wmi${s}`, topicId, draftInviteId: inviteId,
+      prepend: [markUsedStmt(db(), { inviteId, userId: inviteeId, topicId, now: NOW_SEC })],
+    });
+    return { id: topic.id, category_slug: topic.category_slug, draft_invite_id: topic.draft_invite_id };
+  }
+
+  it('draftComposerMandate offers invite only', async () => {
+    await activeInvite('wm-i1');
+    const m = await draftComposerMandate(db(), member('wm-i1'), NOW_SEC);
+    expect(m.hasMandate).toBe(true);
+    expect(m.inviteOnly).toBe(true);
+    expect(m.options).toBeUndefined();
+  });
+
+  it('an expired invite offers nothing', async () => {
+    await activeInvite('wm-i1x');
+    const m = await draftComposerMandate(db(), member('wm-i1x'), NOW_SEC + 31 * 86400);
+    expect(m).toEqual({ hasMandate: false, options: undefined });
+  });
+
+  it('grant plus invite shows the picker with one grant', async () => {
+    await activeInvite('wm-i2');
+    await insertGrant({ id: 'wm-i2-g', coUserId: 'wm-i2', govActionId: actionIdFor(70) });
+    const m = await draftComposerMandate(db(), { id: 'wm-i2', roles: ['member', 'co-proposer', 'draft-author'] }, NOW_SEC);
+    expect(m.hasMandate).toBe(true);
+    expect(m.inviteOnly).toBeUndefined();
+    expect(m.options?.proposers).toHaveLength(1);
+    expect(m.options?.allowSelf).toBe(false);
+    expect(m.options?.inviteLabel).toMatch(/^DRep /);
+  });
+
+  it('writer with invite gets no invite entry', async () => {
+    await activeInvite('wm-i3');
+    const alone = await draftComposerMandate(db(), { id: 'wm-i3', roles: ['drep', 'draft-author'] }, NOW_SEC);
+    expect(alone).toEqual({ hasMandate: false, options: undefined });
+    await insertGrant({ id: 'wm-i3-g', coUserId: 'wm-i3', govActionId: actionIdFor(71) });
+    const withGrant = await draftComposerMandate(db(), { id: 'wm-i3', roles: ['drep', 'co-proposer'] }, NOW_SEC);
+    expect(withGrant.inviteOnly).toBeUndefined();
+    expect(withGrant.options?.inviteLabel).toBeUndefined();
+    expect(withGrant.options?.allowSelf).toBe(true);
+  });
+
+  it('composerMandate in own invite topic', async () => {
+    const inviteId = await activeInvite('wm-i4');
+    const topic = await inviteDraft('wm-i4', inviteId);
+    expect(topic.draft_invite_id).toBe(inviteId);
+    const own = await composerMandate(db(), member('wm-i4'), topic);
+    expect(own.hasMandate).toBe(true);
+    expect(own.inviteOnly).toBe(true);
+    // A writer in the same seat never acts under the invite.
+    const asWriter = await composerMandate(db(), { id: 'wm-i4', roles: ['drep'] }, topic);
+    expect(asWriter.inviteOnly).toBeUndefined();
+  });
+
+  it('composerMandate in a foreign draft is false, even with an active invite', async () => {
+    const inviteId = await activeInvite('wm-i5');
+    const foreign = await inviteDraft('wm-i5', inviteId);
+    await activeInvite('wm-i6');
+    const m = await composerMandate(db(), member('wm-i6'), foreign);
+    expect(m.hasMandate).toBe(false);
+    expect(m.inviteOnly).toBeUndefined();
+  });
+
+  it('composerMandate in own invite topic with a grant offers the picker', async () => {
+    const inviteId = await activeInvite('wm-i7');
+    const topic = await inviteDraft('wm-i7', inviteId);
+    await insertGrant({ id: 'wm-i7-g', coUserId: 'wm-i7', govActionId: actionIdFor(72) });
+    const m = await composerMandate(db(), { id: 'wm-i7', roles: ['member', 'co-proposer', 'draft-author'] }, topic);
+    expect(m.options?.proposers).toHaveLength(1);
+    expect(m.options?.inviteLabel).toMatch(/^DRep /);
   });
 });

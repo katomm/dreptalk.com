@@ -164,6 +164,22 @@ describe('getTopicBySlug', () => {
     expect(found!.title).toBe('Findable Topic');
   });
 
+  it('carries draft_invite_id, which the thread page needs for the invitee composer', async () => {
+    const { topic } = await createTopic(db(), {
+      categorySlug: 'proposal-drafts',
+      authorId: AUTHOR,
+      title: 'Invited Draft Topic',
+      bodyMd: 'body',
+      bodyHtml: '<p>body</p>',
+      now: T1,
+      rand: 'r012',
+      draftInviteId: 'invite-for-loader',
+    });
+
+    const found = await getTopicBySlug(db(), topic.slug);
+    expect(found!.draft_invite_id).toBe('invite-for-loader');
+  });
+
   it('returns null for an unknown slug', async () => {
     const result = await getTopicBySlug(db(), 'definitely-does-not-exist-xyz');
     expect(result).toBeNull();

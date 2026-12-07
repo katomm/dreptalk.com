@@ -46,6 +46,8 @@ interface Props {
   citablePostIds: Set<string>;
   /** Whether the viewer writes here under a grant, and the draft picker data. Computed once on the page. */
   composerMandate?: ComposerMandate;
+  /** The viewer opened this draft under their own invite: their unstamped posts stay editable. */
+  viewerInviteAuthor?: boolean;
 }
 
 const {
@@ -66,6 +68,7 @@ const {
   viewerActiveGrantIds,
   citablePostIds,
   composerMandate,
+  viewerInviteAuthor = false,
 } = Astro.props;
 
 // Each post carries its own persisted proposer_grant_id (stamped at write
@@ -79,7 +82,8 @@ const grantActiveFor = (post: { proposer_grant_id: string | null }) =>
 // Reply buttons. Writers only: signed-in read-only accounts (plain members,
 // delegators) are refused writes server-side, so they must not see the
 // composer or Reply buttons. A grant for this thread is its own authority, so
-// a pure co-proposer sees them too.
+// a pure co-proposer sees them too, and so does a newcomer in the draft their
+// own invite opened (hasMandate covers both).
 const canParticipate = !!user && (isWriter(user.roles) || !!composerMandate?.hasMandate) && !topic.locked;
 
 const pageUrl = (n: number, hash?: string) =>
@@ -160,6 +164,7 @@ const participantSlugs = [
           postNumber={startIndex !== undefined ? startIndex + i + 1 : undefined}
           mandate={mandateFor(post)}
           stampedGrantActive={grantActiveFor(post)}
+          inviteAuthor={viewerInviteAuthor}
           citable={citablePostIds.has(post.id)}
           foldable={isOpening && topic.category_slug === PROPOSAL_DRAFTS_CATEGORY_SLUG && plainTextLength(post.body_html) > DRAFT_FOLD_CHARS}
         />
@@ -190,6 +195,7 @@ const participantSlugs = [
                     replyTo={flatOnPhone && replyTo ? { postId: replyTo.id, authorName: describe(replyTo.author_id).displayName } : undefined}
                     mandate={mandateFor(child)}
                     stampedGrantActive={grantActiveFor(child)}
+                    inviteAuthor={viewerInviteAuthor}
                     citable={citablePostIds.has(child.id)}
                   />
                 </div>
@@ -226,7 +232,7 @@ const participantSlugs = [
         <p class="reply-sub">Share your thoughts. Be respectful and stay on topic.</p>
       </>
     )}
-    <Composer client:load mode="post" topicId={topic.id} categorySlug={topic.category_slug} openingPostId={thread.openingPost?.id} mandateOptions={composerMandate?.options} participantSlugs={participantSlugs} />
+    <Composer client:load mode="post" topicId={topic.id} categorySlug={topic.category_slug} openingPostId={thread.openingPost?.id} mandateOptions={composerMandate?.options} inviteOnly={composerMandate?.inviteOnly} participantSlugs={participantSlugs} />
     <QuoteSelection client:load />
   </section>
 )}

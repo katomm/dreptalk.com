@@ -12,3 +12,8 @@ const ROLE_WORDS: Record<InviterRole, string> = {
 export function inviterRoleWord(role: InviterRole): string {
   return ROLE_WORDS[role];
 }
+
+/** "<role word> <name>", for example "DRep Alice". */
+export function inviterLabel(role: InviterRole, displayName: string): string {
+  return `${inviterRoleWord(role)} ${displayName}`;
+}

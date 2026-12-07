@@ -206,6 +206,14 @@ export async function hasDraftAuthorInvite(db: D1Database, userId: string, now: 
   return row !== null;
 }
 
+/** Invite `inviteId` when `userId` is its invitee and it is used (not revoked), else null. */
+export async function getUsedInviteOf(db: D1Database, inviteId: string, userId: string): Promise<DraftInvite | null> {
+  return db
+    .prepare(`SELECT ${COLUMNS} FROM draft_invites WHERE id = ?1 AND invitee_user_id = ?2 AND status = 'used'`)
+    .bind(inviteId, userId)
+    .first<DraftInvite>();
+}
+
 /** The invite whose draft is `topicId`, or null. */
 export async function getInviteForTopic(db: D1Database, topicId: string): Promise<DraftInvite | null> {
   return db
