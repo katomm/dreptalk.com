@@ -10,6 +10,7 @@ import { createPairing, approvePairing } from '@/lib/auth/pairing';
 import { getSession, parseSessionToken, sessionLifetimeStart } from '@/lib/auth/session';
 import { POST } from '../poll';
 import { POST as APPROVE } from '../approve';
+import { createDraftInvite, redeemDraftInvite } from '@/lib/db/draftInvites';
 
 const NOW = 1_700_000_000;
 const USER_ID = 'user-pair-poll-1';
@@ -130,6 +131,29 @@ describe('POST /api/auth/pair/poll', () => {
     expect(body.user.roles).toEqual(['co-proposer']);
     const session = await sessionFromResponse(res);
     expect(session.roles).toEqual(['co-proposer']);
+  });
+
+  it('paired device keeps draft-author under a member cap', async () => {
+    await seedUser(0);
+    // The route polls on the real clock, so the invite is redeemed on it too.
+    const invite = await createDraftInvite(env.DB, { inviterUserId: 'inviter-x', inviterRole: 'drep', inviterStakeAddr: 'stake_test1inviterx' });
+    const redeemed = await redeemDraftInvite(env.DB, {
+      inviteId: invite!.inviteId,
+      inviteeUserId: USER_ID,
+      inviteeStakeAddr: 'stake_test1inviteepair',
+      displayName: 'Invitee',
+    });
+    expect(redeemed.ok).toBe(true);
+    const p = await createPairing(env.DB, { userAgent: null });
+    await approvePairing(env.DB, p.code, USER_ID, ['member']);
+
+    const res = await POST(ctx({ pairingId: p.pairingId, deviceSecret: p.deviceSecret }));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { user: { roles: string[] } };
+    expect(body.user.roles).toEqual(['draft-author']);
+    const session = await sessionFromResponse(res);
+    expect(session.roles).toEqual(['draft-author']);
+    expect(session.drepId).toBeNull();
   });
 
   it('grants writer access when both the approver cap and the current account roles allow it', async () => {
