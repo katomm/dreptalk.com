@@ -1,8 +1,9 @@
 ---
-// Tab bar for the governance-action detail page: Overview, Discussion, Votes.
+// Tab bar for the governance-action detail page: Overview, Discussion, Votes, ...
 // Overview lives at /t/[slug]; other tabs append ?tab=<id>.
-import { GA_TABS } from '@/lib/governance/tab.js';
-import type { GaTabId } from '@/lib/governance/tab.js';
+// Addendums mirrors Discussion (N) / Votes (N) with its verified count and
+// exposes an interactive hovercard breaking down Verified vs Unverified buckets.
+import { GA_TABS, type AddendumsBucket, type GaTabId } from '@/lib/governance/tab.js';
 
 interface Props {
   slug: string;
@@ -10,9 +11,28 @@ interface Props {
   commentCount: number;
   /** Total DRep votes on the action; shown as a count badge on the Positions tab. */
   positionsCount?: number;
+  /** Whether the CIP-0185 Addendums tab is enabled on this network. */
+  showAddendums?: boolean;
+  /** Verified CIP-0185 addendums count for this action. */
+  addendumsVerifiedCount?: number;
+  /** Unverified CIP-0185 submissions count for this action. */
+  addendumsUnverifiedCount?: number;
+  /** Active addendums bucket when viewing the Addendums tab. */
+  addendumsBucket?: AddendumsBucket;
 }
 
-const { slug, active, commentCount, positionsCount } = Astro.props;
+const {
+  slug,
+  active,
+  commentCount,
+  positionsCount,
+  showAddendums = false,
+  addendumsVerifiedCount = 0,
+  addendumsUnverifiedCount = 0,
+  addendumsBucket = 'verified',
+} = Astro.props;
+
+const tabs = showAddendums ? GA_TABS : GA_TABS.filter((t) => t.id !== 'addendums');
 
 function tabHref(id: GaTabId): string {
   return id === 'overview' ? `/t/${slug}/` : `/t/${slug}/?tab=${id}`;
@@ -21,21 +41,221 @@ function tabHref(id: GaTabId): string {
 function tabLabel(id: GaTabId, label: string): string {
   if (id === 'discussion') return `${label} (${commentCount})`;
   if (id === 'positions' && positionsCount != null) return `${label} (${positionsCount})`;
+  if (id === 'addendums') return `${label} (${addendumsVerifiedCount})`;
   return label;
 }
+
+const hovercardId = 'ga-addendums-hovercard';
+const interestAttrs: Record<string, string> = { interestfor: hovercardId };
 ---
 
 <nav class="ga-tabbar" aria-label="Governance action sections">
-  {GA_TABS.map((tab) => (
-    <a
-      class={`ga-tabbar__tab${active === tab.id ? ' ga-tabbar__tab--active' : ''}`}
-      href={tabHref(tab.id)}
-      aria-current={active === tab.id ? 'page' : undefined}
-    >
-      {tabLabel(tab.id, tab.label)}
-    </a>
-  ))}
+  {tabs.map((tab) => {
+    if (tab.id === 'addendums') {
+      return (
+        <>
+          <a
+            class:list={[
+              'ga-tabbar__tab',
+              'ga-tabbar__tab--addendums',
+              { 'ga-tabbar__tab--active': active === tab.id },
+            ]}
+            href={tabHref(tab.id)}
+            aria-current={active === tab.id ? 'page' : undefined}
+            data-addendums-trigger
+            {...interestAttrs}
+          >
+            <span>{tabLabel(tab.id, tab.label)}</span>
+            {addendumsUnverifiedCount > 0 && (
+              <span
+                class="ga-tabbar__unverified-dot"
+                aria-hidden="true"
+                title={`${addendumsUnverifiedCount} unverified`}
+              />
+            )}
+          </a>
+          <div
+            id={hovercardId}
+            popover="hint"
+            class="ga-add-hovercard"
+            data-addendums-hovercard
+          >
+            <p class="ga-add-hovercard__title">Addendums breakdown</p>
+            <div class="ga-add-hovercard__buckets">
+              <a
+                href={`/t/${slug}/?tab=addendums&bucket=verified`}
+                class:list={[
+                  'ga-add-hovercard__item',
+                  { 'is-active': active === 'addendums' && addendumsBucket === 'verified' },
+                ]}
+              >
+                <span class="ga-add-hovercard__row">
+                  <span class="ga-add-hovercard__label">Verified</span>
+                  <span class="ga-add-hovercard__count ga-add-hovercard__count--verified">
+                    {addendumsVerifiedCount}
+                  </span>
+                </span>
+                <span class="ga-add-hovercard__hint">
+                  {addendumsVerifiedCount > 0
+                    ? 'Signed by original authors or deposit account'
+                    : 'No verified addendums yet'}
+                </span>
+              </a>
+              <a
+                href={`/t/${slug}/?tab=addendums&bucket=unverified`}
+                class:list={[
+                  'ga-add-hovercard__item',
+                  { 'is-active': active === 'addendums' && addendumsBucket === 'unverified' },
+                ]}
+              >
+                <span class="ga-add-hovercard__row">
+                  <span class="ga-add-hovercard__label">Unverified</span>
+                  <span
+                    class:list={[
+                      'ga-add-hovercard__count',
+                      { 'ga-add-hovercard__count--warn': addendumsUnverifiedCount > 0 },
+                    ]}
+                  >
+                    {addendumsUnverifiedCount}
+                  </span>
+                </span>
+                <span class="ga-add-hovercard__hint">
+                  {addendumsUnverifiedCount > 0
+                    ? 'Not signed by original authors, treat with caution'
+                    : 'No unverified submissions'}
+                </span>
+              </a>
+            </div>
+          </div>
+        </>
+      );
+    }
+
+    return (
+      <a
+        class={`ga-tabbar__tab${active === tab.id ? ' ga-tabbar__tab--active' : ''}`}
+        href={tabHref(tab.id)}
+        aria-current={active === tab.id ? 'page' : undefined}
+      >
+        {tabLabel(tab.id, tab.label)}
+      </a>
+    );
+  })}
 </nav>
+
+<script>
+  function initAddendumsHovercard() {
+    const trigger = document.querySelector<HTMLAnchorElement>('[data-addendums-trigger]');
+    const card = document.querySelector<HTMLElement>('[data-addendums-hovercard]');
+    if (!trigger || !card || trigger.dataset.hcBound === '1') return;
+    trigger.dataset.hcBound = '1';
+
+    const hasNativePopover = Object.hasOwn(HTMLElement.prototype, 'popover');
+    const hasNativeInterest =
+      'interestForElement' in HTMLAnchorElement.prototype ||
+      'interestForElement' in HTMLButtonElement.prototype;
+    const hasAnchorPos = typeof CSS !== 'undefined' && CSS.supports('position-area', 'block-end');
+
+    const positionFallback = () => {
+      if (hasAnchorPos) return;
+      const rect = trigger.getBoundingClientRect();
+      const width = Math.min(288, window.innerWidth - 16);
+      const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+      card.style.position = 'fixed';
+      card.style.inset = 'auto';
+      card.style.margin = '0';
+      card.style.left = `${Math.round(left)}px`;
+      card.style.top = `${Math.round(rect.bottom + 6)}px`;
+    };
+
+    const showCard = () => {
+      positionFallback();
+      if (hasNativePopover) {
+        try {
+          if (!card.matches(':popover-open')) card.showPopover();
+        } catch {
+          card.classList.add('is-open');
+        }
+      } else {
+        card.classList.add('is-open');
+      }
+    };
+
+    const hideCard = () => {
+      if (hasNativePopover) {
+        try {
+          if (card.matches(':popover-open')) card.hidePopover();
+        } catch {
+          card.classList.remove('is-open');
+        }
+      } else {
+        card.classList.remove('is-open');
+      }
+    };
+
+    if (!hasNativeInterest) {
+      let openTimer: number | null = null;
+      let closeTimer: number | null = null;
+
+      const cancelTimers = () => {
+        if (openTimer !== null) {
+          window.clearTimeout(openTimer);
+          openTimer = null;
+        }
+        if (closeTimer !== null) {
+          window.clearTimeout(closeTimer);
+          closeTimer = null;
+        }
+      };
+
+      const scheduleOpen = () => {
+        cancelTimers();
+        openTimer = window.setTimeout(showCard, 120);
+      };
+
+      const scheduleClose = () => {
+        cancelTimers();
+        closeTimer = window.setTimeout(hideCard, 220);
+      };
+
+      trigger.addEventListener('pointerenter', (e) => {
+        if (e.pointerType !== 'touch') scheduleOpen();
+      });
+      trigger.addEventListener('pointerleave', (e) => {
+        if (e.pointerType !== 'touch') scheduleClose();
+      });
+      card.addEventListener('pointerenter', () => cancelTimers());
+      card.addEventListener('pointerleave', () => scheduleClose());
+
+      trigger.addEventListener('focusin', () => showCard());
+      const handleFocusOut = (e: FocusEvent) => {
+        const next = e.relatedTarget as Node | null;
+        if (next && (trigger.contains(next) || card.contains(next))) return;
+        scheduleClose();
+      };
+      trigger.addEventListener('focusout', handleFocusOut);
+      card.addEventListener('focusout', handleFocusOut);
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') hideCard();
+      });
+    } else if (!hasAnchorPos) {
+      card.addEventListener('toggle', (e) => {
+        if ((e as ToggleEvent).newState === 'open') positionFallback();
+      });
+    }
+
+    if (!hasAnchorPos) {
+      window.addEventListener('resize', () => {
+        if (hasNativePopover ? card.matches(':popover-open') : card.classList.contains('is-open')) {
+          positionFallback();
+        }
+      });
+    }
+  }
+
+  initAddendumsHovercard();
+</script>
 
 <style>
   .ga-tabbar {
@@ -63,6 +283,7 @@ function tabLabel(id: GaTabId, label: string): string {
   .ga-tabbar__tab {
     display: inline-flex;
     align-items: center;
+    gap: 0.35rem;
     padding: 0.625rem 1rem;
     font-size: 0.9rem;
     font-weight: 500;
@@ -78,9 +299,158 @@ function tabLabel(id: GaTabId, label: string): string {
   .ga-tabbar__tab:hover {
     color: var(--fg);
   }
+  .ga-tabbar__tab:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+    border-radius: 0.25rem;
+  }
   .ga-tabbar__tab--active {
     color: var(--fg);
     font-weight: 700;
     border-bottom-color: var(--accent);
+  }
+  .ga-tabbar__tab--addendums {
+    anchor-name: --ga-addendums-tab;
+    --interest-delay-start: 0.15s;
+    interest-delay-start: var(--interest-delay-start);
+    --interest-delay-end: 0.2s;
+    interest-delay-end: var(--interest-delay-end);
+  }
+  .ga-tabbar__unverified-dot {
+    width: 0.42rem;
+    height: 0.42rem;
+    border-radius: 999px;
+    background: var(--c-cc, #d97706);
+    flex-shrink: 0;
+  }
+
+  .ga-add-hovercard {
+    width: min(18rem, calc(100vw - 1rem));
+    padding: 0.55rem;
+    border-radius: var(--radius, 14px);
+    border: 1px solid var(--border);
+    background: var(--surface-2, var(--bg));
+    color: var(--fg);
+    box-shadow: var(--shadow-lg, 0 12px 28px rgb(0 0 0 / 0.18));
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+    transform-origin: top center;
+  }
+
+  @supports not selector(:popover-open) {
+    .ga-add-hovercard:not(.is-open) {
+      display: none;
+    }
+  }
+
+  :global([popover].ga-add-hovercard:popover-open),
+  .ga-add-hovercard.is-open {
+    display: block;
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  @supports (position-area: block-end) {
+    .ga-add-hovercard {
+      position-anchor: --ga-addendums-tab;
+      inset: auto;
+      margin: 0;
+      position-area: block-end span-inline-end;
+      position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
+      margin-block-start: 0.375rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .ga-add-hovercard {
+      transition:
+        opacity 0.16s ease,
+        transform 0.16s ease,
+        display 0.16s ease,
+        overlay 0.16s ease;
+      transition-behavior: allow-discrete;
+    }
+  }
+
+  .ga-add-hovercard__title {
+    margin: 0.15rem 0.45rem 0.4rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  .ga-add-hovercard__buckets {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  .ga-add-hovercard__item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-block-size: 44px;
+    padding: 0.5rem 0.6rem;
+    border-radius: var(--radius-sm, 9px);
+    border: 1px solid transparent;
+    text-decoration: none;
+    color: var(--fg);
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+  }
+  .ga-add-hovercard__item:hover {
+    background: var(--surface);
+    border-color: var(--border);
+  }
+  .ga-add-hovercard__item.is-active {
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  }
+  .ga-add-hovercard__item:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .ga-add-hovercard__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .ga-add-hovercard__label {
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  .ga-add-hovercard__count {
+    font-variant-numeric: tabular-nums;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 0.08rem 0.45rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    background: var(--bg);
+  }
+  .ga-add-hovercard__count--verified {
+    border-color: color-mix(in srgb, var(--c-pos, #15692e) 45%, var(--border));
+    color: var(--c-pos, #15692e);
+    background: color-mix(in srgb, var(--c-pos, #15692e) 12%, var(--bg));
+  }
+  .ga-add-hovercard__count--warn {
+    border-color: color-mix(in srgb, var(--c-cc, #c2410c) 45%, var(--border));
+    color: var(--c-cc, #c2410c);
+    background: color-mix(in srgb, var(--c-cc, #c2410c) 12%, var(--bg));
+  }
+  .ga-add-hovercard__hint {
+    font-size: 0.76rem;
+    color: var(--muted);
+    line-height: 1.35;
+  }
+</style>
+
+<style is:global>
+  @starting-style {
+    [popover].ga-add-hovercard:popover-open {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.98);
+    }
   }
 </style>
