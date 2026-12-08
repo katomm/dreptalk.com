@@ -3,6 +3,7 @@
 export const prerender = false;
 
 import { getEntry } from 'astro:content';
+import type { MarkdownHeading } from 'astro';
 import HelpLayout from '@/layouts/HelpLayout.astro';
 import JsonLd from '@/components/JsonLd.astro';
 import ReleaseList from '@/components/ReleaseList.astro';
@@ -12,6 +13,7 @@ import { splitAtRelated } from '@/lib/help/related.js';
 import { isDemoId, splitAtDemos } from '@/lib/help/demos.js';
 import { DEMOS } from '@/components/help-demos/index.js';
 import { splitInlineCode } from '@/lib/help/inlineCode.js';
+import { FAQ_HEADING, guideOutline } from '@/lib/help/outline.js';
 import { ogCardVersion } from '@/lib/og/version.js';
 import { releasesWithFallback } from '@/lib/github/lastGoodReleases.js';
 
@@ -42,9 +44,12 @@ const { body, related } = splitAtRelated(entry.rendered?.html ?? '');
 // Demo markers in the guide become live component examples. An unknown id is
 // caught by the guide marker test, so rendering just leaves it out.
 const segments = splitAtDemos(body);
+// The content store keeps the markdown headings untyped in its render metadata.
+const headings = (entry.rendered?.metadata?.headings ?? []) as MarkdownHeading[];
+const outline = guideOutline(headings, faqs.length > 0);
 ---
 
-<HelpLayout title={`${d.title} - DRepTalk`} description={d.description} crumb={d.cardLabel} heading={d.title} updated={d.updated} glossaryTerms illustration={`/help/${entry.id}.webp`} ogImage={`/og/help/${entry.id}.png?v=${ogCardVersion([d.title, d.description, d.category, d.updated?.getTime()])}`}>
+<HelpLayout title={`${d.title} - DRepTalk`} description={d.description} crumb={d.cardLabel} heading={d.title} updated={d.updated} glossaryTerms outline={outline} illustration={`/help/${entry.id}.webp`} ogImage={`/og/help/${entry.id}.png?v=${ogCardVersion([d.title, d.description, d.category, d.updated?.getTime()])}`}>
   <JsonLd data={breadcrumbLd} />
   <JsonLd data={articleLd} />
   {faqLd && <JsonLd data={faqLd} />}
@@ -57,7 +62,7 @@ const segments = splitAtDemos(body);
   })}
   {faqs.length > 0 && (
     <>
-      <h2 id="frequently-asked-questions">Frequently asked questions</h2>
+      <h2 id={FAQ_HEADING.slug}>{FAQ_HEADING.text}</h2>
       {faqs.map((f) => (
         <>
           <h3>{f.q}</h3>

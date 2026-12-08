@@ -5,6 +5,8 @@
 import Layout from '@/layouts/Layout.astro';
 import GlossaryTerms from '@/components/glossary/GlossaryTerms.astro';
 import { isoDate } from '@/lib/format/date.js';
+import PageOutline from '@/components/PageOutline.astro';
+import type { OutlineHeading } from '@/components/PageOutline.astro';
 
 interface Props {
   title: string;
@@ -28,9 +30,13 @@ interface Props {
   // one master by `npm run assets:help`, which a new guide has to be run through.
   // Help guides pass this, the glossary does not.
   illustration?: string;
+  // Chapters for the "On this page" outline. Shown as a sticky column next to
+  // the guide on wide screens, hidden below that. Empty means no outline.
+  outline?: readonly OutlineHeading[];
 }
 
-const { title, description, crumb, heading = crumb, ogImage, parent = { href: '/help/', label: 'Help' }, updated, glossaryTerms = false, illustration } = Astro.props;
+const { title, description, crumb, heading = crumb, ogImage, parent = { href: '/help/', label: 'Help' }, updated, glossaryTerms = false, illustration, outline = [] } = Astro.props;
+const hasOutline = outline.length > 0;
 
 // Public help pages: cache at the edge but keep them reasonably fresh.
 Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600');
@@ -45,22 +51,34 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600'
     <span>{crumb}</span>
   </nav>
 
-  <div class="help-head">
+  {/* One markup for every width, placed by CSS. The rail holds the
+      illustration and, for long guides, the outline. By default it hangs in
+      the top right like a header picture. With an outline on a wide screen it
+      becomes the right grid column, so the sticky outline sits under the
+      illustration instead of running into it. */}
+  <div class:list={['help-page', { 'help-page--outline': hasOutline }]}>
     <div class="help-head__text">
       <h1 style="margin:0 0 0.5rem;">{heading}</h1>
       {updated && (
         <p class="page-updated">Last updated {isoDate(updated)}</p>
       )}
     </div>
-    {illustration && (
-      <img class="help-head__illu" src={illustration} width="360" height="360" loading="lazy" alt="" />
+    {(illustration || hasOutline) && (
+      <div class="help-rail">
+        {illustration && (
+          <img class="help-head__illu" src={illustration} width="360" height="360" loading="lazy" alt="" />
+        )}
+        {hasOutline && (
+          <div class="help-outline">
+            <PageOutline headings={outline} />
+          </div>
+        )}
+      </div>
     )}
+    <article class="prose">
+      <slot />
+    </article>
   </div>
-
-  <article class="prose">
-    <slot />
-  </article>
-
   {glossaryTerms && <GlossaryTerms hosts="article.prose" />}
 </Layout>
 
@@ -69,18 +87,24 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600'
      not stretch the header row and push the body text down. The heading
      reserves its width. The prose column (64ch) stays clear of it only while
      the container is wide enough, see the breakpoint below. */
-  .help-head {
+  .help-page {
     position: relative;
   }
   .help-head__text {
     padding-right: 200px;
   }
-  .help-head__illu {
+  .help-rail {
     position: absolute;
     top: -1rem;
     right: 0;
+  }
+  .help-head__illu {
+    display: block;
     width: 180px;
     height: 180px;
+  }
+  .help-outline {
+    display: none;
   }
   /* The violet line art is drawn for light ground. On dark, a partial invert
      flips lightness (dark lines become light, pale fills calm down) while the
@@ -93,23 +117,54 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600'
      side by side header needs 64ch (750px) + 180px illustration + 48px
      container padding = 978px, plus a small gap. */
   @media (max-width: 1000px) {
-    .help-head {
+    .help-page {
       display: flex;
-      flex-direction: column-reverse;
-      align-items: center;
-      gap: 0.5rem;
+      flex-direction: column;
+    }
+    .help-rail {
+      order: -1;
+      position: static;
+      align-self: center;
+      margin-bottom: 0.5rem;
     }
     .help-head__text {
-      align-self: stretch;
       padding-right: 0;
     }
     .help-head__illu {
-      position: static;
       width: 170px;
       height: 170px;
     }
   }
-
+  /* Long guides on wide screens: the rail becomes a right column spanning the
+     heading and the guide, and the outline sticks below the illustration while
+     the guide scrolls. 750px prose + 3rem gap + 16rem rail + 48px container
+     padding needs about 1100px. */
+  @media (min-width: 1120px) {
+    .help-page--outline {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 16rem;
+      column-gap: 3rem;
+      align-items: start;
+    }
+    .help-page--outline .help-head__text {
+      padding-right: 0;
+    }
+    .help-page--outline .help-rail {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      align-self: stretch;
+      position: static;
+      margin-top: -1rem;
+    }
+    .help-page--outline .help-outline {
+      display: block;
+      position: sticky;
+      top: 1.5rem;
+      max-height: calc(100vh - 3rem);
+      overflow-y: auto;
+      margin-top: 1.5rem;
+    }
+  }
   .page-updated {
     margin: 0 0 1.25rem;
     font-size: 0.8125rem;
@@ -127,6 +182,8 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600'
     font-size: 0.9375rem;
   }
   .prose :global(h2) {
+    /* A chapter jumped to from the outline sits a little below the viewport edge. */
+    scroll-margin-top: 1rem;
     margin: 1.75rem 0 0.5rem;
     font-size: 1.0625rem;
     color: var(--fg);
