@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { submitComposer, submitEdit, type MandateOptions } from '@/lib/forum/composer.js';
+import { submitComposer, submitEdit, voteReplySuccessUrl, type MandateOptions } from '@/lib/forum/composer.js';
 import { REPLY_EVENT, type ReplyEventDetail } from '@/lib/forum/replyEvent.js';
 import { EDIT_EVENT, type EditEventDetail } from '@/lib/forum/editEvent.js';
 import { QUOTE_EVENT, type QuoteEventDetail } from '@/lib/forum/quoteEvent.js';
@@ -7,6 +7,8 @@ import { buildQuoteBlock, appendQuote } from '@/lib/forum/quoteFormat.js';
 import { initialDraftBody } from '@/lib/forum/draftTemplate.js';
 import { maxPostBody } from '@/lib/forum/postLimits.js';
 import MarkdownEditor, { type MarkdownEditorHandle } from '@/components/MarkdownEditor.js';
+import { threadPageUrl } from '@/lib/forum/paging.js';
+import { VOTE_REPLY_LIMIT, type VoteRefRole } from '@/lib/forum/voteReply.js';
 
 const SELF_VALUE = 'self';
 const INVITE_VALUE = 'invite';
@@ -16,6 +18,27 @@ function toActAs(value: string): 'self' | 'invite' | { proposerStakeAddr: string
   if (value === SELF_VALUE) return 'self';
   if (value === INVITE_VALUE) return 'invite';
   return { proposerStakeAddr: value };
+}
+
+/** The vote a team member is answering, handed over by the page for a replyVote link. */
+export interface ComposerVoteReplyProps {
+  role: VoteRefRole;
+  key: string;
+  /** The voter's name as on the Votes tab. */
+  name: string;
+  /** Vote replies the team has used in this topic. */
+  used: number;
+}
+
+// Leaving vote reply mode also hides the server-rendered rationale panel, so
+// nothing quotes a vote into an ordinary reply, and drops replyVote from the
+// URL, so the reload after an ordinary reply does not reopen vote mode.
+function dropVoteReplyPageState(): void {
+  document.querySelector<HTMLElement>('[data-quote-source="vote"]')?.setAttribute('hidden', '');
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has('replyVote')) return;
+  url.searchParams.delete('replyVote');
+  window.history.replaceState(window.history.state, '', url);
 }
 
 interface ComposerProps {
@@ -30,9 +53,13 @@ interface ComposerProps {
   inviteOnly?: boolean;
   /** Profile slugs of the thread's participants, listed first by the @mention picker. */
   participantSlugs?: string[];
+  /** The topic's slug, for links to a post of the thread. */
+  topicSlug?: string;
+  /** Opens in vote reply mode: a top-level post that answers this vote. */
+  voteReply?: ComposerVoteReplyProps;
 }
 
-export default function Composer({ mode, categorySlug, topicId, openingPostId, mandateOptions, inviteOnly, participantSlugs }: ComposerProps) {
+export default function Composer({ mode, categorySlug, topicId, openingPostId, mandateOptions, inviteOnly, participantSlugs, topicSlug, voteReply }: ComposerProps) {
   const choiceCount =
     (mandateOptions?.proposers.length ?? 0) + (mandateOptions?.allowSelf ? 1 : 0) + (mandateOptions?.inviteLabel ? 1 : 0);
   const showPicker = choiceCount >= 2;
@@ -42,6 +69,11 @@ export default function Composer({ mode, categorySlug, topicId, openingPostId, m
   const [bodyMd, setBodyMd] = useState(() => initialDraftBody(mode, categorySlug));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The team's reply that already holds the vote's slot, linked next to the error.
+  const [existingReplyId, setExistingReplyId] = useState<string | null>(null);
+  // Vote reply mode. Mutually exclusive with replyTo and editingPostId: either
+  // of those leaves it, and so does its own Cancel.
+  const [voteMode, setVoteMode] = useState<ComposerVoteReplyProps | null>(voteReply ?? null);
   // Reply target set by a post's Reply button (one-level threading).
   const [replyTo, setReplyTo] = useState<ReplyEventDetail | null>(null);
   // Post being edited, set by a post's Edit button. Mutually exclusive with replyTo.
@@ -63,8 +95,11 @@ export default function Composer({ mode, categorySlug, topicId, openingPostId, m
     const onReply = (e: Event) => {
       const detail = (e as CustomEvent<ReplyEventDetail>).detail;
       if (!detail?.postId) return;
-      // Reply and edit are mutually exclusive: starting a reply leaves edit mode.
+      // Reply, edit and vote reply are mutually exclusive: starting a reply
+      // leaves the other two.
       setEditingPostId(null);
+      setVoteMode(null);
+      dropVoteReplyPageState();
       setReplyTo(detail);
       formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       editorRef.current?.focus();
@@ -81,6 +116,8 @@ export default function Composer({ mode, categorySlug, topicId, openingPostId, m
       const detail = (e as CustomEvent<EditEventDetail>).detail;
       if (!detail?.postId) return;
       setReplyTo(null);
+      setVoteMode(null);
+      dropVoteReplyPageState();
       setEditingPostId(detail.postId);
       setBodyMd(detail.bodyMd);
       formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -93,12 +130,13 @@ export default function Composer({ mode, categorySlug, topicId, openingPostId, m
   // The floating "Quote reply" button lives in server-rendered post markup, it
   // hands the selected passage here via a window event. Quoting never touches
   // replyTo (stacked quotes can come from several posts, so there is no single
-  // thread parent) and is refused while editing or submitting.
+  // thread parent) and is refused while editing or submitting. A quote from the
+  // rationale panel of a vote reply has no post id.
   useEffect(() => {
     if (mode !== 'post') return;
     const onQuote = (e: Event) => {
       const detail = (e as CustomEvent<QuoteEventDetail>).detail;
-      if (!detail?.postId || !detail.text) return;
+      if (!detail?.text) return;
       if (editingPostId || submitting) return;
       const block = buildQuoteBlock({ author: detail.author, href: detail.href, text: detail.text });
       const result = appendQuote(bodyMd, block, bodyMax);
@@ -123,6 +161,7 @@ export default function Composer({ mode, categorySlug, topicId, openingPostId, m
   const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
+    setExistingReplyId(null);
     setSubmitting(true);
 
     // Edit path: update an existing post, then reload onto it.
@@ -146,13 +185,18 @@ export default function Composer({ mode, categorySlug, topicId, openingPostId, m
         title: title.trim(),
         topicId,
         bodyMd: bodyMd.trim(),
-        parentPostId: replyTo?.postId,
+        parentPostId: voteMode ? undefined : replyTo?.postId,
         actAs: showPicker ? toActAs(actAsValue) : inviteOnly ? 'invite' : undefined,
+        voteRef: voteMode ? { role: voteMode.role, key: voteMode.key } : undefined,
       },
     });
 
     if (result.ok) {
-      if (mode === 'topic' && result.slug) {
+      if (voteMode && topicSlug && result.postId) {
+        // Open the reply without replyVote, so the page shows the ordinary composer.
+        sessionStorage.setItem('dreptalk:land-on-post', result.postId);
+        window.location.href = voteReplySuccessUrl(topicSlug, result.postId);
+      } else if (mode === 'topic' && result.slug) {
         window.location.href = `/t/${result.slug}/`;
       } else {
         if (result.postId) {
@@ -163,6 +207,7 @@ export default function Composer({ mode, categorySlug, topicId, openingPostId, m
       }
     } else {
       setError(result.error ?? 'Something went wrong.');
+      setExistingReplyId(result.existingPostId ?? null);
       setSubmitting(false);
     }
   };
@@ -251,6 +296,34 @@ export default function Composer({ mode, categorySlug, topicId, openingPostId, m
           >
             &#10005;
           </button>
+        </div>
+      )}
+      {voteMode && (
+        <div data-vote-reply style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', fontSize: '0.8125rem', color: 'var(--muted)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <span>Replying to the vote of <strong style={{ color: 'var(--fg)' }}>{voteMode.name}</strong></span>
+            <button
+              type="button"
+              onClick={() => {
+                setVoteMode(null);
+                dropVoteReplyPageState();
+              }}
+              title="Post as an ordinary comment instead"
+              style={{
+                background: 'none',
+                border: 'none',
+                color: 'var(--muted)',
+                textDecoration: 'underline',
+                cursor: 'pointer',
+                padding: 0,
+                font: 'inherit',
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+          <span>This is your team's one reply to this vote. You can edit it later. Follow-ups go in the thread.</span>
+          <span>{`${voteMode.used} of ${VOTE_REPLY_LIMIT} vote replies used`}</span>
         </div>
       )}
       {replyTo && (
@@ -373,7 +446,15 @@ export default function Composer({ mode, categorySlug, topicId, openingPostId, m
           <svg className="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" />
           </svg>
-          <div className="callout__body">{error}</div>
+          <div className="callout__body">
+            {error}
+            {existingReplyId && topicSlug && (
+              <>
+                {' '}
+                <a href={threadPageUrl({ slug: topicSlug, governance: true, hash: `#post-${existingReplyId}` })}>View reply</a>
+              </>
+            )}
+          </div>
         </div>
       )}
 

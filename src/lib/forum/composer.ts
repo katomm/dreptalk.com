@@ -1,6 +1,9 @@
 // Pure flow logic for submitting topic/post forms from the Composer island.
 // All I/O is injected via fetchImpl so tests can supply a fake fetch.
 
+import { threadPageUrl } from './paging.js';
+import type { VoteRefRole } from './voteReply.js';
+
 export interface ComposerPayload {
   categorySlug?: string;
   title?: string;
@@ -10,6 +13,8 @@ export interface ComposerPayload {
   parentPostId?: string;
   /** Proposal Drafts only: whose voice the write speaks with. Omitted when there is no choice. */
   actAs?: 'self' | 'invite' | { proposerStakeAddr: string };
+  /** Vote reply mode: the vote this top-level post answers. */
+  voteRef?: { role: VoteRefRole; key: string };
 }
 
 /** A proposer the viewer holds an active grant from, as the composer's picker lists it. */
@@ -36,6 +41,13 @@ export interface ComposerResult {
   /** The created post's id (mode 'post'); drives the post-submit scroll target. */
   postId?: string;
   error?: string;
+  /** The team's reply that already holds the vote's slot, sent with a 409. */
+  existingPostId?: string;
+}
+
+/** Where a new vote reply opens: the post on the discussion tab, without replyVote. */
+export function voteReplySuccessUrl(topicSlug: string, postId: string): string {
+  return threadPageUrl({ slug: topicSlug, governance: true, hash: `#post-${postId}` });
 }
 
 /**
@@ -72,6 +84,7 @@ export async function submitComposer(args: {
     } else {
       url = `/api/topics/${payload.topicId}/posts`;
       body = { bodyMd: payload.bodyMd, parentPostId: payload.parentPostId, actAs: payload.actAs };
+      if (payload.voteRef) body.voteRef = { role: payload.voteRef.role, key: payload.voteRef.key };
     }
 
     const response = await fetcher(url, {
@@ -89,11 +102,14 @@ export async function submitComposer(args: {
       return { ok: true, postId: data?.postId };
     }
 
-    // Non-2xx: try to read a message from the response body.
+    // Non-2xx: try to read a message from the response body. A readable
+    // message, when the server sends one next to the error code, wins.
     let errorMessage: string | undefined;
+    let existingPostId: string | undefined;
     try {
-      const data = (await response.json()) as { error?: string };
-      errorMessage = data.error;
+      const data = (await response.json()) as { error?: string; message?: string; existingPostId?: unknown };
+      errorMessage = data.message ?? data.error;
+      if (response.status === 409 && typeof data.existingPostId === 'string') existingPostId = data.existingPostId;
     } catch {
       // Body unreadable; fall through to fallback.
     }
@@ -101,6 +117,7 @@ export async function submitComposer(args: {
     return {
       ok: false,
       error: errorMessage ?? `Request failed with status ${response.status}`,
+      ...(existingPostId ? { existingPostId } : {}),
     };
   } catch (err) {
     return {

@@ -95,6 +95,24 @@ Revoking ends the co-proposer's access immediately. Posts written under the
 mandate keep their badge, since it records who wrote on whose behalf at the
 time.
 
+## Replying to votes
+
+The proposer and every co-proposer with an active mandate can answer a single vote directly. On the action's Votes tab, a confirmed vote that carries a rationale shows a "Reply to this vote" button. It appears in the DRep, SPO and Constitutional Committee lists. Committee ballots in the "Not counted" list are shown for the record only and have no button, and neither does a vote without a rationale.
+
+<img class="shot" src="/help/shots/help-vote-reply-row.webp" alt="The Votes tab as seen by the proposer team: the counter 0 of 10 vote replies used with the note that the team can reply to each vote once, above an expanded No vote with its rationale and a Reply to this vote button" width="840" height="311" loading="lazy" />
+
+The button opens the Discussion composer in vote-reply mode. Above the editor, the "Show rationale" panel holds the full rationale, so you can read it while you write. If you want to answer one specific point, select a single passage of up to 400 characters in that panel and it is inserted as an attributed blockquote. Quoting with the mouse works on desktop only. On a phone you can still write the reply, just without the quote.
+
+The reply is a normal top-level post in the discussion. Above your text it carries a reference card with the voter, the vote badge, a short excerpt of the rationale and a "Read rationale" link. If the voter also posted the rationale in the thread, the card adds "Also posted in this thread". When the voter later changes their vote or their rationale, the card says so, so readers know your reply was written against an earlier version.
+
+<img class="shot" src="/help/shots/help-vote-reply-card.webp" alt="A proposer reply in the discussion: a reference card naming the voter, the No badge, an excerpt and a Read rationale link, then a quoted passage from the rationale and the answer below it" width="840" height="381" loading="lazy" />
+
+**One reply per vote.** The whole proposer team shares one reply for each vote. You can edit it later (a co-proposer only while their mandate is active), but you cannot delete it. If the conversation continues, follow up in the thread under your reply.
+
+**Ten replies per action.** Each action allows up to 10 vote replies from the team, and the Votes tab shows "N of 10 vote replies used". At 10 the buttons go away. The limit is there so a reply stays a considered answer to a particular voter instead of a reaction to every vote. Pick the votes where an answer helps most, and when several voters raise the same point, answer it once in a post in the thread instead.
+
+**What others see.** Everyone sees a "Proposer replied" marker on the voter's row, and the team sees "View reply" to jump to its own post. A voter who has a DRepTalk account gets a notification. It falls under the reply setting in their notification preferences.
+
 ## Discussing a proposal before you submit it
 
 You can share a draft of your governance action in

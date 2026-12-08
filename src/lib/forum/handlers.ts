@@ -19,7 +19,12 @@ import { getValidActiveInvite, markUsedStmt, type DraftInvite } from '../db/draf
 import { isGrantActiveForUser } from '../db/proposerGrants.js';
 import { isSystemAuthor } from './author.js';
 import { toBase64Url } from '../crypto/base64url.js';
-import { notifyReply, notifyMentions } from '../notifications/notify.js';
+import { notifyReply, notifyMentions, notifyVoteReply } from '../notifications/notify.js';
+import { parseVoteRef, VOTE_REPLY_ERROR_MESSAGES } from './voteReply.js';
+import { getGovernanceActionByTopicId } from '../db/governance.js';
+import { isActionProposer } from '../auth/actionProposer.js';
+import { findVoterUser, getVoteReplyTarget, isReplyable, voteRefKey } from '../governance/voteReplyTarget.js';
+import { createVoteReply, getVoteReplyState } from '../db/voteReplies.js';
 import { extractMentionSlugs, resolveMentions } from './mentions.js';
 import { reconcilePostDocs } from '../cip100/reconcile.js';
 import { originForNetwork } from '../cip100/origin.js';
@@ -261,6 +266,8 @@ export interface CreatePostInput {
     parentPostId?: unknown;
     /** Proposal Drafts only: 'self', 'invite' or { proposerStakeAddr }, see parseActAs. */
     actAs?: unknown;
+    /** Governance threads only: { role, key } of the vote a proposer's team answers, see parseVoteRef. */
+    voteRef?: unknown;
   };
   db: D1Database;
   rateLimiter: DurableObjectNamespace<RateLimiter>;
@@ -290,11 +297,15 @@ export async function handleCreatePost(input: CreatePostInput): Promise<HandlerR
       return { status: 401, json: { ok: false, error: 'unauthorized' } };
     }
     const topic = await db
-      .prepare('SELECT id, category_slug, draft_invite_id FROM topics WHERE id = ? AND deleted = 0')
+      .prepare('SELECT id, category_slug, slug, draft_invite_id FROM topics WHERE id = ? AND deleted = 0')
       .bind(topicId)
-      .first<{ id: string; category_slug: string; draft_invite_id: string | null }>();
+      .first<{ id: string; category_slug: string; slug: string; draft_invite_id: string | null }>();
     if (!topic) {
       return { status: 404, json: { ok: false, error: 'topic_not_found' } };
+    }
+    // A vote reply has its own gate, target checks and notification.
+    if (body.voteRef !== undefined && body.voteRef !== null) {
+      return await createVoteReplyPost({ ...input, user, topic });
     }
     const mandate = await resolvePostMandate(db, user.id, topic, sessionActAs(user, body.actAs));
     if ('error' in mandate) return CHOOSE_PROPOSER;
@@ -365,6 +376,112 @@ export async function handleCreatePost(input: CreatePostInput): Promise<HandlerR
     }
     return { status: 500, json: { ok: false, error: 'internal error' } };
   }
+}
+
+const VOTE_NOT_REPLYABLE: HandlerResult = {
+  status: 400,
+  json: { ok: false, error: 'vote_not_replyable', message: VOTE_REPLY_ERROR_MESSAGES.vote_not_replyable },
+};
+
+/**
+ * The vote reply branch of handleCreatePost: one top-level reply per vote
+ * from the action's proposer or a co-proposer with an active grant for it.
+ * The proposer's reply carries no grant, a co-proposer's carries its grant
+ * like any mandated post. Only a confirmed, counted vote with a loaded
+ * rationale can take a reply. The stored vote and anchor hash come from that
+ * live vote, never from the client. The voter, when they have an account,
+ * gets one vote_reply notification instead of a mention or reply.
+ */
+async function createVoteReplyPost(
+  input: CreatePostInput & { user: User; topic: { id: string; category_slug: string; slug: string } },
+): Promise<HandlerResult> {
+  const { user, topic, body, db, rateLimiter, now } = input;
+
+  const ref = parseVoteRef(body.voteRef);
+  if (!ref) return { status: 400, json: { ok: false, error: 'invalid vote reference' } };
+  if (body.parentPostId !== undefined && body.parentPostId !== null) {
+    return { status: 400, json: { ok: false, error: 'a vote reply cannot reply to a post' } };
+  }
+  const ga = await getGovernanceActionByTopicId(db, topic.id);
+  if (!ga) return VOTE_NOT_REPLYABLE;
+
+  // The proposer speaks for themselves, a co-proposer needs a grant that is
+  // active right now (read per write, so a revoked grant fails here).
+  let grantId: string | null = null;
+  if (!(await isActionProposer(db, user, ga))) {
+    const mandate = await resolvePostMandate(db, user.id, topic);
+    if ('error' in mandate || mandate.grantId === null) {
+      return { status: 403, json: { ok: false, error: 'forbidden' } };
+    }
+    grantId = mandate.grantId;
+  }
+
+  const allowed = await checkRate(rateLimiter, `post:${user.id}`, { max: 20, windowSec: 600, now });
+  if (!allowed) {
+    return { status: 429, json: { ok: false, error: 'rate_limited' } };
+  }
+
+  const bodyMd = (typeof body.bodyMd === 'string' ? body.bodyMd : '').trim();
+  if (bodyMd.length === 0 || bodyMd.length > POST_BODY_MAX) {
+    return { status: 400, json: { ok: false, error: `body must be 1 to ${POST_BODY_MAX} characters` } };
+  }
+
+  const target = await getVoteReplyTarget(db, ga, topic.slug, ref);
+  if (!target || !isReplyable(target)) return VOTE_NOT_REPLYABLE;
+
+  const { mentions, mentionUserIds } = await resolveBodyMentions(db, bodyMd);
+  const bodyHtml = renderMarkdown(bodyMd, { mentions });
+
+  let postId: string;
+  try {
+    const post = await createVoteReply(db, {
+      topicId: topic.id,
+      authorId: user.id,
+      bodyMd,
+      bodyHtml,
+      now,
+      proposerGrantId: grantId,
+      ref: { role: ref.role, key: ref.key, vote: target.vote, hash: target.metaHash },
+    });
+    postId = post.id;
+  } catch (err) {
+    const code = err instanceof Error ? err.message : '';
+    if (code === 'vote_reply_taken') {
+      const existing = (await getVoteReplyState(db, topic.id)).byVote.get(voteRefKey(ref));
+      return {
+        status: 409,
+        json: { ok: false, error: code, message: VOTE_REPLY_ERROR_MESSAGES.vote_reply_taken, existingPostId: existing?.postId ?? null },
+      };
+    }
+    if (code === 'vote_reply_limit') {
+      return { status: 409, json: { ok: false, error: code, message: VOTE_REPLY_ERROR_MESSAGES.vote_reply_limit } };
+    }
+    if (code === 'topic_locked') return { status: 403, json: { ok: false, error: 'topic_locked' } };
+    if (code === 'topic_not_found') return { status: 404, json: { ok: false, error: 'topic_not_found' } };
+    throw err;
+  }
+
+  // vote_reply wins over mention and reply: the voter gets that one notice,
+  // everyone else is notified as for any post. Never fail the post over it.
+  try {
+    const voter = await findVoterUser(db, ref.role, ref.key);
+    const voterId = voter && voter.id !== user.id ? voter.id : null;
+    const mentioned = voterId ? mentionUserIds.filter((id) => id !== voterId) : mentionUserIds;
+    await Promise.all([
+      voterId ? notifyVoteReply(db, { recipientId: voterId, topicId: topic.id, postId, actorId: user.id }) : null,
+      notifyMentions(db, { mentionUserIds: mentioned, topicId: topic.id, postId, actorId: user.id }),
+      notifyReply(db, {
+        topicId: topic.id,
+        postId,
+        actorId: user.id,
+        excludeUserIds: voterId ? [...mentionUserIds, voterId] : mentionUserIds,
+      }),
+    ]);
+  } catch {
+    // The post exists, a missed notification is acceptable.
+  }
+
+  return { status: 201, json: { ok: true, postId } };
 }
 
 // ---------------------------------------------------------------------------

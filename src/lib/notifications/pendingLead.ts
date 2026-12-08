@@ -41,6 +41,7 @@ const INBOX_PATH = '/notifications/';
 // eligible (mirrors getPendingCounts, where the device term ignores prefs).
 const PERSONAL_PREF: Record<string, NotificationEventType | 'always'> = {
   reply: 'reply',
+  vote_reply: 'reply',
   mention: 'mention',
   delegator_drep_voted: 'drep_activity',
   delegator_drep_re_voted: 'drep_activity',
@@ -248,16 +249,19 @@ async function hydratePersonal(db: D1Database, row: PersonalRow): Promise<Pendin
     }
 
     default: {
-      // reply / mention: the thread is the subject (title), the actor's action
-      // the body. Deep-links to the post.
+      // reply / vote_reply / mention: the thread is the subject (title), the
+      // actor's action the body. Deep-links to the post.
       if (!row.topic_id) return null;
       const topic = (await getTopicsByIds(db, [row.topic_id])).get(row.topic_id);
       if (!topic || topic.deleted) return null;
       const actor = row.actor_id ? (await loadAuthorIdentity(db, row.actor_id)).displayName : null;
-      const isMention = row.type === 'mention';
-      const body = actor
-        ? `${actor} ${isMention ? 'mentioned you' : 'replied'}`
-        : `New ${isMention ? 'mention' : 'reply'}`;
+      const [verb, noun] =
+        row.type === 'mention'
+          ? ['mentioned you', 'mention']
+          : row.type === 'vote_reply'
+            ? ['replied to your vote', 'reply to your vote']
+            : ['replied', 'reply'];
+      const body = actor ? `${actor} ${verb}` : `New ${noun}`;
       const href = threadPageUrl({
         slug: topic.slug,
         governance: topic.source === 'governance',

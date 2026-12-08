@@ -52,6 +52,7 @@ const telegramBotUsername = (env.TELEGRAM_BOT_USERNAME as string | undefined) ??
 // needs a new entry here, not another template branch.
 const PERSONAL_VERBS: Record<string, string> = {
   reply: 'replied in',
+  vote_reply: 'replied to your vote in',
   mention: 'mentioned you in',
 };
 
@@ -304,7 +305,7 @@ if (db) {
     const actor = n.actor_id ? identities.describe(n.actor_id) : null;
     return [
       {
-        kind: n.type as 'reply' | 'mention',
+        kind: n.type as 'reply' | 'vote_reply' | 'mention',
         createdAt: n.created_at,
         unread: n.read_at === null,
         actorName: actor?.displayName ?? null,

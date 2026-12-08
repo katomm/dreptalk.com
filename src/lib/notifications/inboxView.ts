@@ -4,6 +4,7 @@
 
 export type InboxKind =
   | 'reply'
+  | 'vote_reply'
   | 'mention'
   | 'gov_created'
   | 'gov_status'
@@ -23,7 +24,7 @@ export interface InboxItem {
   kind: InboxKind;
   createdAt: number;
   unread: boolean;
-  /** Display name of the acting user for reply/mention rows; null for gov rows. */
+  /** Display name of the acting user for reply/vote_reply/mention rows, null for gov rows. */
   actorName: string | null;
   /** Profile link for the actor, when one exists. */
   actorHref: string | null;
@@ -63,13 +64,16 @@ const GOV_KINDS: ReadonlySet<InboxKind> = new Set([
   'delegator_drep_status_changed',
 ]);
 
+// Thread replies, a reply to the viewer's own vote included.
+const DISCUSSION_KINDS: ReadonlySet<InboxKind> = new Set(['reply', 'vote_reply']);
+
 export function countItems(items: InboxItem[]): InboxCounts {
   return {
     all: items.length,
     unread: items.filter((i) => i.unread).length,
     mentions: items.filter((i) => i.kind === 'mention').length,
     governance: items.filter((i) => GOV_KINDS.has(i.kind)).length,
-    discussions: items.filter((i) => i.kind === 'reply').length,
+    discussions: items.filter((i) => DISCUSSION_KINDS.has(i.kind)).length,
   };
 }
 
@@ -82,7 +86,7 @@ export function filterItems(items: InboxItem[], filter: InboxFilter): InboxItem[
     case 'governance':
       return items.filter((i) => GOV_KINDS.has(i.kind));
     case 'discussions':
-      return items.filter((i) => i.kind === 'reply');
+      return items.filter((i) => DISCUSSION_KINDS.has(i.kind));
     default:
       return items;
   }

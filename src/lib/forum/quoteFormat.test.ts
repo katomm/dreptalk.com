@@ -79,3 +79,12 @@ describe('appendQuote', () => {
     expect(appendQuote('', block, 10)).toEqual({ ok: false, reason: 'length' });
   });
 });
+
+describe('buildQuoteBlock for a vote rationale', () => {
+  it('links the attribution to the vote page, including a Votes tab anchor', () => {
+    const block = buildQuoteBlock({ author: 'DRep Bob', href: '/dreps/bob/vote/my-action/', text: 'Too vague' });
+    expect(block).toBe('[DRep Bob](/dreps/bob/vote/my-action/) wrote:\n\n> Too vague\n\n');
+    const cc = buildQuoteBlock({ author: 'Member', href: '/t/my-action/?tab=positions&role=cc#voter-abc', text: 'No' });
+    expect(cc.startsWith('[Member](/t/my-action/?tab=positions&role=cc#voter-abc) wrote:')).toBe(true);
+  });
+});

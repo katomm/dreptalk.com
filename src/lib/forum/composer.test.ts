@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { submitComposer, submitEdit, type ComposerPayload } from './composer.js';
+import { submitComposer, submitEdit, voteReplySuccessUrl, type ComposerPayload } from './composer.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -125,6 +125,18 @@ describe('submitComposer: non-2xx with a JSON error body', () => {
   });
 });
 
+describe('submitComposer: readable message next to the error code', () => {
+  it('shows the server message when the body carries one', async () => {
+    const fetch = fakeFetch(409, { ok: false, error: 'vote_reply_taken', message: 'Your team has already replied to this vote' });
+    const result = await submitComposer({
+      mode: 'post',
+      payload: { topicId: 'tid', bodyMd: 'body' },
+      fetchImpl: fetch as unknown as typeof globalThis.fetch,
+    });
+    expect(result).toEqual({ ok: false, error: 'Your team has already replied to this vote' });
+  });
+});
+
 describe('submitComposer: 500 with unparseable body', () => {
   it('returns ok:false with a fallback error message when body is not JSON', async () => {
     const fetch = vi.fn().mockResolvedValue({
@@ -186,5 +198,56 @@ describe('submitEdit', () => {
     ) as unknown as typeof fetch;
     const res = await submitEdit({ postId: 'p1', bodyMd: 'x', fetchImpl });
     expect(res).toEqual({ ok: false, error: 'topic_locked' });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Vote replies
+// ---------------------------------------------------------------------------
+
+describe('submitComposer: vote reply', () => {
+  it('sends the vote reference next to the body', async () => {
+    const fetch = fakeFetch(201, { ok: true, postId: 'p9' });
+    const result = await submitComposer({
+      mode: 'post',
+      payload: { topicId: 't1', bodyMd: 'Thanks for the vote', voteRef: { role: 'drep', key: 'drep1abc' } },
+      fetchImpl: fetch as unknown as typeof globalThis.fetch,
+    });
+    expect(result).toEqual({ ok: true, postId: 'p9' });
+    const [, init] = fetch.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(init.body as string).voteRef).toEqual({ role: 'drep', key: 'drep1abc' });
+  });
+
+  it('sends no vote reference for an ordinary reply', async () => {
+    const fetch = fakeFetch(201, { ok: true, postId: 'p9' });
+    await submitComposer({
+      mode: 'post',
+      payload: { topicId: 't1', bodyMd: 'Hi' },
+      fetchImpl: fetch as unknown as typeof globalThis.fetch,
+    });
+    const [, init] = fetch.mock.calls[0] as [string, RequestInit];
+    expect('voteRef' in JSON.parse(init.body as string)).toBe(false);
+  });
+
+  it('returns the existing reply on a taken slot', async () => {
+    const fetch = fakeFetch(409, {
+      error: 'vote_reply_taken',
+      message: 'Your team has already replied to this vote',
+      existingPostId: 'p-old',
+    });
+    const result = await submitComposer({
+      mode: 'post',
+      payload: { topicId: 't1', bodyMd: 'x', voteRef: { role: 'cc', key: 'ab12' } },
+      fetchImpl: fetch as unknown as typeof globalThis.fetch,
+    });
+    expect(result).toEqual({ ok: false, error: 'Your team has already replied to this vote', existingPostId: 'p-old' });
+  });
+});
+
+describe('voteReplySuccessUrl', () => {
+  it('opens the new reply on the discussion tab without the vote parameter', () => {
+    const url = voteReplySuccessUrl('my-action', 'p9');
+    expect(url).toBe('/t/my-action/?tab=discussion#post-p9');
+    expect(url).not.toContain('replyVote');
   });
 });

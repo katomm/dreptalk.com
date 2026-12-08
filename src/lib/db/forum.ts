@@ -8,6 +8,7 @@ import { activityInsert } from './activity.js';
 import { isWithinGrace, mayEditRow } from '../forum/editPolicy.js';
 import { isGrantActiveForUser } from './proposerGrants.js';
 import { THREAD_PAGE_SIZE, type PostLocation } from '../forum/paging.js';
+import type { VoteRefRole } from '../forum/voteReply.js';
 
 export interface Topic {
   id: string;
@@ -60,6 +61,8 @@ export interface Post {
   vote?: string | null;
   /** The co-proposer grant active at write time, or null for a personal post. Immutable after write. */
   proposer_grant_id: string | null;
+  /** The on-chain vote this post replies to, or null for an ordinary post. */
+  voteRef: { role: VoteRefRole; key: string; vote: string; hash: string | null } | null;
 }
 
 // Raw row shapes as stored in D1 (booleans as 0/1 integers).
@@ -101,6 +104,10 @@ interface PostRow {
   source: string | null;
   vote: string | null;
   proposer_grant_id: string | null;
+  vote_ref_role: string | null;
+  vote_ref_key: string | null;
+  vote_ref_vote: string | null;
+  vote_ref_hash: string | null;
 }
 
 // Subset returned by the thread/post readers (body_md excluded to avoid
@@ -111,7 +118,7 @@ interface PostRowNoBody extends Omit<PostRow, 'body_md'> {
 
 // The display column list shared by every post reader (body_md excluded).
 const POST_COLUMNS =
-  'id, topic_id, author_id, parent_post_id, reply_to_post_id, body_html, up_count, down_count, flag_count, hidden, edited_at, deleted, created_at, source, vote, proposer_grant_id';
+  'id, topic_id, author_id, parent_post_id, reply_to_post_id, body_html, up_count, down_count, flag_count, hidden, edited_at, deleted, created_at, source, vote, proposer_grant_id, vote_ref_role, vote_ref_key, vote_ref_vote, vote_ref_hash';
 
 /** Maps a raw D1 row to the Topic type (0/1 integers to JS booleans). */
 export function rowToTopic(row: TopicRow): Topic {
@@ -136,7 +143,7 @@ export function rowToTopic(row: TopicRow): Topic {
 }
 
 /** Maps a raw D1 row to the Post type (0/1 integers to JS booleans). */
-function rowToPost(row: PostRow | PostRowNoBody): Post {
+export function rowToPost(row: PostRow | PostRowNoBody): Post {
   const post: Post = {
     id: row.id,
     topic_id: row.topic_id,
@@ -154,6 +161,14 @@ function rowToPost(row: PostRow | PostRowNoBody): Post {
     source: row.source ?? null,
     vote: row.vote ?? null,
     proposer_grant_id: row.proposer_grant_id ?? null,
+    voteRef: row.vote_ref_key
+      ? {
+          role: row.vote_ref_role as VoteRefRole,
+          key: row.vote_ref_key,
+          vote: row.vote_ref_vote ?? '',
+          hash: row.vote_ref_hash ?? null,
+        }
+      : null,
   };
   if ('body_md' in row && row.body_md !== undefined) {
     post.body_md = row.body_md;
@@ -340,6 +355,10 @@ export async function createTopic(
     source: null,
     vote: null,
     proposer_grant_id: proposerGrantId,
+    vote_ref_role: null,
+    vote_ref_key: null,
+    vote_ref_vote: null,
+    vote_ref_hash: null,
   });
 
   return { topic, firstPost };
@@ -752,6 +771,10 @@ export async function createPost(
     source: null,
     vote: null,
     proposer_grant_id: proposerGrantId,
+    vote_ref_role: null,
+    vote_ref_key: null,
+    vote_ref_vote: null,
+    vote_ref_hash: null,
   });
 }
 

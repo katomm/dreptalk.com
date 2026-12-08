@@ -59,13 +59,13 @@ import { basisEpoch } from '@/lib/governance/basisEpoch.js';
 import { loadBasisData } from '@/lib/governance/paramBasisData.js';
 import { lateVoterIds } from '@/lib/governance/lateVotes.js';
 import { getVotesByGaId, getActionVoters, countActionVoters, getViewerVote, getActionSpoVoters, countActionSpoVoters, getActionVoterRank, getVoteTrendRows, listDrepVotePowers, listPassCandidates, type ActionVoterRow, type TrendVoteRow } from '@/lib/db/drepVotes.js';
-import { getCommitteeVotes, getCommitteeTimeline, getActionCcVoteRows } from '@/lib/db/committee.js';
+import { getCommitteeVotes, getCommitteeTimeline } from '@/lib/db/committee.js';
 import { buildVoteConcentration, requiredYesPower, type VoteConcentrationView } from '@/lib/analytics/voteConcentration.js';
 import { buildActionVoteChanges, describeActionVoteChanges } from '@/lib/analytics/voteChangeView.js';
 import type { CcVote } from '@/lib/koios/corrections.js';
 import { getAllCcMemberNames } from '@/lib/db/ccMemberName.js';
 import { buildCcNameIndex } from '@/lib/governance/ccNames.js';
-import { buildCcPositions, buildUncountedCcPositions, type CcPositionRow, type CcUncountedRow } from '@/lib/governance/ccPositions.js';
+import { loadCcPositions, type CcPositionRow, type CcUncountedRow } from '@/lib/governance/ccPositions.js';
 import { activeCommitteeSizeAtBoundary, committeeBoundaryForAction } from '@/lib/koios/committeeTimeline.js';
 import { hasOnchainThreshold, readThresholdSnapshot } from '@/lib/governance/thresholds.js';
 import { computeVoteTrendSeries, buildTrendChart, type TrendChart } from '@/lib/governance/voteTrend.js';
@@ -73,13 +73,14 @@ import { assembleTrendInputs } from '@/lib/governance/voteTrendAssembly.js';
 import { epochFromUnix, resolveNetwork } from '@/lib/config/network.js';
 import {
   getActionRationales,
-  getActionRationaleStatuses,
   countActionRationales,
   getRationaleHighlights,
   type RationaleHighlight,
 } from '@/lib/db/actionRationale.js';
 import { getActionVoteHistory, type SupersededVote } from '@/lib/db/voteHistory.js';
 import { getDrepsByIds, type Drep } from '@/lib/db/dreps.js';
+import { loadVoteReplyCards, type VoteReplyCardView } from '@/lib/forum/voteReplyCard.js';
+import { loadComposerVoteReply, loadVoteRepliesView, parseReplyVoteParam, type ComposerVoteReply, type VoteRepliesView } from '@/lib/forum/voteReplyAccess.js';
 import { getPoolsByIds, type Pool } from '@/lib/db/pools.js';
 import { getSelfDrepId } from '@/lib/db/users.js';
 import VotePanel from '@/components/VotePanel.js';
@@ -181,6 +182,9 @@ const isDrep = user?.roles?.includes('drep') ?? false;
 
 // Governance detail page extras: tab, protocol params, stake participation.
 const tab = parseGaTab(Astro.url.searchParams.get('tab'));
+// A "Reply to this vote" link from the Votes tab. Read on the discussion tab
+// only, a malformed one is ignored.
+const replyVoteRef = tab === 'discussion' ? parseReplyVoteParam(Astro.url.searchParams.get('replyVote')) : null;
 
 // The page reads D1 in as few rounds as its data dependencies allow, because
 // every round that waits on the previous one costs a full network round trip to
@@ -379,6 +383,21 @@ const round2 = await awaitAll({
   viewerPostState: db && user && viewerIsWriter
     ? loadViewerPostState(db, user.id, pagePosts.map((p) => p.id))
     : Promise.resolve(emptyViewerPostState()),
+  // Reference cards of the vote replies on this page, one batched load. Reads
+  // nothing when the page holds no vote reply.
+  voteReplyCards: db && govAction && topic && tab === 'discussion'
+    ? loadVoteReplyCards(db, govAction, topic, thread.topLevel)
+    : Promise.resolve(new Map<string, VoteReplyCardView>()),
+  // Vote reply slots of the Votes tab: markers for everyone, buttons and the
+  // counter for the action's team (signed-in pages are never cached).
+  voteReplies: db && govAction && topic && tab === 'positions'
+    ? loadVoteRepliesView(db, user, govAction, topic)
+    : Promise.resolve<VoteRepliesView | null>(null),
+  // Vote reply mode of the composer, for the team only. Anything that keeps
+  // the vote from taking a reply leaves the ordinary composer.
+  composerVoteReply: db && govAction && topic && user && replyVoteRef
+    ? loadComposerVoteReply(db, user, govAction, topic, replyVoteRef)
+    : Promise.resolve<ComposerVoteReply | null>(null),
   // For a governance thread, the draft it grew from.
   draftOrigin: db && govAction?.draftTopicId ? getDraftTopicRef(db, govAction.draftTopicId) : Promise.resolve(null),
   editionIndex: govAction ? loadEditionIndex() : Promise.resolve(null),
@@ -449,11 +468,11 @@ const round2 = await awaitAll({
     ? getCompareCandidates(db, { excludeId: govAction.id, type: govAction.type, limit: 6 })
     : Promise.resolve([] as CompareCandidateRow[]),
   compare: compareP,
-  // The CC segment's reads for the Positions tab. Whether the segment renders
-  // also depends on the committee and the epoch loaded in this same round, so
-  // the gate is applied after it.
-  ccLoad: db && govAction && tab === 'positions' && isCcEligible(govAction.type)
-    ? Promise.all([getActionCcVoteRows(db, govAction.id), getAllCcMemberNames(db), getActionRationaleStatuses(db, govAction.id)])
+  // The CC segment of the Positions tab. Whether the segment renders also
+  // depends on the committee and the epoch loaded in this same round, so the
+  // gate is applied after it.
+  ccPositions: db && govAction && tab === 'positions' && isCcEligible(govAction.type)
+    ? loadCcPositions(db, govAction)
     : Promise.resolve(null),
   drepPowers: db && govAction && tab === 'positions' ? listDrepVotePowers(db, govAction.id) : Promise.resolve(null),
   // The DReps who could still switch to Yes, for the Voting Information card's
@@ -700,29 +719,11 @@ let ccRows: CcPositionRow[] = [];
 let ccUncounted: CcUncountedRow[] = [];
 let ccTotal = 0;
 let ccProfileKeys = new Set<string>();
-const ccLoad = round2.ccLoad;
-if (ccLoad && committee.members.length > 0 && ccEpoch != null) {
-  const [ccVoteRows, nameRows, ccRationales] = ccLoad;
-  const nameIndex = buildCcNameIndex(nameRows, committee.hotToCold);
-  ccRows = buildCcPositions({
-    members: committee.members,
-    hotToCold: committee.hotToCold,
-    votes: ccVoteRows,
-    epoch: ccEpoch,
-    currentEpoch,
-    nameIndex,
-    rationales: ccRationales,
-  });
+const ccPositions = round2.ccPositions;
+if (ccPositions && committee.members.length > 0 && ccEpoch != null) {
   // Ballots of credentials this boundary does not count (a committee change, an
   // ended term, a resignation) stay visible under the counted committee.
-  ccUncounted = buildUncountedCcPositions({
-    members: committee.members,
-    hotToCold: committee.hotToCold,
-    votes: ccVoteRows,
-    epoch: ccEpoch,
-    nameIndex,
-    rationales: ccRationales,
-  });
+  ({ ccRows, ccUncounted } = ccPositions);
   ccTotal = ccBoundarySize ?? 0;
   ccProfileKeys = new Set(committee.members.map((m) => m.coldKeyHex));
 }
@@ -1031,6 +1032,8 @@ const ogImage = topic ? `/og/t/${topic.slug}.png?v=${ogVersion}` : undefined;
                 viewerActiveGrantIds={viewerActiveGrantIds}
                 citablePostIds={citablePostIds}
                 composerMandate={viewerComposerMandate}
+                voteReplyCards={round2.voteReplyCards}
+                composerVoteReply={round2.composerVoteReply}
               />
             ) : tab === 'positions' ? (
               <GaPositions
@@ -1059,6 +1062,7 @@ const ogImage = topic ? `/og/t/${topic.slug}.png?v=${ogVersion}` : undefined;
                 drepChanges={drepChanges}
                 spoChanges={spoChanges}
                 drepChangeLine={drepChangeLine}
+                voteReplies={round2.voteReplies}
                 passList={
                   positionsRole === 'drep' && positionsPage === 1
                     ? drepPassList(govAction, params, {

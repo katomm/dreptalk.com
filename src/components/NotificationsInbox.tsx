@@ -30,7 +30,7 @@ const FILTERS: { key: InboxFilter; label: string; countKey: keyof ReturnType<typ
 
 // The lead-in for every kind without an actor. A Record, so a new kind cannot
 // ship without a label of its own instead of borrowing another kind's.
-const KIND_LEAD: Record<Exclude<InboxItem['kind'], 'reply' | 'mention'>, string> = {
+const KIND_LEAD: Record<Exclude<InboxItem['kind'], 'reply' | 'vote_reply' | 'mention'>, string> = {
   device_paired: 'Security',
   delegation_changed: 'Delegation',
   delegator_drep_voted: 'Your DRep',
@@ -59,7 +59,7 @@ function KindIcon({ kind }: { kind: InboxItem['kind'] }) {
     strokeLinecap: 'round' as const,
     strokeLinejoin: 'round' as const,
   };
-  if (kind === 'reply') {
+  if (kind === 'reply' || kind === 'vote_reply') {
     return (
       <svg {...common} aria-hidden="true">
         <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
@@ -143,7 +143,7 @@ function Row({ item, now }: { item: InboxItem; now: number }) {
       </span>
       <span className="ninbox__body">
         <span className="ninbox__lead">
-          {item.kind === 'reply' || item.kind === 'mention' ? (
+          {item.kind === 'reply' || item.kind === 'vote_reply' || item.kind === 'mention' ? (
             <>
               {item.actorHref ? (
                 <a href={item.actorHref} className="ninbox__actor">
