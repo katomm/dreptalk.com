@@ -4,7 +4,7 @@ description: "How to choose a Cardano DRep with the Find your DRep quiz: how que
 cardLabel: "How DRep matching works"
 category: "Start here"
 order: 6
-updated: 2026-11-30
+updated: 2026-12-08
 ---
 
 [Find your DRep](/match/) is a short quiz built entirely from completed
@@ -93,10 +93,14 @@ that at least some delegators already trust.
 Your score with a given DRep is based only on the questions you both
 answered. For each shared question:
 
-- You and the DRep took the identical position: 1 point.
-- One of you voted Abstain while the other took a firm Yes or No position:
-  half a point.
-- One of you voted Yes and the other voted No: 0 points.
+| You \ DRep | Yes | No | Abstain |
+|---|---|---|---|
+| Yes | 1 | 0 | 0.5 |
+| No | 0 | 1 | 0.5 |
+| Abstain | 0.5 | 0.5 | 1 |
+
+The same position scores a full point, Abstain against a firm Yes or No
+scores half a point, and Yes against No scores nothing.
 
 Your match percent with a DRep is the total points divided by the number of
 shared questions. Questions you skipped, and questions the DRep did not

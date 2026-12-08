@@ -1,0 +1,38 @@
+---
+// Help demo: a raw governance action id in a post, before and after rendering.
+// Runs the real post pipeline, so the chip follows the live styling.
+import HelpDemo from './HelpDemo.astro';
+import { enhanceStoredHtml, renderMarkdown } from '@/lib/markdown.js';
+
+const SOURCE =
+  'I voted Yes on gov_action15atytcy8ru7mkcs8m7r8mx7k5x36t0h6grtgmak6v5wmf4nq07lsqhakceq, the limit fits the budget process.';
+const html = enhanceStoredHtml(renderMarkdown(SOURCE));
+---
+
+<HelpDemo label="Example: a post that contains a full gov_action id as plain text, and the same post as readers see it, with the id shortened to a linked chip">
+  <p class="ic__label">You write</p>
+  <p class="ic__source">{SOURCE}</p>
+  <p class="ic__label">Readers see</p>
+  <div class="ic__result" set:html={html} />
+</HelpDemo>
+
+<style>
+  .ic__label {
+    margin: 0 0 0.3rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .ic__source {
+    margin: 0 0 1rem;
+    padding: 0.6rem 0.75rem;
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+  }
+  .ic__result :global(p) {
+    margin: 0;
+  }
+</style>

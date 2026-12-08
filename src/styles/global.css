@@ -468,6 +468,9 @@ main.container {
   /* Force long, unbreakable tokens (e.g. a gov_action1... id) to wrap so the
      auto table layout can always shrink the table down to the column width. */
   overflow-wrap: anywhere;
+  /* Plain words in a squeezed column break at a syllable with a hyphen first,
+     the anywhere fallback only applies to tokens without one (bech32 ids). */
+  hyphens: auto;
   /* Floor for column width so a squeezed column never collapses to a sliver
      that breaks after a single character. Small enough that 4 to 5 columns
      still fit on a phone. */
