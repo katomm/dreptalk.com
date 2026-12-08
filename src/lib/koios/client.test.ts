@@ -832,4 +832,42 @@ describe('createKoiosClient signing-state readers', () => {
     const empty = createKoiosClient({ baseUrl, fetchImpl: vi.fn().mockResolvedValue(jsonResponse([])) });
     expect(await empty.firstBlockAfterSlot(900)).toBeNull();
   });
+
+  it('txMetadataBatch posts /tx_metadata, short-circuits empty input, and validates response shape', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(
+      jsonResponse([
+        {
+          tx_hash: h(1),
+          metadata: { '1694': { '@type': 'GovernanceActionUpdateAnchor' } },
+        },
+        {
+          tx_hash: h(2),
+          metadata: null,
+        },
+      ]),
+    );
+    const client = createKoiosClient({ baseUrl, fetchImpl });
+
+    expect(await client.txMetadataBatch([])).toEqual([]);
+    expect(fetchImpl).not.toHaveBeenCalled();
+
+    const rows = await client.txMetadataBatch([h(1), h(2)]);
+    expect(rows).toHaveLength(2);
+    expect(rows[0].metadata?.['1694']).toEqual({ '@type': 'GovernanceActionUpdateAnchor' });
+    expect(rows[1].metadata).toBeNull();
+    expect(fetchImpl.mock.calls[0][0]).toBe(`${baseUrl}/tx_metadata`);
+    expect(JSON.parse(fetchImpl.mock.calls[0][1].body)).toEqual({ _tx_hashes: [h(1), h(2)] });
+
+    const bad = createKoiosClient({
+      baseUrl,
+      fetchImpl: vi.fn().mockResolvedValue(jsonResponse([{ tx_hash: 123 }])),
+    });
+    await expect(bad.txMetadataBatch([h(1)])).rejects.toThrow();
+
+    const down = createKoiosClient({
+      baseUrl,
+      fetchImpl: vi.fn().mockResolvedValue(jsonResponse({}, 503)),
+    });
+    await expect(down.txMetadataBatch([h(1)])).rejects.toMatchObject({ name: 'KoiosHttpError', status: 503 });
+  });
 });

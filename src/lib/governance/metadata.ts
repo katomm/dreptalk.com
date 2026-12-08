@@ -532,6 +532,8 @@ export interface AnchorFetchDeps {
   db?: D1Database;
   /** Dedicated IPFS gateway tried before the public ones, server side only. */
   gateway?: DedicatedGateway | null;
+  /** Require exact raw-byte blake2b-256 match (disable JSON re-serialization fallback). */
+  strictHash?: boolean;
 }
 
 // How a failed candidate ranks when several failed: the stored status is the
@@ -579,7 +581,7 @@ export async function fetchAnchorDoc(
   if (self) {
     const body = deps.db ? await readSelfHostedBody(deps.db, self) : null;
     if (body == null) return { status: 'fetch-failed', doc: null };
-    return verifyAnchorDoc(TEXT_ENCODER.encode(body), anchorHash);
+    return verifyAnchorDoc(TEXT_ENCODER.encode(body), anchorHash, { strictHash: deps.strictHash });
   }
 
   const fetchImpl = deps.fetchImpl ?? fetch;
@@ -596,7 +598,7 @@ export async function fetchAnchorDoc(
   let best: FetchMiss | null = null;
   for (const candidate of candidates) {
     const attempt = await fetchAnchorBytes(candidate, fetchImpl, timeoutMs);
-    if ('bytes' in attempt) return verifyAnchorDoc(attempt.bytes, anchorHash);
+    if ('bytes' in attempt) return verifyAnchorDoc(attempt.bytes, anchorHash, { strictHash: deps.strictHash });
     if (attempt.status === 'too-large') return { status: 'too-large', doc: null };
     if (!best || attempt.rank > best.rank) best = attempt;
   }
@@ -672,7 +674,11 @@ async function getFollowingRedirects(
  * circuit in the dreps sync, so a body read straight from D1 passes the exact
  * same integrity pipeline as a fetched one. The returned doc is untrusted.
  */
-export function verifyAnchorDoc(bytes: Uint8Array, anchorHash: string): AnchorDocResult {
+export function verifyAnchorDoc(
+  bytes: Uint8Array,
+  anchorHash: string,
+  opts?: { strictHash?: boolean },
+): AnchorDocResult {
   // Mandatory integrity check: the document must hash to the on-chain anchor hash.
   const want = anchorHash.trim().toLowerCase();
   const rawMatches = bytesToHex(blake2b256(bytes)).toLowerCase() === want;
@@ -693,7 +699,8 @@ export function verifyAnchorDoc(bytes: Uint8Array, anchorHash: string): AnchorDo
   // only if one of them hashes to the on-chain anchor. This keeps the guarantee
   // intact: we still require an exact blake2b-256 match against the authoritative
   // hash, so a different document can never pass; we merely tolerate reformatting.
-  const verified = rawMatches || matchesReserialized(doc, want);
+  // Protocols with strict raw-byte commitments (e.g. CIP-0185) pass `strictHash: true`.
+  const verified = opts?.strictHash ? rawMatches : rawMatches || matchesReserialized(doc, want);
   if (!verified) return { status: 'hash-mismatch', doc: null };
 
   return { status: 'ok', doc };
