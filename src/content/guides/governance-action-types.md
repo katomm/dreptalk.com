@@ -4,10 +4,24 @@ description: "The kinds of on-chain governance actions on Cardano, what each one
 cardLabel: "Governance action types"
 category: "Understanding governance"
 order: 2
-updated: 2026-10-16
+updated: 2026-12-08
 ---
 
 On Cardano, governance is exercised through **governance actions**: on-chain proposals that the community votes on. There are seven distinct action types defined in CIP-1694 (the Conway era governance rules), each with its own purpose and its own set of voters.
+
+## At a glance
+
+| Action type | DReps | SPOs | Committee |
+|---|---|---|---|
+| Motion of no confidence | Yes | Yes | No |
+| Update the committee or its threshold | Yes | Yes | No |
+| New constitution or guardrails script | Yes | No | Yes |
+| Hard fork initiation | Yes | Yes | Yes |
+| Protocol parameter changes | Yes | Security-relevant parameters only | Yes |
+| Treasury withdrawals | Yes | No | Yes |
+| Info action | Yes | Yes | Yes |
+
+The sections below explain each type.
 
 ## Motion of no confidence
 

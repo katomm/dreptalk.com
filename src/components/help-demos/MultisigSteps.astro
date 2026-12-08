@@ -1,0 +1,70 @@
+---
+// Help demo: the four steps of a multisig DRep vote, with the button labels
+// styled as the real vote panel shows them.
+import HelpDemo from './HelpDemo.astro';
+
+const STEPS = [
+  { who: 'One member', button: 'Start vote', text: 'picks the choice, adds a rationale if wanted, and builds the vote with their wallet.' },
+  { who: 'Same member', button: 'Copy link', secondary: true, text: 'shares the co-sign link with the other script members.' },
+  { who: 'Each co-signer', button: 'Add signature', text: 'signs offline with their DRep key and pastes the result.' },
+  { who: 'The starting wallet', button: 'Submit vote', text: 'submits once enough signatures are in.' },
+];
+---
+
+<HelpDemo label="Example: the four steps of a multisig DRep vote. One member clicks Start vote, shares the co-sign link, each co-signer clicks Add signature, and the starting wallet clicks Submit vote">
+  <ol class="ms">
+    {STEPS.map((s, i) => (
+      <li class="ms__step">
+        <span class="ms__num">{i + 1}</span>
+        <span class="ms__who">{s.who}</span>
+        <span class:list={['btn ms__btn', s.secondary ? 'btn-secondary' : 'btn-primary']}>{s.button}</span>
+        <span class="ms__text">{s.text}</span>
+      </li>
+    ))}
+  </ol>
+</HelpDemo>
+
+<style>
+  .ms {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ms__step {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.4rem;
+  }
+  .ms__num {
+    display: inline-grid;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 999px;
+    background: var(--surface-2);
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .ms__who {
+    font-size: 0.8125rem;
+    font-weight: 700;
+  }
+  .ms__btn {
+    pointer-events: none;
+  }
+  .ms__text {
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+  @media (max-width: 640px) {
+    .ms {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>

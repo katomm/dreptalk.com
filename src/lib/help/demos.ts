@@ -5,7 +5,7 @@
 // This module stays free of .astro imports so plain unit tests can load it.
 
 /** Every demo a guide may reference. Each id has a component in src/components/help-demos/. */
-export const DEMO_IDS = ['status-lifecycle', 'badge-tiers', 'report-card'] as const;
+export const DEMO_IDS = ['status-lifecycle', 'badge-tiers', 'report-card', 'id-chip', 'multisig-steps'] as const;
 export type DemoId = (typeof DEMO_IDS)[number];
 
 export type GuideSegment = { kind: 'html'; html: string } | { kind: 'demo'; id: string };

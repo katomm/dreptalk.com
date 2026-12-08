@@ -219,6 +219,11 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600'
     margin: 0.75rem 0 0.5rem;
     background: #fff;
   }
+  /* Guide tables hold plain words, so on a phone a squeezed column hyphenates
+     at a syllable instead of breaking anywhere inside a word. */
+  .prose :global(:is(th, td)) {
+    hyphens: auto;
+  }
   /* Two related shots side by side (phone and desktop), stacked on phones. */
   .prose :global(.shot-pair) {
     display: grid;

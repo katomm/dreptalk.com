@@ -33,7 +33,7 @@ const payloadJson = await getGlossaryPayloadJson();
 
   type Entry = { term: string; description: string };
 
-  const SKIP_SELECTOR = 'a, code, pre, script, style, h1, h2, h3, h4, .glossary-tooltip, .help-demo';
+  const SKIP_SELECTOR = 'a, code, pre, script, style, h1, h2, h3, h4, table, .glossary-tooltip, .help-demo';
 
   /** Wraps the first occurrence of each term in a link to its glossary entry. */
   function annotate(hosts: string) {

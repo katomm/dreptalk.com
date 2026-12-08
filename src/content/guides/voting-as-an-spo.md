@@ -4,7 +4,7 @@ description: "How a stake pool operator votes on Cardano governance actions: whi
 cardLabel: "Voting as an SPO"
 category: "Understanding governance"
 order: 8
-updated: 2026-09-18
+updated: 2026-12-08
 faqs:
   - q: "Can I cast my pool's vote on DRepTalk?"
     a: "No. A pool vote needs the pool cold key, so you cast it with your pool tooling and DRepTalk lists it afterwards."
@@ -38,6 +38,14 @@ Since the Plomin hard fork, a pool that does not vote on an action is counted as
 - Reward account delegated to the predefined **No confidence** DRep: your missing vote counts as Yes on motions of no confidence, and No on everything else.
 
 **Hard fork initiations are the exception to the exceptions.** A pool that does not vote on a hard fork is always counted as No, regardless of how the reward account delegates. If you want a hard fork to happen, you have to actively vote Yes.
+
+How a missing pool vote counts, by where the reward account delegates:
+
+| Reward account delegated to | Hard fork initiation | Motion of no confidence | Any other action |
+|---|---|---|---|
+| A regular DRep, or not delegated | No | No | No |
+| The Abstain DRep | No | Abstain | Abstain |
+| The No confidence DRep | No | Yes | No |
 
 ## Which key signs
 
