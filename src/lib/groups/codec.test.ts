@@ -66,8 +66,12 @@ describe('events', () => {
     }
     expect(events.length).toBeGreaterThan(0);
     expect(events.some((e) => e.ok)).toBe(true);
-    expect(events.some((e) => !e.ok)).toBe(true);
     for (const e of events) expect(decodeEvent(encodeEvent(e))).toEqual(e);
+  });
+  it('round trips a rejected event', () => {
+    // Since library 0.7.0 a shape error ignores the whole payload, so generated chains carry no rejected event.
+    const e = { ok: false, reason: 'event 0: bad shape' } as DecodedEvent;
+    expect(decodeEvent(encodeEvent(e))).toEqual(e);
   });
   it('keeps a bigint above 2^53 through the tagged JSON', () => {
     const e = { ok: true, event: { tag: 'update', group: { local: 0 }, seq: 2n ** 63n, changes: {} } } as DecodedEvent;
