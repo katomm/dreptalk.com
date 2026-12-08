@@ -1,0 +1,82 @@
+---
+// "On this page" list of a long article's chapters, with the chapter the
+// reader is in marked while scrolling. The page decides where it sits and when
+// it is shown (a sticky side column on wide screens). The links point at the
+// heading ids Astro's markdown pipeline generates.
+import type { MarkdownHeading } from 'astro';
+
+export type OutlineHeading = Pick<MarkdownHeading, 'slug' | 'text'>;
+
+interface Props {
+  headings: readonly OutlineHeading[];
+}
+const { headings } = Astro.props;
+---
+
+{
+  headings.length > 0 && (
+    <nav class="page-outline" aria-label="On this page">
+      <p class="page-outline__title">On this page</p>
+      <ol class="page-outline__list">
+        {headings.map((h) => (
+          <li>
+            <a href={`#${h.slug}`}>{h.text}</a>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  )
+}
+
+<script>
+  import { currentIndex } from '@/lib/forum/threadMap.js';
+
+  // Marks the outline link of the section the reader is in: the last chapter
+  // heading above a line a quarter down the viewport, or the last chapter once
+  // the page is scrolled to its end (a short last chapter may never reach the
+  // line). Nothing is marked while the reader is still above the first
+  // chapter. Recomputed from the heading positions on every scroll frame, so a
+  // jump through several chapters ends on the right link. Bundled script, no
+  // inline handler, so the strict CSP needs no hash for it.
+  const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('.page-outline a[href^="#"]'));
+  const targets = links.map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1)))).filter((el): el is HTMLElement => el !== null);
+  if (targets.length > 0) {
+    let shown = -2;
+    const update = () => {
+      const line = window.innerHeight * 0.25;
+      const tops = targets.map((t) => t.getBoundingClientRect().top);
+      const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+      const i = !atEnd && tops[0] > line ? -1 : currentIndex(tops, line, atEnd);
+      if (i === shown) return;
+      shown = i;
+      const id = i >= 0 ? targets[i].id : null;
+      for (const a of links) {
+        const on = a.hash === `#${id}`;
+        a.classList.toggle('is-current', on);
+        if (on) a.setAttribute('aria-current', 'location');
+        else a.removeAttribute('aria-current');
+      }
+    };
+    let queued = false;
+    const schedule = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        update();
+      });
+    };
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
+    update();
+  }
+</script>
+
+<style>
+  .page-outline__title { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 0 0 0.5rem; }
+  .page-outline__list { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--border); font-size: 0.85rem; line-height: 1.35; }
+  .page-outline__list a { display: block; padding: 0.3rem 0 0.3rem 0.75rem; margin-left: -1px; border-left: 2px solid transparent; color: var(--muted); text-decoration: none; }
+  .page-outline__list a:hover { color: var(--fg); }
+  .page-outline__list a.is-current { color: var(--fg); border-left-color: var(--accent); }
+  .page-outline__list a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+</style>
