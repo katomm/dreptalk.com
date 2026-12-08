@@ -1,11 +1,12 @@
 ---
 // Help demo: the four steps of a multisig DRep vote, with the button labels
-// styled as the real vote panel shows them.
+// styled as the real vote panel shows them. The labels are copies of the
+// literals in MultisigVotePanel.tsx, so rename them there and here together.
 import HelpDemo from './HelpDemo.astro';
 
 const STEPS = [
   { who: 'One member', button: 'Start vote', text: 'picks the choice, adds a rationale if wanted, and builds the vote with their wallet.' },
-  { who: 'Same member', button: 'Copy link', secondary: true, text: 'shares the co-sign link with the other script members.' },
+  { who: 'Same member', button: 'Copy link', copy: true, text: 'shares the co-sign link with the other script members.' },
   { who: 'Each co-signer', button: 'Add signature', text: 'signs offline with their DRep key and pastes the result.' },
   { who: 'The starting wallet', button: 'Submit vote', text: 'submits once enough signatures are in.' },
 ];
@@ -17,7 +18,7 @@ const STEPS = [
       <li class="ms__step">
         <span class="ms__num">{i + 1}</span>
         <span class="ms__who">{s.who}</span>
-        <span class:list={['btn ms__btn', s.secondary ? 'btn-secondary' : 'btn-primary']}>{s.button}</span>
+        <span class:list={[s.copy ? 'ms__copy' : 'btn btn-primary']}>{s.button}</span>
         <span class="ms__text">{s.text}</span>
       </li>
     ))}
@@ -54,8 +55,14 @@ const STEPS = [
     font-size: 0.8125rem;
     font-weight: 700;
   }
-  .ms__btn {
-    pointer-events: none;
+  /* The panel's small copy button (MultisigVotePanel.tsx CopyButton). */
+  .ms__copy {
+    padding: 0.15rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 0.25rem;
+    color: var(--accent);
+    font-size: 0.75rem;
+    line-height: 1.4;
   }
   .ms__text {
     font-size: 0.8125rem;

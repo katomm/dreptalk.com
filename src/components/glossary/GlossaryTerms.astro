@@ -33,6 +33,8 @@ const payloadJson = await getGlossaryPayloadJson();
 
   type Entry = { term: string; description: string };
 
+  // Tables are skipped on every host: a link in a dense cell reads as noise, and
+  // the term gets its link at its first occurrence in the prose instead.
   const SKIP_SELECTOR = 'a, code, pre, script, style, h1, h2, h3, h4, table, .glossary-tooltip, .help-demo';
 
   /** Wraps the first occurrence of each term in a link to its glossary entry. */
