@@ -704,18 +704,26 @@ describe('ingestDrepGroups: failures and spam', () => {
       height: 130,
       index: 0,
       cbor: txCbor({
-        payload: payloadValue([ev.leave({ txHash: T(1), index: 70_000 })], [deepScriptBytes(5000)]),
+        payload: payloadValue([ev.leave({ txHash: T(1), index: 70_000 })]),
         requiredSigners: [M],
       }),
     };
-    const r = await tick({ tip: 300, txs: [create, foreign, over, hostile], regs: [regM] });
-    expect(r).toMatchObject({ newTxs: 4, markers: 2 });
+    // A script past the depth limit ignores the whole payload, so the tx is stored as a marker.
+    const deep = {
+      hash: T(7),
+      height: 131,
+      index: 0,
+      cbor: txCbor({ payload: payloadValue([ev.leave(FOUNDER_JOIN)], [deepScriptBytes(5000)]), requiredSigners: [M] }),
+    };
+    const r = await tick({ tip: 300, txs: [create, foreign, over, hostile, deep], regs: [regM] });
+    expect(r).toMatchObject({ newTxs: 5, markers: 3 });
     const rows = await all('SELECT tx_hash, marker FROM drep_group_txs ORDER BY block_height');
     expect(rows.map((x) => [hashFromCol(x.tx_hash), x.marker])).toEqual([
       [T(1), 0],
       [T(2), 1],
       [T(3), 1],
       [T(6), 0],
+      [T(7), 1],
     ]);
     expect(await groupRow()).toMatchObject({ members: 1 });
     // The engine ran through every stored tx.

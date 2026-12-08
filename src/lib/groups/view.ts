@@ -162,6 +162,8 @@ export function reasonLabel(reason: string | null): string {
       return 'Left';
     case 'removed':
       return 'Removed';
+    case 'rejected':
+      return 'Request rejected';
     case 'retired':
       return 'DRep retired';
     case 'dissolved':
