@@ -118,8 +118,10 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600'
   .prose {
     max-width: 64ch;
   }
-  .prose :global(p),
-  .prose :global(li) {
+  /* Guide text rules skip live component demos (.help-demo), which bring
+     their own type and spacing from the real UI. */
+  .prose :global(p:not(.help-demo *)),
+  .prose :global(li:not(.help-demo *)) {
     color: var(--muted);
     line-height: 1.65;
     font-size: 0.9375rem;
@@ -136,14 +138,14 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600'
   }
   /* Link color comes from the global .prose rules; no scoped copy here, its
      raised specificity would override the GlossaryTerms term styling. */
-  .prose :global(ul),
-  .prose :global(ol) {
+  .prose :global(ul:not(.help-demo *)),
+  .prose :global(ol:not(.help-demo *)) {
     padding-left: 1.25rem;
   }
-  .prose :global(li) {
+  .prose :global(li:not(.help-demo *)) {
     margin: 0.3rem 0;
   }
-  .prose :global(strong) {
+  .prose :global(strong:not(.help-demo *)) {
     color: var(--fg);
   }
   .prose :global(code) {
@@ -159,5 +161,15 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600'
     border: 1px solid var(--border);
     margin: 0.75rem 0 0.5rem;
     background: #fff;
+  }
+  /* Two related shots side by side (phone and desktop), stacked on phones. */
+  .prose :global(.shot-pair) {
+    display: grid;
+    grid-template-columns: 2fr 3fr;
+    gap: 0.75rem;
+    align-items: start;
+  }
+  @media (max-width: 560px) {
+    .prose :global(.shot-pair) { grid-template-columns: 1fr; }
   }
 </style>

@@ -4,7 +4,7 @@ description: "How DRep groups work on DRepTalk: open and permissioned groups, fo
 cardLabel: "DRep groups"
 category: "For DReps"
 order: 7
-updated: 2026-11-30
+updated: 2026-12-08
 faqs:
   - q: "Does a DRep group vote?"
     a: "No. A group records which DReps belong together. Every member votes with their own DRep and their own rationale, and joining or leaving a group changes no delegation."
@@ -205,6 +205,8 @@ Signers with a DRepTalk account also get a notification.
   shows the transaction as confirming and, after the chain confirms it, whether
   the change took effect, took effect in part, or was not accepted by the group
   rules.
+
+<img class="shot" src="/help/shots/group-signing.webp" alt="A signing page: what the transaction does in plain words, then Must sign with each key marked Signed or Waiting, keys that may sign and already did, and when the link expires. The names are test accounts" width="600" height="394" loading="lazy" />
 
 A group has at most one open management action at a time: a change of the
 profile, the admins or the threshold, a dissolution, or an approval combined
