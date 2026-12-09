@@ -39,6 +39,13 @@ export function inviteHref(groupId: string): string {
   return `/groups/${groupId}/?invite`;
 }
 
+// The login with the wallet tab on DRep, back to the given group page afterwards.
+const drepLoginHref = (next: string) => `${loginHref(next)}&role=drep`;
+
 export function inviteLoginHref(groupId: string): string {
-  return `${loginHref(inviteHref(groupId))}&role=drep`;
+  return drepLoginHref(inviteHref(groupId));
+}
+
+export function joinLoginHref(groupId: string): string {
+  return drepLoginHref(`/groups/${groupId}/`);
 }
