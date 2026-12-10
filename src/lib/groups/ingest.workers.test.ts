@@ -40,7 +40,7 @@ import {
 import { credentialForDrepId, drepIdForCredential } from './ids.js';
 import { checkLibraryVersion, type IngestResult, ingestDrepGroups, WITNESS_QUERIES } from './ingest.js';
 import { acquireLease, invocationOwner, releaseLease } from './store/lease.js';
-import { storeLabelTxs } from './store/ingest.js';
+import { demoteUnreadableLabelTxs, storeLabelTxs } from './store/ingest.js';
 import { openRecovery } from './store/recovery.js';
 import { resetD1 } from '../test-d1-reset.workers.js';
 
@@ -772,6 +772,32 @@ describe('ingestDrepGroups: failures and spam', () => {
     const t2 = await lease();
     expect(await checkLibraryVersion(db, t2)).toBe(false);
     expect((await meta()).rec_first_kind).toBe(null);
+  });
+
+  it('demotes a stored label tx the new library no longer reads, so the rebuild finishes', { timeout: HEAVY }, async () => {
+    const chain: Chain = { tip: 200, txs: [create, leaveTx(T(2), 101)], regs: [regM] };
+    await tick(chain);
+    // A payload an earlier library version read and this one rejects.
+    await db.prepare("UPDATE drep_group_txs SET payload = X'a0' WHERE tx_hash = ?").bind(hashBytes(T(2))).run();
+    await db.prepare("UPDATE drep_group_meta SET lib_version = '0.0.0' WHERE id = 1").run();
+    const t = await lease();
+    await checkLibraryVersion(db, t);
+    await releaseLease(db, t);
+    const t2 = await lease();
+    await expect(settle(db, t2, ENGINE_BUDGET)).rejects.toThrow('stored label tx without a readable payload');
+    expect(await meta()).toMatchObject({ rebuilding: 1 });
+    expect(await demoteUnreadableLabelTxs(db, t2, await meta(), 10)).toBe(1);
+    expect(await demoteUnreadableLabelTxs(db, t2, await meta(), 10)).toBe(0);
+    await releaseLease(db, t2);
+    expect(await one('SELECT marker, payload, bytes FROM drep_group_txs WHERE tx_hash = ?', hashBytes(T(2)))).toEqual({
+      marker: 1,
+      payload: null,
+      bytes: 0,
+    });
+    await engine();
+    expect(await meta()).toMatchObject({ rebuilding: 0, rec_first_kind: null });
+    // The leave is gone with its payload, the founder stays a member.
+    expect(await groupRow()).toMatchObject({ members: 1 });
   });
 
   it('gives up a marker refetch after its attempts and keeps the marker', async () => {

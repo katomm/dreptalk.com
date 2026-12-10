@@ -197,7 +197,7 @@ describe('GroupWizard founding together', () => {
     next();
     fireEvent.click(screen.getByRole('radio', { name: 'Found together with other DReps' }));
     next();
-    expect(screen.getByText('Add at least one other founder, or found the group alone.')).toBeTruthy();
+    expect(screen.getByText('Add the DRep id of at least one other founder, or found the group alone.')).toBeTruthy();
     expect(screen.queryByRole('spinbutton', { name: 'Threshold' })).toBeNull();
   });
 });
@@ -216,6 +216,16 @@ describe('GroupWizard refusals', () => {
     await addFounder(B);
     expect(await screen.findByText(/This DRep is not registered/)).toBeTruthy();
     await addFounder(V);
+    expect(await screen.findByText('This is your own DRep id. You are a founder already, add the other founders here.')).toBeTruthy();
+  });
+
+  it('refuses a founder listed twice', async () => {
+    show([registered(B, 'Bob')]);
+    next();
+    fireEvent.click(screen.getByRole('radio', { name: 'Found together with other DReps' }));
+    await addFounder(B);
+    expect(await screen.findByText('Bob')).toBeTruthy();
+    await addFounder(B);
     expect(await screen.findByText('This DRep is already listed.')).toBeTruthy();
   });
 

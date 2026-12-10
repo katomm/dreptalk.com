@@ -5,9 +5,21 @@
 import type { ChainTx, Credential, DecodedPayload, LedgerInput, Pos } from 'drep-groups';
 import { classifyNewInput, comparePos, credKey, decodePayload, posOfCert } from 'drep-groups';
 import { chunked, D1_MAX_BINDS } from '../../db/sql.js';
-import { afterTx, credBytes, credKeyFromCol, hashBytes, hashFromCol, hashListBytes, posBinds, posFromRow, posOrNull, type Row } from '../codec.js';
+import {
+  afterTx,
+  credBytes,
+  credKeyFromCol,
+  hashBytes,
+  hashFromCol,
+  hashListBytes,
+  posBinds,
+  posFromRow,
+  posOrNull,
+  type Row,
+} from '../codec.js';
 import { writeBatch } from './lease.js';
 import { COMMIT, COMMIT_WIDTH, INGEST, INGEST_WIDTH, Q } from './queries.js';
+import { nextLabelTxs } from './reads.js';
 import { keyedStatements, mergeSlots, readMeta, type Slots, slotsFromMeta, slotStatements } from './recovery.js';
 
 export interface StoredLedgerRow {
@@ -326,4 +338,22 @@ export async function recordWitnessChecks(db: D1Database, lease: string, checks:
     ...stmts(db, 'witnessFailed', failed, (c) => [hashBytes(c.txHash), c.certIndex], [now]),
     ...stmts(db, 'witnessProgress', going, (c) => [hashBytes(c.txHash), c.certIndex, c.refSearchPos]),
   ]);
+}
+
+/** Queries of demoteUnreadableLabelTxs: the page read with its probe and the lease checked batch. */
+export const DEMOTE_MAX_QUERIES = 5;
+
+/**
+ * Label txs after the group cursor that the current library no longer reads, stored again as
+ * markers. A library version can reject a payload an earlier version read, and the engine stops at
+ * a stored label tx it cannot read, so a rebuild after a version change would never finish. Reads
+ * the page the engine reads next, `limit` txs. Returns the count of demoted txs.
+ */
+export async function demoteUnreadableLabelTxs(db: D1Database, lease: string, meta: Row, limit: number): Promise<number> {
+  const { txs } = await nextLabelTxs(db, posFromRow(meta, 'G'), Number(meta.L), limit, Number.POSITIVE_INFINITY);
+  const unreadable = txs.filter(({ tx }) => isMarkerTx(tx)).map(({ tx }) => tx.txHash);
+  if (unreadable.length === 0) return 0;
+  await writeBatch(db, lease, keyedStatements(db, INGEST.demoteLabelTxs, INGEST_WIDTH.demoteLabelTxs, unreadable, (h) => [hashBytes(h)]));
+  for (const h of unreadable) console.warn(`[drep-groups] stored label tx ${h} is no longer readable, stored as a marker`);
+  return unreadable.length;
 }

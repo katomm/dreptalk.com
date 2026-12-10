@@ -397,6 +397,11 @@ export const INGEST = Object.freeze({
       refetch = CASE WHEN refetch_attempts + 1 >= ${MARKER_REFETCH_ATTEMPTS} THEN 0 ELSE 1 END,
       refetch_attempts = CASE WHEN refetch_attempts + 1 >= ${MARKER_REFETCH_ATTEMPTS} THEN 0 ELSE refetch_attempts + 1 END
     WHERE tx_hash IN (SELECT tx FROM k) AND +refetch = 1`,
+  // Binds tx hashes. Stored label txs the library no longer reads become markers, the row txRow stores a marker as.
+  demoteLabelTxs: (n: number) => `WITH k(tx) AS (VALUES ${values(1, n)})
+    UPDATE drep_group_txs SET marker = 1, refetch = 0, payload = NULL, required_signers = NULL, witness_key_hashes = NULL,
+      invalid_before = NULL, invalid_hereafter = NULL, is_valid = NULL, payload_repeated = NULL, bytes = 0
+    WHERE tx_hash IN (SELECT tx FROM k) AND +marker = 0`,
   // Binds tx and block time pairs. The block time of stored txs that have none yet.
   setTxTimes: (n: number) => `WITH k(tx, t) AS (VALUES ${values(2, n)})
     UPDATE drep_group_txs SET block_time = k.t FROM k WHERE drep_group_txs.tx_hash = k.tx AND drep_group_txs.block_time IS NULL`,
@@ -420,6 +425,7 @@ export const INGEST_WIDTH: Readonly<Record<keyof typeof INGEST, number>> = Objec
   witnessProgress: 3,
   insertAnchorRefs: 2,
   refetchFailed: 1,
+  demoteLabelTxs: 1,
   setTxTimes: 2,
 });
 
