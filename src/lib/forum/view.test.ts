@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parsePage, pageToOffset, cacheControlFor, formatRelativeTime, serializeJsonLd, truncateId, truncateIdMiddle, excerptFromHtml, htmlToText, formatAda, cacheControlForSynced, activeLabel } from './view.js';
+import { parsePage, pageToOffset, cacheControlFor, formatRelativeTime, serializeJsonLd, truncateId, truncateIdMiddle, excerptFromHtml, excerptHtmlFromHtml, htmlToText, formatAda, cacheControlForSynced, activeLabel } from './view.js';
 
 // ---------------------------------------------------------------------------
 // serializeJsonLd
@@ -162,6 +162,10 @@ describe('htmlToText', () => {
     expect(htmlToText('<p>Hello <strong>world</strong> &amp; more</p>')).toBe('Hello world & more');
     expect(htmlToText(`<p>${'x '.repeat(200)}</p>`).length).toBeGreaterThan(155);
   });
+  it('adds no space where an inline tag ends before punctuation', () => {
+    expect(htmlToText('<p>empty by <a href="/x">2032</a>. Next</p>')).toBe('empty by 2032. Next');
+    expect(htmlToText('<p>One</p><p>Two<br>Three</p>')).toBe('One Two Three');
+  });
   it('returns empty for tag-only or empty input', () => {
     expect(htmlToText('<p></p>')).toBe('');
     expect(htmlToText('')).toBe('');
@@ -260,5 +264,40 @@ describe('excerpt truncation limits', () => {
     const emoji = excerptFromHtml('a'.repeat(150) + '\u{1F600}' + 'b'.repeat(20), 155);
     expect(Array.from(emoji).length).toBeLessThanOrEqual(155);
     expect(emoji.endsWith('...')).toBe(true);
+  });
+});
+
+describe('excerptHtmlFromHtml', () => {
+  it('keeps inline markup and flattens blocks, leaving short text whole', () => {
+    expect(excerptHtmlFromHtml('<p><strong>No</strong> on it, see <a href="/t">the treasury</a>.</p>\n<p>Second &amp; last</p>')).toBe(
+      '<strong>No</strong> on it, see <a href="/t">the treasury</a>. Second &amp; last',
+    );
+  });
+
+  it('cuts with the same text and word boundary as excerptFromHtml', () => {
+    const html = '<p>Governance <em>parameters</em> proposal</p>';
+    expect(excerptHtmlFromHtml(html, 25)).toBe('Governance <em>parameters</em>...');
+    expect(excerptHtmlFromHtml(html, 20)).toBe('Governance...');
+    expect(excerptFromHtml(html, 20)).toBe('Governance...');
+  });
+
+  it('closes a link that is open at the cut', () => {
+    expect(excerptHtmlFromHtml('<p>See <a href="/x">a very long link text</a> after</p>', 20)).toBe('See <a href="/x">a very long</a>...');
+  });
+
+  it('drops a tag that would open after the cut', () => {
+    expect(excerptHtmlFromHtml('<p>Alpha beta gamma <a href="/x">delta</a></p>', 18)).toBe('Alpha beta...');
+  });
+
+  it('separates block text with one space and never leads with one', () => {
+    expect(excerptHtmlFromHtml('<h2>Title</h2>\n<ul>\n<li>one</li>\n<li><code>two</code></li>\n</ul>')).toBe('Title one <code>two</code>');
+  });
+
+  it('keeps a space written as an entity before a tag', () => {
+    expect(excerptHtmlFromHtml('<p>foo&nbsp;<a href="/x">bar</a></p>')).toBe('foo <a href="/x">bar</a>');
+  });
+
+  it('handles empty input', () => {
+    expect(excerptHtmlFromHtml('')).toBe('');
   });
 });
