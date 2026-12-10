@@ -12,7 +12,6 @@ import {
   hashBytes,
   hashFromCol,
   hashListBytes,
-  labelTxFromRow,
   posBinds,
   posFromRow,
   posOrNull,
@@ -20,7 +19,7 @@ import {
 } from '../codec.js';
 import { writeBatch } from './lease.js';
 import { COMMIT, COMMIT_WIDTH, INGEST, INGEST_WIDTH, Q } from './queries.js';
-import { firstTxAfter } from './reads.js';
+import { nextLabelTxs } from './reads.js';
 import { keyedStatements, mergeSlots, readMeta, type Slots, slotsFromMeta, slotStatements } from './recovery.js';
 
 export interface StoredLedgerRow {
@@ -341,23 +340,20 @@ export async function recordWitnessChecks(db: D1Database, lease: string, checks:
   ]);
 }
 
-/** Stored label txs read ahead of the group cursor per run by demoteUnreadableLabelTxs. */
-export const DEMOTE_SCAN_PER_RUN = 50;
-/** Queries of demoteUnreadableLabelTxs: the page read and the lease checked batch. */
-export const DEMOTE_MAX_QUERIES = 4;
+/** Queries of demoteUnreadableLabelTxs: the page read with its probe and the lease checked batch. */
+export const DEMOTE_MAX_QUERIES = 5;
 
 /**
  * Label txs after the group cursor that the current library no longer reads, stored again as
  * markers. A library version can reject a payload an earlier version read, and the engine stops at
- * a stored label tx it cannot read, so a rebuild after a version change would never finish. The
- * page reaches further than the engine reads in one tick. Returns the count of demoted txs.
+ * a stored label tx it cannot read, so a rebuild after a version change would never finish. Reads
+ * the page the engine reads next, `limit` txs. Returns the count of demoted txs.
  */
-export async function demoteUnreadableLabelTxs(db: D1Database, lease: string, meta: Row, limit = DEMOTE_SCAN_PER_RUN): Promise<number> {
-  const [h, ti] = firstTxAfter(posFromRow(meta, 'G'));
-  const rows = (await db.prepare(Q.labelTxPage.sql).bind(h, ti, Number(meta.L), limit).all<Row>()).results ?? [];
-  const unreadable = rows.filter((r) => isMarkerTx(labelTxFromRow(r)));
+export async function demoteUnreadableLabelTxs(db: D1Database, lease: string, meta: Row, limit: number): Promise<number> {
+  const { txs } = await nextLabelTxs(db, posFromRow(meta, 'G'), Number(meta.L), limit, Number.POSITIVE_INFINITY);
+  const unreadable = txs.filter(({ tx }) => isMarkerTx(tx)).map(({ tx }) => tx.txHash);
   if (unreadable.length === 0) return 0;
-  await writeBatch(db, lease, unreadable.map((r) => db.prepare(Q.demoteLabelTx.sql).bind(r.tx_hash)));
-  for (const r of unreadable) console.warn(`[drep-groups] stored label tx ${hashFromCol(r.tx_hash)} is no longer readable, stored as a marker`);
+  await writeBatch(db, lease, keyedStatements(db, INGEST.demoteLabelTxs, INGEST_WIDTH.demoteLabelTxs, unreadable, (h) => [hashBytes(h)]));
+  for (const h of unreadable) console.warn(`[drep-groups] stored label tx ${h} is no longer readable, stored as a marker`);
   return unreadable.length;
 }

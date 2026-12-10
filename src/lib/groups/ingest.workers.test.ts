@@ -786,8 +786,8 @@ describe('ingestDrepGroups: failures and spam', () => {
     const t2 = await lease();
     await expect(settle(db, t2, ENGINE_BUDGET)).rejects.toThrow('stored label tx without a readable payload');
     expect(await meta()).toMatchObject({ rebuilding: 1 });
-    expect(await demoteUnreadableLabelTxs(db, t2, await meta())).toBe(1);
-    expect(await demoteUnreadableLabelTxs(db, t2, await meta())).toBe(0);
+    expect(await demoteUnreadableLabelTxs(db, t2, await meta(), 10)).toBe(1);
+    expect(await demoteUnreadableLabelTxs(db, t2, await meta(), 10)).toBe(0);
     await releaseLease(db, t2);
     expect(await one('SELECT marker, payload, bytes FROM drep_group_txs WHERE tx_hash = ?', hashBytes(T(2)))).toEqual({
       marker: 1,

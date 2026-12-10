@@ -28,6 +28,7 @@ const MODE_TEXT = {
 } as const;
 
 const radioRow = { display: 'inline-flex', gap: '0.375rem', alignItems: 'center' } as const;
+const radioHint = { ...muted, margin: '-0.25rem 0 0 1.5rem' } as const;
 
 /** The keys of the founding, null when the builder refuses the intent, so render never throws. */
 function keysOf(intent: GroupIntent): { mandatory: string[]; optional: string[] } | null {
@@ -184,12 +185,12 @@ export default function GroupWizard({ network, viewer, serverSlot }: GroupWizard
             <input type="radio" name="group-founding" checked={!together} onChange={() => setTogether(false)} />
             Found alone
           </label>
-          <p style={{ ...muted, margin: '-0.25rem 0 0 1.5rem' }}>You found the group on your own and admit other DReps later.</p>
+          <p style={radioHint}>You found the group on your own and admit other DReps later.</p>
           <label style={radioRow}>
             <input type="radio" name="group-founding" checked={together} onChange={() => setTogether(true)} />
             Found together with other DReps
           </label>
-          <p style={{ ...muted, margin: '-0.25rem 0 0 1.5rem' }}>You list the other founders now, and each of them signs the founding.</p>
+          <p style={radioHint}>You list the other founders now, and each of them signs the founding.</p>
           {together && (
             <>
               <p style={muted}>
@@ -219,7 +220,7 @@ export default function GroupWizard({ network, viewer, serverSlot }: GroupWizard
               <DrepAdder
                 label="Add a founder by DRep id"
                 listed={[viewerKey, ...others.map((f) => f.keyHash)]}
-                own={{ key: viewerKey, message: 'This is your own DRep id. You are a founder already, add the other founders here.' }}
+                ownKey={viewerKey}
                 onAdd={(d) => {
                   remember(d);
                   setOthers((xs) => [...xs, d]);

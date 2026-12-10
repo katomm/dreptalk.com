@@ -173,7 +173,7 @@ async function work(ctx: PhaseContext, lease: string, phase: Allowance, report: 
   // A rebuild after a library version change first turns the stored label txs ahead of the
   // cursor that this version no longer reads into markers, the engine would stop at them.
   if (Number(meta.rebuilding) === 1) {
-    if (phase.covers(DEMOTE_MAX_QUERIES + RELEASE_RESERVE_QUERIES)) report.demoted = await demoteUnreadableLabelTxs(db, lease, meta);
+    if (phase.covers(DEMOTE_MAX_QUERIES + RELEASE_RESERVE_QUERIES)) report.demoted = await demoteUnreadableLabelTxs(db, lease, meta, ENGINE_BUDGET.controlTxs * MAX_ENGINE_RUNS_PER_TICK);
     else starve(report.starved, 'demote');
   }
 
