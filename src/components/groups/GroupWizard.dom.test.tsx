@@ -56,7 +56,7 @@ function show(replies: Reply[] = []) {
 const next = () => fireEvent.click(screen.getByRole('button', { name: 'Next' }));
 
 async function addFounder(k: string) {
-  fireEvent.change(screen.getByRole('textbox', { name: 'Add a founder by DRep id' }), { target: { value: drep(k) } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Add a founder by name or DRep id' }), { target: { value: drep(k) } });
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 }
 
@@ -139,7 +139,7 @@ describe('GroupWizard founding alone', () => {
     next();
     next();
     fireEvent.click(screen.getByRole('checkbox', { name: /separate admission policy/ }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Add an admission key by DRep id' }), { target: { value: drep(E) } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Add an admission key by name or DRep id' }), { target: { value: drep(E) } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(await screen.findByRole('checkbox', { name: 'Erin' })).toBeTruthy();
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Admission threshold' }), { target: { value: '1' } });
@@ -197,8 +197,45 @@ describe('GroupWizard founding together', () => {
     next();
     fireEvent.click(screen.getByRole('radio', { name: 'Found together with other DReps' }));
     next();
-    expect(screen.getByText('Add the DRep id of at least one other founder, or found the group alone.')).toBeTruthy();
+    expect(screen.getByText('Add at least one other founder, or found the group alone.')).toBeTruthy();
     expect(screen.queryByRole('spinbutton', { name: 'Threshold' })).toBeNull();
+  });
+});
+
+describe('GroupWizard founder search', () => {
+  const hit = (k: string, name: string) => ({ drepId: drep(k), name, imageHash: null });
+  const field = () => screen.getByRole('combobox', { name: 'Add a founder by name or DRep id' });
+  const together = () => {
+    next();
+    fireEvent.click(screen.getByRole('radio', { name: 'Found together with other DReps' }));
+  };
+
+  it('finds a founder by name and adds the picked DRep', async () => {
+    show([{ url: /\/api\/groups\/find-drep\?q=bo$/, body: { dreps: [hit(B, 'Bob'), hit(V, 'Viewer')] } }, registered(B, 'Bob')]);
+    together();
+    fireEvent.change(field(), { target: { value: 'bo' } });
+    const options = await screen.findAllByRole('option');
+    // The viewer is listed already.
+    expect(options.map((o) => o.textContent)).toEqual([expect.stringContaining('Bob')]);
+    fireEvent.click(options[0] as HTMLElement);
+    expect(await screen.findByRole('button', { name: 'Remove Bob' })).toBeTruthy();
+    expect((field() as HTMLInputElement).value).toBe('');
+  });
+
+  it('searches names that start like a DRep id', async () => {
+    show([{ url: /\/api\/groups\/find-drep\?q=drep%20al$/, body: { dreps: [hit(B, 'DRep Alliance')] } }]);
+    together();
+    fireEvent.change(field(), { target: { value: 'drep al' } });
+    expect(await screen.findByRole('option', { name: /DRep Alliance/ })).toBeTruthy();
+  });
+
+  it('says so when no DRep has that name', async () => {
+    show([{ url: /\/api\/groups\/find-drep/, body: { dreps: [] } }]);
+    together();
+    fireEvent.change(field(), { target: { value: 'nobody' } });
+    expect(await screen.findByText(/No registered DRep found/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(await screen.findByText('Pick a DRep from the list or paste a DRep id.')).toBeTruthy();
   });
 });
 
@@ -207,7 +244,7 @@ describe('GroupWizard refusals', () => {
     show([{ url: /check-drep/, body: { registered: false, script: false, keyHash: B, name: null } }]);
     next();
     fireEvent.click(screen.getByRole('radio', { name: 'Found together with other DReps' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Add a founder by DRep id' }), {
+    fireEvent.change(screen.getByRole('combobox', { name: 'Add a founder by name or DRep id' }), {
       target: { value: drepIdForCredential({ kind: 'script', hash: key('f') }) },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));

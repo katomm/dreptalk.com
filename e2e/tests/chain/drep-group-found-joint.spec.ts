@@ -42,9 +42,9 @@ test('three DReps found a 2 of 3 group through the signing link', async ({ page,
     await page.getByRole('button', { name: 'Next' }).click();
     await page.getByRole('radio', { name: 'Found together with other DReps' }).check();
     for (const other of [one, two]) {
-      await page.getByLabel('Add a founder by DRep id').fill(other.wallet.drepId);
+      await page.getByLabel('Add a founder by name or DRep id', { exact: true }).fill(other.wallet.drepId);
       await page.getByRole('button', { name: 'Add', exact: true }).click();
-      await expect(page.getByLabel('Add a founder by DRep id')).toHaveValue('');
+      await expect(page.getByLabel('Add a founder by name or DRep id', { exact: true })).toHaveValue('');
     }
     await page.getByRole('button', { name: 'Next' }).click();
     // Three founders default to a majority.

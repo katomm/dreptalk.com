@@ -209,7 +209,7 @@ export default function PolicyEditor(props: PolicyEditorProps) {
               <p style={muted}>Tick the admins of the new policy and how many of them must sign.</p>
               <PolicyFields proposal={proposal} onChange={setProposal} current={current} listed={listed} nameOf={nameOf} />
               <DrepAdder
-                label="Add an admin by DRep id"
+                label="Add an admin by name or DRep id"
                 listed={proposal.keys}
                 onAdd={(d) => {
                   if (d.name) setAdded((m) => new Map(m).set(d.keyHash, d.name as string));
