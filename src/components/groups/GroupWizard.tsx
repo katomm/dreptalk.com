@@ -89,7 +89,7 @@ export default function GroupWizard({ network, viewer, serverSlot }: GroupWizard
 
   function toThreshold() {
     if (together && others.length === 0) {
-      setMessage('Add at least one other founder, or found the group alone.');
+      setMessage('Add the DRep id of at least one other founder, or found the group alone.');
       return;
     }
     setN(moreThanHalf(founderKeys.length));
@@ -176,19 +176,31 @@ export default function GroupWizard({ network, viewer, serverSlot }: GroupWizard
       {step === 'founders' && (
         <section aria-label="Founders" style={stack}>
           <h2 style={h2}>Who founds the group?</h2>
+          <p style={muted}>
+            You are always a founder. Founders become the first members and admins of the group. The group gets no account of its own,
+            every member keeps their own DRep, votes and posts as before and can belong to other groups too.
+          </p>
           <label style={radioRow}>
             <input type="radio" name="group-founding" checked={!together} onChange={() => setTogether(false)} />
             Found alone
           </label>
+          <p style={{ ...muted, margin: '-0.25rem 0 0 1.5rem' }}>You found the group on your own and admit other DReps later.</p>
           <label style={radioRow}>
             <input type="radio" name="group-founding" checked={together} onChange={() => setTogether(true)} />
             Found together with other DReps
           </label>
+          <p style={{ ...muted, margin: '-0.25rem 0 0 1.5rem' }}>You list the other founders now, and each of them signs the founding.</p>
           {together && (
             <>
-              <p style={muted}>Every founder becomes a member and an admin, and signs the founding transaction.</p>
+              <p style={muted}>
+                Every founder becomes a member and an admin, and signs the founding transaction. You are on the list already. Add the
+                DRep id of each other founder below, one at a time.
+              </p>
+              <h3 style={{ margin: 0, fontSize: '1rem' }}>Founders</h3>
               <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '0.25rem' }}>
-                <li>You</li>
+                <li>
+                  You <span style={muted}>({shortHash(viewer.drepId)})</span>
+                </li>
                 {others.map((f) => (
                   <li key={f.keyHash} style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
                     <span>{nameOf(f.keyHash)}</span>
@@ -203,9 +215,11 @@ export default function GroupWizard({ network, viewer, serverSlot }: GroupWizard
                   </li>
                 ))}
               </ul>
+              <p style={{ margin: '0.75rem 0 0', fontWeight: 600 }}>Add another founder</p>
               <DrepAdder
                 label="Add a founder by DRep id"
                 listed={[viewerKey, ...others.map((f) => f.keyHash)]}
+                own={{ key: viewerKey, message: 'This is your own DRep id. You are a founder already, add the other founders here.' }}
                 onAdd={(d) => {
                   remember(d);
                   setOthers((xs) => [...xs, d]);

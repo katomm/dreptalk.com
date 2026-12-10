@@ -37,15 +37,33 @@ export async function checkDrep(raw: string): Promise<{ ok: true; drep: CheckedD
   }
 }
 
-/** A DRep id field with an Add button. Ids already listed are refused, the others are checked. */
-export function DrepAdder({ label, listed, onAdd }: { label: string; listed: string[]; onAdd: (d: CheckedDrep) => void }) {
+/**
+ * A DRep id field with an Add button. Ids already listed are refused, the others are checked. With
+ * `own`, the signed-in DRep's own id gets its own message, it is listed already.
+ */
+export function DrepAdder({
+  label,
+  listed,
+  onAdd,
+  own,
+}: {
+  label: string;
+  listed: string[];
+  onAdd: (d: CheckedDrep) => void;
+  own?: { key: string; message: string };
+}) {
   const [value, setValue] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   async function add() {
     setMessage(null);
     const cred = credentialForDrepId(value.trim().toLowerCase());
-    if (cred && listed.includes(cred.hash.toLowerCase())) {
+    const hash = cred?.hash.toLowerCase();
+    if (own && hash === own.key) {
+      setMessage(own.message);
+      return;
+    }
+    if (hash !== undefined && listed.includes(hash)) {
       setMessage('This DRep is already listed.');
       return;
     }

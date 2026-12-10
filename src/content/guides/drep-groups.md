@@ -4,10 +4,12 @@ description: "How DRep groups work on DRepTalk: open and permissioned groups, fo
 cardLabel: "DRep groups"
 category: "For DReps"
 order: 7
-updated: 2026-12-08
+updated: 2026-12-10
 faqs:
   - q: "Does a DRep group vote?"
     a: "No. A group records which DReps belong together. Every member votes with their own DRep and their own rationale, and joining or leaving a group changes no delegation."
+  - q: "Do I stay an individual DRep when I found or join a group?"
+    a: "Yes. A group has no account or login of its own. You keep your DRep profile, your votes, your rationales and your posts, and you can belong to more than one group."
   - q: "What is the difference between an open and a permissioned group?"
     a: "In an open group membership is self-declared: every registered DRep joins with their own signature. In a permissioned group membership is confirmed by the group: a request stays pending until the admins approve it."
   - q: "Why must every founder sign, even when the threshold is 2 of 3?"
@@ -88,8 +90,9 @@ profile, then shows a review of who has to sign.
   In a permissioned group the same transaction also approves your own
   membership. The group grows through admissions, and each admission can bring
   the new member into the policy (see below).
-- **Found together:** add the other founders by DRep id. DRepTalk checks that
-  each one is a registered key DRep. Then pick the threshold, which starts at
+- **Found together:** you are on the list of founders already. Add the DRep
+  id of each other founder, one at a time. DRepTalk checks that each one is a
+  registered key DRep. Then pick the threshold, which starts at
   more than half of the founders. Every founder becomes a member and an admin.
 
 **Every listed key signs the founding, also when the threshold is lower.** With
