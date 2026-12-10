@@ -1,12 +1,17 @@
-// Form parts of the founding wizard and the policy editor: adding a founder or an admin by DRep
-// id, which is checked to be a registered key DRep, the profile fields, and storing a profile
+// Form parts of the founding wizard and the policy editor: adding a founder or an admin by name or
+// DRep id, which is checked to be a registered key DRep, the profile fields, and storing a profile
 // document whose url and hash become the group's anchor.
 import type { Anchor } from 'drep-groups';
-import { useState } from 'react';
+import { type CSSProperties, type KeyboardEvent, useEffect, useId, useState } from 'react';
 import DrepImageUpload from '@/components/DrepImageUpload.js';
 import { inputStyle, labelStyle, textAreaStyle } from '@/components/drepFormStyles.js';
+import { truncateIdMiddle } from '@/lib/forum/view.js';
 import { credentialForDrepId } from '@/lib/groups/ids.js';
 import type { GroupProfileInput } from '@/lib/groups/profileDocs.js';
+import type { SignableDrepHit } from '@/lib/db/search.js';
+import { avatarUrl } from '@/lib/identity/avatarUrl.js';
+import { identiconDataUri } from '@/lib/identity/identicon.js';
+import { detectIdentifier } from '@/lib/search/identifiers.js';
 import { fetchWithTimeout } from '@/lib/http/fetchWithTimeout.js';
 import { errorOf, muted, post, stack } from './groupUi.js';
 
@@ -37,9 +42,72 @@ export async function checkDrep(raw: string): Promise<{ ok: true; drep: CheckedD
   }
 }
 
+const SEARCH_DEBOUNCE_MS = 250;
+const MIN_QUERY = 2;
+
+const hashOf = (drepId: string) => credentialForDrepId(drepId.trim().toLowerCase())?.hash.toLowerCase();
+
+/** Registered key DReps whose name matches the query, the ones that could sign. */
+async function findDreps(q: string, signal: AbortSignal): Promise<SignableDrepHit[]> {
+  const res = await fetch(`/api/groups/find-drep?q=${encodeURIComponent(q)}`, { signal });
+  if (!res.ok) throw new Error('search failed');
+  return ((await res.json()) as { dreps: SignableDrepHit[] }).dreps;
+}
+
+const panelStyle: CSSProperties = {
+  position: 'absolute',
+  top: 'calc(100% + 0.25rem)',
+  left: 0,
+  right: 0,
+  zIndex: 20,
+  background: 'var(--bg)',
+  border: '1px solid var(--border)',
+  borderRadius: '0.375rem',
+  boxShadow: '0 6px 20px rgba(0, 0, 0, 0.12)',
+  overflow: 'hidden',
+};
+
+const optionStyle = (active: boolean): CSSProperties => ({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '0.5rem',
+  width: '100%',
+  padding: '0.4rem 0.75rem',
+  border: 0,
+  font: 'inherit',
+  color: 'inherit',
+  textAlign: 'left',
+  cursor: 'pointer',
+  background: active ? 'var(--surface)' : 'transparent',
+});
+
+/** A suggestion's face and name, with the identicon when the DRep has no image. */
+function SuggestionRow({ d }: { d: SignableDrepHit }) {
+  const identicon = identiconDataUri(d.drepId, 24);
+  return (
+    <>
+      <img
+        src={d.imageHash ? avatarUrl(d.imageHash, 24) : identicon}
+        onError={(e) => {
+          e.currentTarget.src = identicon;
+        }}
+        alt=""
+        width={24}
+        height={24}
+        style={{ borderRadius: '50%', objectFit: 'cover', flex: 'none' }}
+      />
+      <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name}</span>
+        <span style={{ color: 'var(--muted)', fontSize: '0.75rem', fontFamily: 'var(--font-mono, monospace)' }}>{truncateIdMiddle(d.drepId)}</span>
+      </span>
+    </>
+  );
+}
+
 /**
- * A DRep id field with an Add button. Ids already listed are refused, the others are checked. With
- * `ownKey`, the signed-in DRep's own id gets its own message, it is listed already.
+ * A field that finds a DRep by name or takes a pasted DRep id, with an Add button. Ids already
+ * listed are refused, the others are checked. With `ownKey`, the signed-in DRep's own id gets its
+ * own message, it is listed already.
  */
 export function DrepAdder({
   label,
@@ -55,10 +123,43 @@ export function DrepAdder({
   const [value, setValue] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  async function add() {
+  // The hits with the query they answer, so a hit of an older query is never shown or picked.
+  const [found, setFound] = useState<{ query: string; hits: SignableDrepHit[] } | null>(null);
+  const [active, setActive] = useState(0);
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+
+  const query = value.trim();
+  // The same test the site search uses to tell a pasted id from a name such as "DRep Alliance".
+  const byName = query.length >= MIN_QUERY && detectIdentifier(query)?.kind !== 'drep';
+  useEffect(() => {
+    if (!byName) return;
+    const ctrl = new AbortController();
+    const t = setTimeout(async () => {
+      try {
+        const hits = await findDreps(query, ctrl.signal);
+        if (ctrl.signal.aborted) return;
+        setFound({ query, hits });
+        setActive(0);
+      } catch {
+        // No suggestions, a pasted id still works.
+      }
+    }, SEARCH_DEBOUNCE_MS);
+    return () => {
+      clearTimeout(t);
+      ctrl.abort();
+    };
+  }, [query, byName]);
+
+  const current = byName && found?.query === query ? found.hits : null;
+  const options = (current ?? []).filter((d) => !listed.includes(hashOf(d.drepId) ?? ''));
+  const showList = open && current !== null;
+  const canSubmit = !busy && query !== '';
+
+  async function add(raw: string) {
+    setOpen(false);
     setMessage(null);
-    const cred = credentialForDrepId(value.trim().toLowerCase());
-    const hash = cred?.hash.toLowerCase();
+    const hash = hashOf(raw);
     if (ownKey !== undefined && hash === ownKey) {
       setMessage('This is your own DRep id. You are a founder already, add the other founders here.');
       return;
@@ -68,7 +169,7 @@ export function DrepAdder({
       return;
     }
     setBusy(true);
-    const checked = await checkDrep(value);
+    const checked = await checkDrep(raw);
     setBusy(false);
     if (!checked.ok) {
       setMessage(checked.message);
@@ -77,18 +178,81 @@ export function DrepAdder({
     onAdd(checked.drep);
     setValue('');
   }
+
+  function submit() {
+    const pick = byName ? options[active] : undefined;
+    if (!byName) void add(value);
+    else if (pick) void add(pick.drepId);
+    else setMessage('Pick a DRep from the list or paste a DRep id.');
+  }
+
+  function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (canSubmit) submit();
+    } else if (e.key === 'Escape') {
+      setOpen(false);
+    } else if (showList && options.length > 0 && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      setActive((i) => (i + step + options.length) % options.length);
+    }
+  }
+
   return (
     <div style={stack}>
-      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-        <input
-          type="text"
-          aria-label={label}
-          placeholder="drep1..."
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          style={{ ...inputStyle, flex: '1 1 18rem', minWidth: 0, width: 'auto' }}
-        />
-        <button type="button" className="btn" disabled={busy || value.trim() === ''} onClick={() => void add()}>
+      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'flex-start' }}>
+        <div style={{ position: 'relative', flex: '1 1 18rem', minWidth: 0 }}>
+          <input
+            type="text"
+            role="combobox"
+            aria-label={label}
+            aria-autocomplete="list"
+            aria-expanded={showList && options.length > 0}
+            aria-controls={listId}
+            aria-activedescendant={showList && options[active] ? `${listId}-${active}` : undefined}
+            autoComplete="off"
+            placeholder="Name or drep1..."
+            value={value}
+            onChange={(e) => {
+              setValue(e.target.value);
+              setOpen(true);
+              setMessage(null);
+            }}
+            onFocus={() => setOpen(true)}
+            onBlur={() => setOpen(false)}
+            onKeyDown={onKeyDown}
+            style={inputStyle}
+          />
+          {showList && (
+            <div style={panelStyle}>
+              {options.length === 0 ? (
+                <p style={{ ...muted, padding: '0.5rem 0.75rem' }}>No registered DRep found. You can paste a DRep id instead.</p>
+              ) : (
+                <div id={listId} role="listbox" aria-label={`${label}: suggestions`} style={{ padding: '0.25rem 0' }}>
+                  {options.map((d, i) => (
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      key={d.drepId}
+                      id={`${listId}-${i}`}
+                      role="option"
+                      aria-selected={i === active}
+                      // Keeps the focus in the field, so the click is not lost to its blur.
+                      onMouseDown={(e) => e.preventDefault()}
+                      onMouseEnter={() => setActive(i)}
+                      onClick={() => void add(d.drepId)}
+                      style={optionStyle(i === active)}
+                    >
+                      <SuggestionRow d={d} />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+        <button type="button" className="btn" disabled={!canSubmit} onClick={submit}>
           Add
         </button>
       </div>

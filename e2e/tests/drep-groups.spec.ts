@@ -95,13 +95,16 @@ test('the founding wizard walks the alone and together paths to the review', asy
   await expect(review.getByText('Founders: You')).toBeVisible();
   await shot(page, '2a-wizard-review-alone');
 
-  // Together with Carol, a registered key DRep checked by her DRep id.
+  // Together with Carol, a registered key DRep found by her name and checked by her DRep id.
   await review.getByRole('button', { name: 'Back' }).click();
   await page.getByRole('button', { name: 'Back' }).click();
   await page.getByRole('button', { name: 'Back' }).click();
   await page.getByRole('radio', { name: 'Found together with other DReps' }).check();
-  await page.getByLabel('Add a founder by DRep id').fill(CAROL);
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByLabel('Add a founder by name or DRep id', { exact: true }).fill('cofounder');
+  const suggestion = page.getByRole('option', { name: /E2E Cofounder Carol/ });
+  await expect(suggestion).toBeVisible();
+  await shot(page, '2b-wizard-founder-search');
+  await suggestion.click();
   await expect(page.getByRole('button', { name: 'Remove E2E Cofounder Carol' })).toBeVisible();
   await page.getByRole('button', { name: 'Next' }).click();
   await expect(page.getByText('2 of 2 must sign (100%)')).toBeVisible();
@@ -162,7 +165,7 @@ test('an admin sees the request queue, the combined update offer and the policy 
   await editor.getByRole('button', { name: 'Change admins or threshold' }).click();
   await expect(editor.getByRole('heading', { name: 'Update the management policy' })).toBeVisible();
   await expect(editor.getByText('2 of 3 must sign (67%)')).toBeVisible();
-  await expect(editor.getByLabel('Add an admin by DRep id')).toBeVisible();
+  await expect(editor.getByLabel('Add an admin by name or DRep id', { exact: true })).toBeVisible();
   await shot(page, '3b-admin-policy-editor');
   expect(await wallet.calls('signTx')).toHaveLength(0);
   expect(errors).toEqual([]);
