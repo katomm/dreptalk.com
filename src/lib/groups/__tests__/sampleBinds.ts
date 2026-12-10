@@ -103,6 +103,7 @@ export const Q_SAMPLE_BINDS: Readonly<Record<keyof typeof Q, unknown[]>> = Objec
   historyCandidates: [0, 10],
   pendingWitnesses: [0, 10],
   refetchMarkers: [10],
+  demoteLabelTx: [new Uint8Array(32)],
   txsWithoutTime: [10],
   storedInputs: [],
   libVersion: ['0.2.0'],

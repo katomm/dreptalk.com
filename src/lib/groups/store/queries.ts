@@ -1253,6 +1253,12 @@ export const Q = Object.freeze({
           WHERE witness_state = 'pending' AND witness_retry_at <= ?
           ORDER BY witness_retry_at, block_height, tx_index, cert_index LIMIT ?`,
   },
+  // Binds the tx hash. A stored label tx the library no longer reads becomes a marker, the row a marker is stored as.
+  demoteLabelTx: {
+    sql: `UPDATE drep_group_txs SET marker = 1, refetch = 0, payload = NULL, required_signers = NULL, witness_key_hashes = NULL,
+            invalid_before = NULL, invalid_hereafter = NULL, is_valid = NULL, payload_repeated = NULL, bytes = 0
+          WHERE tx_hash = ? AND marker = 0`,
+  },
   // Binds the limit. Markers flagged for refetch by a rebuild, lowest first.
   refetchMarkers: {
     sql: `SELECT tx_hash, block_height, block_hash, tx_index, refetch_attempts FROM drep_group_txs

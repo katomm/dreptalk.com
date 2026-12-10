@@ -42,6 +42,7 @@ import {
   writeGrouplessOutcomes,
 } from './resolve.js';
 import { D1Store } from './store/d1Store.js';
+import { DEMOTE_MAX_QUERIES, demoteUnreadableLabelTxs } from './store/ingest.js';
 import { acquireLease, invocationOwner, releaseLease, writeBatch } from './store/lease.js';
 import { Q } from './store/queries.js';
 import { pendingRecovery } from './store/reads.js';
@@ -55,6 +56,8 @@ export interface PhaseReport {
   lease: 'held' | 'busy' | 'skipped' | 'lost';
   ingest: IngestResult | null;
   runs: number;
+  /** Stored label txs turned into markers because this library version no longer reads them. */
+  demoted: number;
   recovery: Recovery | null;
   jobs: JobReport | null;
   profiles: { fetched: number; failed: number };
@@ -167,6 +170,13 @@ async function work(ctx: PhaseContext, lease: string, phase: Allowance, report: 
   report.ingest = ingest;
   for (const s of ingest.starved) starve(report.starved, s);
 
+  // A rebuild after a library version change first turns the stored label txs ahead of the
+  // cursor that this version no longer reads into markers, the engine would stop at them.
+  if (Number(meta.rebuilding) === 1) {
+    if (phase.covers(DEMOTE_MAX_QUERIES + RELEASE_RESERVE_QUERIES)) report.demoted = await demoteUnreadableLabelTxs(db, lease, meta);
+    else starve(report.starved, 'demote');
+  }
+
   const store = new D1Store(db);
   const observed: ObservedResult[] = [];
   const observe = (r: ObservedResult): void => {
@@ -217,6 +227,7 @@ export async function runDrepGroupsPhase(ctx: PhaseContext): Promise<PhaseReport
     lease: 'skipped',
     ingest: null,
     runs: 0,
+    demoted: 0,
     recovery: null,
     jobs: null,
     profiles: { fetched: 0, failed: 0 },

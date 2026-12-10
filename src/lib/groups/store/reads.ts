@@ -44,7 +44,7 @@ export { load } from './view.js';
  * The first (height, tx index) whose tx end lies strictly after `p`. A tx's events all sit
  * before its end (phase 2, index MAX), so only a position at a tx end excludes its own tx.
  */
-function firstTxAfter(p: Pos): [number, number] {
+export function firstTxAfter(p: Pos): [number, number] {
   if (p.phase !== 2 || p.index !== MAX) return [p.blockHeight, p.txIndex];
   return p.txIndex === MAX ? [p.blockHeight + 1, 0] : [p.blockHeight, p.txIndex + 1];
 }

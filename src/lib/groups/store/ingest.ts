@@ -5,9 +5,22 @@
 import type { ChainTx, Credential, DecodedPayload, LedgerInput, Pos } from 'drep-groups';
 import { classifyNewInput, comparePos, credKey, decodePayload, posOfCert } from 'drep-groups';
 import { chunked, D1_MAX_BINDS } from '../../db/sql.js';
-import { afterTx, credBytes, credKeyFromCol, hashBytes, hashFromCol, hashListBytes, posBinds, posFromRow, posOrNull, type Row } from '../codec.js';
+import {
+  afterTx,
+  credBytes,
+  credKeyFromCol,
+  hashBytes,
+  hashFromCol,
+  hashListBytes,
+  labelTxFromRow,
+  posBinds,
+  posFromRow,
+  posOrNull,
+  type Row,
+} from '../codec.js';
 import { writeBatch } from './lease.js';
 import { COMMIT, COMMIT_WIDTH, INGEST, INGEST_WIDTH, Q } from './queries.js';
+import { firstTxAfter } from './reads.js';
 import { keyedStatements, mergeSlots, readMeta, type Slots, slotsFromMeta, slotStatements } from './recovery.js';
 
 export interface StoredLedgerRow {
@@ -326,4 +339,25 @@ export async function recordWitnessChecks(db: D1Database, lease: string, checks:
     ...stmts(db, 'witnessFailed', failed, (c) => [hashBytes(c.txHash), c.certIndex], [now]),
     ...stmts(db, 'witnessProgress', going, (c) => [hashBytes(c.txHash), c.certIndex, c.refSearchPos]),
   ]);
+}
+
+/** Stored label txs read ahead of the group cursor per run by demoteUnreadableLabelTxs. */
+export const DEMOTE_SCAN_PER_RUN = 50;
+/** Queries of demoteUnreadableLabelTxs: the page read and the lease checked batch. */
+export const DEMOTE_MAX_QUERIES = 4;
+
+/**
+ * Label txs after the group cursor that the current library no longer reads, stored again as
+ * markers. A library version can reject a payload an earlier version read, and the engine stops at
+ * a stored label tx it cannot read, so a rebuild after a version change would never finish. The
+ * page reaches further than the engine reads in one tick. Returns the count of demoted txs.
+ */
+export async function demoteUnreadableLabelTxs(db: D1Database, lease: string, meta: Row, limit = DEMOTE_SCAN_PER_RUN): Promise<number> {
+  const [h, ti] = firstTxAfter(posFromRow(meta, 'G'));
+  const rows = (await db.prepare(Q.labelTxPage.sql).bind(h, ti, Number(meta.L), limit).all<Row>()).results ?? [];
+  const unreadable = rows.filter((r) => isMarkerTx(labelTxFromRow(r)));
+  if (unreadable.length === 0) return 0;
+  await writeBatch(db, lease, unreadable.map((r) => db.prepare(Q.demoteLabelTx.sql).bind(r.tx_hash)));
+  for (const r of unreadable) console.warn(`[drep-groups] stored label tx ${hashFromCol(r.tx_hash)} is no longer readable, stored as a marker`);
+  return unreadable.length;
 }
