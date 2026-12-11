@@ -31,7 +31,8 @@ import ReviewSubscribe from '@/components/review/ReviewSubscribe.astro';
 import { loadEditions } from '@/lib/review/editions.js';
 import { authorProfileHref } from '@/lib/forum/author';
 import { activeLabel, ACTIVE_WINDOW_MS, HOME_FACE_LIMIT } from '@/lib/forum/view';
-import { PENCIL_PATH, PROFILE_PATH, SETTINGS_PATH, TARGET_PATH, VOTE_PATH } from '@/lib/forum/icons';
+import { PENCIL_PATH, PROFILE_PATH, SETTINGS_PATH, TARGET_PATH, USERS_PATH, VOTE_PATH } from '@/lib/forum/icons';
+import { drepGroupsAvailable } from '@/lib/groups/gate';
 import { loadSessionHeader } from '@/lib/forum/sessionHeader';
 import ProposerActions from '@/components/ProposerActions.tsx';
 import CoProposerMandates from '@/components/CoProposerMandates.astro';
@@ -161,6 +162,7 @@ const icons = {
   analytics: 'M4 5v14h16M8 15l3-4 2.5 2L18 7',
   link: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71 M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',
   submit: PENCIL_PATH,
+  groups: USERS_PATH,
 } as const;
 
 // Card status lines are uniformly muted; anything that wants action (unvoted
@@ -232,6 +234,17 @@ const cards: HomeCard[] = [
                 desc: 'Your short link, badges and a share text for your site.',
                 stat: drepLink.handle ? `drep.link/${drepLink.handle}` : 'Pick your drep.link name',
                 newUntil: '2026-10-21',
+              },
+            ]
+          : []),
+        ...(drepGroupsAvailable(currentNetwork().network)
+          ? [
+              {
+                title: 'DRep groups',
+                href: '/groups/',
+                icon: icons.groups,
+                desc: 'Groups of DReps, recorded on chain and run together by multisig. Explore them or found your own.',
+                newUntil: '2027-01-15',
               },
             ]
           : []),
