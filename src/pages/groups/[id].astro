@@ -222,7 +222,7 @@ const foundedText =
 // is cut at the depth limit cannot be judged and counts as not frozen.
 const controlScript = group ? scriptFromDisplayJson(displays.get(group.controlHash) ?? '') : null;
 // A dissolved group takes no further actions, so it has no admins and no threshold to meet.
-const dissolved = group !== null && (group.status === 'dissolved' || group.closing);
+const dissolved = !!group && (group.status === 'dissolved' || group.closing);
 const threshold = group && !dissolved ? thresholdTile(policyShape(control), group.resignedControl, controlScript !== null && controlFrozen(controlScript, group.resignedControl)) : null;
 const statCards: VitalCard[] = group
   ? [
