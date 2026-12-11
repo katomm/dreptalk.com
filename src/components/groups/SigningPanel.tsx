@@ -11,7 +11,7 @@ import { keyLabel } from '@/lib/groups/describe.js';
 import { INPUT_SPENT_TEXT } from '@/lib/groups/view.js';
 import { readableError } from '@/lib/wallet/walletError.js';
 import { inputStyle, labelStyle } from '@/components/drepFormStyles.js';
-import { Callout, card, errorOf, fieldHeading, h2, muted, post, rows, stack, useWalletConnect } from './groupUi.js';
+import { assembleAction, Callout, card, errorOf, fieldHeading, h2, muted, post, rows, stack, useWalletConnect } from './groupUi.js';
 
 /** Shape returned by GET /api/groups/actions/[id]. */
 export interface ActionView {
@@ -206,7 +206,7 @@ export default function SigningPanel({ actionId, network }: SigningPanelProps) {
 
   const submit = () =>
     run(async () => {
-      const assembled = await post(`/api/groups/actions/${actionId}/submit`);
+      const assembled = await assembleAction(actionId);
       if (!assembled.ok) throw new Error(await errorOf(assembled, 'Could not assemble the transaction.'));
       const { assembledTxHex } = (await assembled.json()) as { assembledTxHex: string };
       const api = await connect();

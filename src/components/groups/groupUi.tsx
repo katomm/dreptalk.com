@@ -93,6 +93,25 @@ export const post = (url: string, body?: unknown) =>
     ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
   });
 
+/** Waits between assembly tries while the group index catches up with the chain. */
+export const ASSEMBLE_RETRY_MS = 5000;
+const ASSEMBLE_TRIES = 6;
+
+/**
+ * Asks the server to assemble a signed action. The server refuses for a moment after each new block
+ * while its group index catches up, so that refusal is tried again for up to half a minute before
+ * the answer goes back to the caller.
+ */
+export async function assembleAction(id: string, wait = (ms: number) => new Promise((r) => setTimeout(r, ms))): Promise<Response> {
+  for (let i = 1; ; i++) {
+    const res = await post(`/api/groups/actions/${id}/submit`);
+    if (res.status !== 503 || i >= ASSEMBLE_TRIES) return res;
+    const body = (await res.clone().json().catch(() => ({}))) as { error?: string };
+    if (!body.error?.includes('catching up')) return res;
+    await wait(ASSEMBLE_RETRY_MS);
+  }
+}
+
 /** The selectable wallets and the connection of the selected one, enabled once and kept. */
 export function useWalletConnect(network: CardanoNetwork, setError: (e: string | null) => void) {
   const { wallets, selected: walletKey, setSelected: setWalletKey } = useCardanoWallets({ preferCip95: true });
