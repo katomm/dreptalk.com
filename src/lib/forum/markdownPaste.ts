@@ -21,6 +21,11 @@ export function linkFromPaste(state: SelectionState, pasted: string): SelectionS
   const url = pasted.trim();
   if (!URL_RE.test(url)) return null;
 
+  // The selection already sits in the target slot of a link, e.g. the "url"
+  // placeholder the toolbar's link button selects. Let the paste replace it
+  // as plain text instead of nesting a second link inside the parentheses.
+  if (text.slice(0, start).endsWith('](')) return null;
+
   const selected = text.slice(start, end);
   const snippet = `[${selected}](${url})`;
   const next = text.slice(0, start) + snippet + text.slice(end);

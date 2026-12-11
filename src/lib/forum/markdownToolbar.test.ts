@@ -96,6 +96,17 @@ describe('applyMarkdown: link', () => {
     expect(show(out)).toBe('see [docs]([url])');
   });
 
+  it('link keeps blanks around the selection outside the brackets', () => {
+    const out = applyMarkdown({ text: 'see docs here', start: 3, end: 9 }, 'link');
+    expect(out.text).toBe('see [docs](url) here');
+    expect(out.text.slice(out.start, out.end)).toBe('url');
+  });
+
+  it('leaves an existing link alone when its url placeholder is selected', () => {
+    const state = { text: 'see [docs](url)', start: 11, end: 14 };
+    expect(applyMarkdown(state, 'link')).toEqual(state);
+  });
+
   it('inserts a full template and selects the text placeholder when empty', () => {
     const out = applyMarkdown({ text: '', start: 0, end: 0 }, 'link');
     expect(out.text).toBe('[text](url)');

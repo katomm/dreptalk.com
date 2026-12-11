@@ -38,4 +38,9 @@ describe('linkFromPaste', () => {
   it('returns null when the pasted text spans multiple lines', () => {
     expect(linkFromPaste({ text: 'docs', start: 0, end: 4 }, 'https://a.test\nmore')).toBeNull();
   });
+
+  it('returns null when the selection is the target of an existing link', () => {
+    // [docs](url) with "url" selected, as the toolbar's link button leaves it.
+    expect(linkFromPaste({ text: '[docs](url)', start: 7, end: 10 }, 'https://a.test')).toBeNull();
+  });
 });
