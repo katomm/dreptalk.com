@@ -221,7 +221,9 @@ const foundedText =
 // A control policy that no remaining admin can satisfy freezes the group. A script whose display
 // is cut at the depth limit cannot be judged and counts as not frozen.
 const controlScript = group ? scriptFromDisplayJson(displays.get(group.controlHash) ?? '') : null;
-const threshold = group ? thresholdTile(policyShape(control), group.resignedControl, controlScript !== null && controlFrozen(controlScript, group.resignedControl)) : null;
+// A dissolved group takes no further actions, so it has no admins and no threshold to meet.
+const dissolved = group !== null && (group.status === 'dissolved' || group.closing);
+const threshold = group && !dissolved ? thresholdTile(policyShape(control), group.resignedControl, controlScript !== null && controlFrozen(controlScript, group.resignedControl)) : null;
 const statCards: VitalCard[] = group
   ? [
       {
@@ -253,7 +255,7 @@ const memberIdentity = (m: MemberRow): AuthorDescriptor => ({
   ...(m.state === 'closed' ? {} : { drepId: m.drepId, drepSlug: m.drepSlug }),
   imageHash: m.drepImage,
   identiconSeed: m.drepHex ?? m.drepId,
-  badges: m.drepHex && admins.has(m.drepHex.toLowerCase()) ? [m.state === 'closed' ? 'Still admin' : 'Admin'] : [],
+  badges: !dissolved && m.drepHex && admins.has(m.drepHex.toLowerCase()) ? [m.state === 'closed' ? 'Still admin' : 'Admin'] : [],
 });
 
 // The policies by role: the threshold and the admins, linked to their DRep profiles, and the keys
@@ -429,7 +431,7 @@ const metaDescription = clipExcerpt(metaFull, 300);
     </div>
 
     <section class="ocd gr-ocd">
-      <h2 class="ocd__h">Policies</h2>
+      <h2 class="ocd__h">{dissolved ? 'Last policies before dissolution' : 'Policies'}</h2>
       <dl class="ocd__grid">
         {policyRoles.map((r) => (
           <div class="ocd__item">
