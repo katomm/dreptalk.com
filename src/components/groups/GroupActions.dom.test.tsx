@@ -475,6 +475,20 @@ describe('GroupActions building', () => {
     expect(post?.body).toMatchObject({ intent: { kind: 'group_join', group: GID, member: drep(C) }, unsignedTxCbor: '84aa', selected: [] });
   });
 
+  it('asks a sole signer to submit on the signing page when sending fails after signing', async () => {
+    show(view({ mode: 'open', admission: null, viewer: viewer(C) }), [
+      { url: /\/api\/groups\/actions$/, body: { id: 'j2' } },
+      { url: /\/witness$/, body: { accepted: [C], ignored: [], satisfied: true } },
+      { url: /\/submit$/, body: { error: 'service unavailable' }, status: 503 },
+    ]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Join' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Build and sign' }));
+    expect(await screen.findByText('One more step: submit the transaction')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open the signing page to submit' }).getAttribute('href')).toBe('/groups/sign/j2/');
+    expect(screen.queryByText(/other signers/)).toBeNull();
+    expect(submitTx).not.toHaveBeenCalled();
+  });
+
   it('shows the signing link when more than the initiator must sign', async () => {
     const both = policy([A, B], 2);
     show(
@@ -492,6 +506,8 @@ describe('GroupActions building', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Build and sign' }));
     expect(await screen.findByText(/\/groups\/sign\/a7\//)).toBeTruthy();
+    expect(screen.getByText('Next step: add your signature')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open the signing page to sign' }).getAttribute('href')).toBe('/groups/sign/a7/');
     expect(screen.queryByRole('button', { name: 'Build and sign' })).toBeNull();
     expect((screen.getByRole('checkbox', { name: 'Carol' }) as HTMLInputElement).checked).toBe(false);
     expect(signTx).not.toHaveBeenCalled();
