@@ -5,6 +5,7 @@ import { requestDb } from '@/lib/db/requestDb.js';
 import Layout from '@/layouts/Layout.astro';
 import TreasuryDonut from '@/components/ncl/TreasuryDonut.astro';
 import NclPeriodsTable from '@/components/ncl/NclPeriodsTable.astro';
+import Breadcrumbs from '@/components/Breadcrumbs.astro';
 import { loadTreasuryOverview } from '@/lib/treasury/overview.js';
 import { loadRecipientsTeaser } from '@/lib/treasury/recipientsPage.js';
 import { currentNetwork } from '@/lib/api/response.js';
@@ -33,11 +34,7 @@ const ogImage = cur
   ogImage={ogImage}
   wide
 >
-  <nav style="font-size:0.875rem;color:var(--muted);margin-bottom:1rem;">
-    <a href="/">DRepTalk</a>
-    <span style="margin:0 0.375rem;">/</span>
-    <span>Treasury</span>
-  </nav>
+  <Breadcrumbs items={[{ label: 'Treasury' }]} />
 
   <h1 style="margin:0 0 0.5rem;">Treasury and Net Change Limit</h1>
 

@@ -4,6 +4,7 @@ export const prerender = false;
 // An earlier enacted version of the constitution, addressed by the epoch that
 // enacted it. The version in force redirects to /constitution/.
 import Layout from '@/layouts/Layout.astro';
+import Breadcrumbs from '@/components/Breadcrumbs.astro';
 import ConstitutionView from '@/components/constitution/ConstitutionView.astro';
 import NotFound from '@/components/NotFound.astro';
 import { requestDb } from '@/lib/db/requestDb.js';
@@ -32,6 +33,7 @@ if (!version) {
     title={`Cardano Constitution, version of epoch ${version.enactedEpoch} - DRepTalk`}
     description={`The Cardano constitution as enacted in epoch ${version.enactedEpoch}, replaced since. Verified against its on-chain anchor.`}
   >
+    <Breadcrumbs items={[{ label: 'Constitution', href: '/constitution/' }, { label: `Epoch ${version.enactedEpoch}` }]} />
     <ConstitutionView version={version} versions={versions} current={false} network={currentNetwork().network} />
   </Layout>
 ) : (

@@ -4,6 +4,7 @@ export const prerender = false;
 import Layout from '@/layouts/Layout.astro';
 import { getCollection } from 'astro:content';
 import { GROUP_ORDER } from '@/lib/glossary/groups.js';
+import Breadcrumbs from '@/components/Breadcrumbs.astro';
 
 Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600');
 
@@ -20,11 +21,7 @@ const groups = GROUP_ORDER.map((grp) => ({
 ---
 
 <Layout wide title="Glossary - DRepTalk" description="Definitions of the core Cardano governance terms: DReps, SPOs, the Constitutional Committee, delegation, voting power, and every governance action type.">
-  <nav style="font-size:0.875rem;color:var(--muted);margin-bottom:1rem;">
-    <a href="/">DRepTalk</a>
-    <span style="margin:0 0.375rem;">/</span>
-    <span>Glossary</span>
-  </nav>
+  <Breadcrumbs items={[{ label: 'Glossary' }]} />
 
   <h1 style="margin:0 0 0.5rem;">Glossary</h1>
   <p class="glossary-lede">

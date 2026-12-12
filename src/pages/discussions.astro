@@ -14,11 +14,13 @@ import { cacheControlFor, parsePage, pageToOffset, SITE_ORIGIN, ACTIVE_WINDOW_MS
 import { env } from 'cloudflare:workers';
 import { requestDb } from '@/lib/db/requestDb.js';
 import RecentlyActiveCard from '@/components/RecentlyActiveCard.astro';
+import Breadcrumbs from '@/components/Breadcrumbs.astro';
 // Segmented pill styles for the activity filter, shared with the governance-actions
 // list and /vote so the three controls stay identical.
 import '@/styles/list-controls.css';
 import { countActiveByRole } from '@/lib/db/activeParticipants.js';
 import { loadActiveFaces } from '@/lib/forum/activeFaces.js';
+import { buildBreadcrumbLd } from '@/lib/jsonld/breadcrumb.js';
 
 const db = requestDb();
 const now = Date.now();
@@ -55,19 +57,13 @@ const totalPages = Math.max(1, Math.ceil(feed.total / PAGE_SIZE));
 Astro.response.headers.set('Cache-Control', cacheControlFor(Astro.locals.user));
 
 const siteOrigin = Astro.site?.origin ?? SITE_ORIGIN;
-const breadcrumbLd = {
-  '@context': 'https://schema.org',
-  '@type': 'BreadcrumbList',
-  itemListElement: [
-    { '@type': 'ListItem', position: 1, name: 'DRepTalk', item: siteOrigin + '/' },
-    { '@type': 'ListItem', position: 2, name: 'Discussions', item: siteOrigin + '/discussions/' },
-  ],
-};
+const breadcrumbLd = buildBreadcrumbLd(siteOrigin, [{ name: 'Discussions', path: '/discussions/' }]);
 ---
 
 <Layout title="Cardano Governance Discussions and Forum - DRepTalk" description="Browse Cardano governance discussions: the constitution, treasury and budget, and general debate, plus the latest activity across every category on DRepTalk." ogImage="/og-discussions.jpg" wide>
   <JsonLd data={breadcrumbLd} />
 
+  <Breadcrumbs items={[{ label: 'Discussions' }]} />
   <h1 style="margin:0 0 1.25rem;">Discussions</h1>
 
   <div class="discussions-grid">

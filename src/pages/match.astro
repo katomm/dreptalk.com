@@ -6,6 +6,7 @@ export const prerender = false;
 import { requestDb } from '@/lib/db/requestDb.js';
 import JsonLd from '@/components/JsonLd.astro';
 import MatchQuiz from '@/components/MatchQuiz.tsx';
+import Breadcrumbs from '@/components/Breadcrumbs.astro';
 import { loadTrackingViewer } from '@/lib/delegation/viewer';
 import Layout from '@/layouts/Layout.astro';
 import { currentNetwork } from '@/lib/api/response';
@@ -23,6 +24,7 @@ import {
   minAnsweredFor,
   selectQuestions,
 } from '@/lib/match/logic.js';
+import { buildBreadcrumbLd } from '@/lib/jsonld/breadcrumb.js';
 
 const db = requestDb();
 const network = currentNetwork().network;
@@ -61,14 +63,10 @@ const questions = selected.map((r) => ({
 
 // Breadcrumb structured data, matching the pattern used across the site.
 const siteOrigin = Astro.site?.origin ?? 'https://dreptalk.com';
-const breadcrumbLd = {
-  '@context': 'https://schema.org',
-  '@type': 'BreadcrumbList',
-  itemListElement: [
-    { '@type': 'ListItem', position: 1, name: 'DRepTalk', item: `${siteOrigin}/` },
-    { '@type': 'ListItem', position: 2, name: 'Find your Cardano DRep', item: `${siteOrigin}/match/` },
-  ],
-};
+const breadcrumbLd = buildBreadcrumbLd(siteOrigin, [
+  { name: 'DReps', path: '/dreps/' },
+  { name: 'Find your Cardano DRep', path: '/match/' },
+]);
 
 // The dialog offers delegation tracking after a successful delegation, which
 // needs to know whether this account has a stake wallet linked at all.
@@ -84,6 +82,7 @@ Astro.response.headers.set('Cache-Control', cacheControlForSynced(Astro.locals.u
   ogImage={`/og/match.png?v=${matchCardVersion()}`}
 >
   <JsonLd data={breadcrumbLd} />
+  <Breadcrumbs items={[{ label: 'DReps', href: '/dreps/' }, { label: 'Find your DRep' }]} />
   <h1>Find your Cardano DRep</h1>
   {enough && dreps.length >= 3 ? (
     <>

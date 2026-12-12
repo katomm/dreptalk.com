@@ -13,6 +13,7 @@ import { epochDateClause } from '@/lib/governance/epochLabel.js';
 import { resolveNetwork, EPOCH_LENGTH_SECONDS } from '@/lib/config/network.js';
 import { currentNetwork } from '@/lib/api/response';
 import DrepStatCard from '@/components/DrepStatCard.astro';
+import Breadcrumbs from '@/components/Breadcrumbs.astro';
 import type { VitalCard } from '@/lib/statCard.js';
 
 const db = requestDb();
@@ -79,11 +80,7 @@ const lists = [
   ogImage={ogImage}
   wide
 >
-  <nav style="font-size:0.875rem;color:var(--muted);margin-bottom:1rem;">
-    <a href="/">DRepTalk</a>
-    <span style="margin:0 0.375rem;">/</span>
-    <span>Constitutional Committee</span>
-  </nav>
+  <Breadcrumbs items={[{ label: 'Constitutional Committee' }]} />
   <h1 class="cc-ix__h">Constitutional Committee members</h1>
   <p class="cc-ix__intro">
     The Constitutional Committee checks whether governance actions are in line with the Cardano Constitution.

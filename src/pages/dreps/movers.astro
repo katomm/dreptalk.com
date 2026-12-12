@@ -6,6 +6,7 @@ import Layout from '@/layouts/Layout.astro';
 import AuthorIdentity from '@/components/AuthorIdentity.astro';
 import DrepSelfCard from '@/components/DrepSelfCard.astro';
 import DrepTrendChip from '@/components/DrepTrendChip.astro';
+import Breadcrumbs from '@/components/Breadcrumbs.astro';
 import { AVATAR_SIZE } from '@/lib/forum/avatarSizes.js';
 import { listVotingPowerMovers, getDrepMoverStanding, type Drep } from '@/lib/db/dreps.js';
 import { getSelfDrepId } from '@/lib/db/users.js';
@@ -76,13 +77,7 @@ const columns: { key: 'up' | 'down'; title: string; items: Drep[] }[] = [
   ogImage={ogImage}
   wide
 >
-  <nav class="movers-crumbs" aria-label="Breadcrumb">
-    <a href="/">DRepTalk</a>
-    <span aria-hidden="true">/</span>
-    <a href="/dreps/">DReps</a>
-    <span aria-hidden="true">/</span>
-    <span>Movers</span>
-  </nav>
+  <Breadcrumbs items={[{ label: 'DReps', href: '/dreps/' }, { label: 'Movers' }]} />
 
   <h1>Movers of the epoch</h1>
   <p class="movers-intro">
@@ -156,22 +151,6 @@ const columns: { key: 'up' | 'down'; title: string; items: Drep[] }[] = [
 </Layout>
 
 <style>
-  .movers-crumbs {
-    font-size: 0.875rem;
-    color: var(--muted);
-    margin-bottom: 1rem;
-    display: flex;
-    gap: 0.375rem;
-    flex-wrap: wrap;
-  }
-  .movers-crumbs a {
-    color: var(--muted);
-    text-decoration: none;
-  }
-  .movers-crumbs a:hover {
-    color: var(--fg);
-  }
-
   .movers-intro {
     color: var(--muted);
     max-width: 60ch;

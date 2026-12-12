@@ -4,6 +4,7 @@ export const prerender = false;
 import { requestDb } from '@/lib/db/requestDb.js';
 import Layout from '@/layouts/Layout.astro';
 import BadgeTile from '@/components/BadgeTile.astro';
+import Breadcrumbs from '@/components/Breadcrumbs.astro';
 import {
   BADGES,
   BADGE_CATEGORY_LABELS,
@@ -38,11 +39,7 @@ const grid = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1
   description="Achievement badges for governance participation: voting, explaining votes, and discussing where the votes happen."
   ogImage="/og-badges.jpg"
 >
-  <nav style="font-size:0.875rem;color:var(--muted);margin-bottom:1rem;">
-    <a href="/">DRepTalk</a>
-    <span style="margin:0 0.375rem;">/</span>
-    <span>Badges</span>
-  </nav>
+  <Breadcrumbs items={[{ label: 'Badges' }]} />
 
   <h1 style="margin:0 0 0.5rem;">Badges</h1>
   <p style="color:var(--muted);max-width:60ch;line-height:1.6;">
