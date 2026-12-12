@@ -27,16 +27,14 @@ describe('loadActivityFeed', () => {
 
     const { events: feed } = await loadActivityFeed(db(), { limit: 10 });
 
-    // Newest first: the reply, then the topic creation.
+    // One row per thread, showing its newest event: the reply.
+    expect(feed).toHaveLength(1);
     expect(feed[0].kind).toBe('reply_created');
     expect(feed[0].topic.title).toBe('Budget thread');
     expect(feed[0].topic.categoryName).toBe('Budget and Treasury');
     expect(feed[0].topic.source).toBe('user');
     expect(feed[0].refPostId).not.toBeNull();
     expect(feed[0].actor?.authorId).toBe('user-b');
-
-    expect(feed[1].kind).toBe('topic_created');
-    expect(feed[1].actor?.authorId).toBe('user-a');
   });
 
   it('drops events whose topic is deleted', async () => {
@@ -72,11 +70,22 @@ describe('loadActivityFeed', () => {
       bodyHtml: '<p>r</p>',
       now: 5000,
     });
+    await createTopic(db(), {
+      categorySlug: 'general',
+      authorId: 'user-f',
+      title: 'Quiet thread',
+      bodyMd: 'b',
+      bodyHtml: '<p>b</p>',
+      now: 4500,
+      rand: 'feed3b',
+    });
 
-    // The human-started topic and the reply both count as comments; the gov filter
-    // would exclude both. Newest first: the reply, then the topic creation.
+    // A reply and a topic start both count as comments; the gov filter would
+    // exclude both. One row per thread, newest first: the replied thread, then
+    // the quiet one with only its topic start.
     const { events, total } = await loadActivityFeed(db(), { filter: 'comments', limit: 10 });
     expect(events.map((e) => e.kind)).toEqual(['reply_created', 'topic_created']);
+    expect(events[1].actor?.authorId).toBe('user-f');
     expect(total).toBe(2);
   });
 

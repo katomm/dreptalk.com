@@ -9,7 +9,7 @@ import { withDbClock } from './__tests__/dbClock.js';
 const db = () => env.DB;
 
 // Raw read of one topic's events, oldest first. getActivityPage collapses
-// governance lifecycle rows, so the write-path cases read the table directly.
+// each thread to one row, so the write-path cases read the table directly.
 async function eventsFor(topicId: string): Promise<ActivityRow[]> {
   const rows = await db()
     .prepare('SELECT * FROM activity WHERE topic_id = ? ORDER BY created_at ASC, id ASC')
@@ -152,7 +152,7 @@ describe('getActivityPage', () => {
     await seedTopic('del1', 'user', 1);
 
     // gov_created and gov_status sit on different actions so both survive the
-    // per-action lifecycle collapse; this case is about the type filter itself.
+    // one-row-per-thread collapse; this case is about the type filter itself.
     await db().batch([
       activityInsert(db(), { type: 'gov_created', topicId: 'gov2', createdAt: 100 }),
       activityInsert(db(), { type: 'gov_status', topicId: 'gov1', payload: { from: 'active', to: 'enacted' }, createdAt: 200 }),
@@ -162,19 +162,21 @@ describe('getActivityPage', () => {
     ]);
 
     const all = await getActivityPage(db(), { filter: 'all', limit: 50, offset: 0 });
-    // del1's event is excluded (deleted topic); 4 remain, newest first.
-    expect(all.total).toBe(4);
-    expect(all.rows.map((r) => r.type)).toEqual(['topic_created', 'reply_created', 'gov_status', 'gov_created']);
+    // del1's event is excluded (deleted topic) and forum1 shows once, as its
+    // newest event: 3 rows, newest first.
+    expect(all.total).toBe(3);
+    expect(all.rows.map((r) => r.type)).toEqual(['topic_created', 'gov_status', 'gov_created']);
 
     const gov = await getActivityPage(db(), { filter: 'governance', limit: 50, offset: 0 });
     expect(gov.total).toBe(2);
     expect(gov.rows.every((r) => r.type === 'gov_created' || r.type === 'gov_status')).toBe(true);
 
     const comments = await getActivityPage(db(), { filter: 'comments', limit: 50, offset: 0 });
-    // Comments = human forum activity: new topics AND replies, not just replies.
-    expect(comments.total).toBe(2);
-    expect(comments.rows.map((r) => r.type)).toEqual(['topic_created', 'reply_created']);
-    expect(comments.rows.every((r) => r.topic_id === 'forum1')).toBe(true);
+    // Comments = human forum activity: new topics AND replies, not just replies,
+    // still one row per thread.
+    expect(comments.total).toBe(1);
+    expect(comments.rows.map((r) => r.type)).toEqual(['topic_created']);
+    expect(comments.rows[0].topic_id).toBe('forum1');
   });
 
   it('shows a governance action once, as its newest lifecycle status', async () => {
@@ -205,7 +207,7 @@ describe('getActivityPage', () => {
     expect(res.rows[0].payload).toContain('ratified');
   });
 
-  it('never collapses human topic-starts and replies on a thread', async () => {
+  it('shows a discussion thread once, as its newest reply', async () => {
     await seedTopic('fT', 'user');
     await db().batch([
       activityInsert(db(), { type: 'topic_created', topicId: 'fT', actorId: 'a', createdAt: 100 }),
@@ -214,16 +216,34 @@ describe('getActivityPage', () => {
     ]);
 
     const res = await getActivityPage(db(), { filter: 'all', limit: 50, offset: 0 });
-    // All three human events are kept; only governance lifecycle events collapse.
-    expect(res.total).toBe(3);
+    expect(res.total).toBe(1);
+    expect(res.rows[0]).toMatchObject({ type: 'reply_created', actor_id: 'c', ref_post_id: 'p2' });
+  });
+
+  it('shows a governance thread once, whether its newest event is a comment or a status change', async () => {
+    await seedTopic('gC', 'governance');
+    await db().batch([
+      activityInsert(db(), { type: 'gov_created', topicId: 'gC', createdAt: 100 }),
+      activityInsert(db(), { type: 'reply_created', topicId: 'gC', actorId: 'a', refPostId: 'p1', createdAt: 200 }),
+    ]);
+
+    const res = await getActivityPage(db(), { filter: 'all', limit: 50, offset: 0 });
+    expect(res.total).toBe(1);
+    expect(res.rows[0].type).toBe('reply_created');
+
+    // The governance tab still shows the thread's lifecycle row.
+    const gov = await getActivityPage(db(), { filter: 'governance', limit: 50, offset: 0 });
+    expect(gov.rows.map((r) => r.type)).toEqual(['gov_created']);
   });
 
   it('paginates with limit and offset', async () => {
-    await seedTopic('page', 'user');
+    await seedTopic('page1', 'user');
+    await seedTopic('page2', 'user');
+    await seedTopic('page3', 'user');
     await db().batch([
-      activityInsert(db(), { type: 'reply_created', topicId: 'page', actorId: 'a', createdAt: 1 }),
-      activityInsert(db(), { type: 'reply_created', topicId: 'page', actorId: 'a', createdAt: 2 }),
-      activityInsert(db(), { type: 'reply_created', topicId: 'page', actorId: 'a', createdAt: 3 }),
+      activityInsert(db(), { type: 'reply_created', topicId: 'page1', actorId: 'a', createdAt: 1 }),
+      activityInsert(db(), { type: 'reply_created', topicId: 'page2', actorId: 'a', createdAt: 2 }),
+      activityInsert(db(), { type: 'reply_created', topicId: 'page3', actorId: 'a', createdAt: 3 }),
     ]);
     const page = await getActivityPage(db(), { filter: 'comments', limit: 2, offset: 0 });
     expect(page.rows.length).toBe(2);
