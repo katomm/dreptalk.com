@@ -37,6 +37,9 @@ interface Props {
 
 const { title, description, crumb, heading = crumb, ogImage, parent = { href: '/help/', label: 'Help' }, updated, glossaryTerms = false, illustration, outline = [] } = Astro.props;
 const hasOutline = outline.length > 0;
+// Every guide uses the same right column on wide screens, with or without an
+// outline, so the page does not change shape from one guide to the next.
+const hasRail = Boolean(illustration) || hasOutline;
 
 // Public help pages: cache at the edge but keep them reasonably fresh.
 Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600');
@@ -52,18 +55,18 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600'
   </nav>
 
   {/* One markup for every width, placed by CSS. The rail holds the
-      illustration and, for long guides, the outline. By default it hangs in
-      the top right like a header picture. With an outline on a wide screen it
-      becomes the right grid column, so the sticky outline sits under the
-      illustration instead of running into it. */}
-  <div class:list={['help-page', { 'help-page--outline': hasOutline }]}>
+      illustration and, when the guide has chapters, the outline. By default it
+      hangs in the top right like a header picture. On a wide screen it becomes
+      the right grid column, so the sticky outline sits under the illustration
+      instead of running into it. */}
+  <div class:list={['help-page', { 'help-page--rail': hasRail }]}>
     <div class="help-head__text">
       <h1 style="margin:0 0 0.5rem;">{heading}</h1>
       {updated && (
         <p class="page-updated">Last updated {isoDate(updated)}</p>
       )}
     </div>
-    {(illustration || hasOutline) && (
+    {hasRail && (
       <div class="help-rail">
         {illustration && (
           <img class="help-head__illu" src={illustration} width="360" height="360" loading="lazy" alt="" />
@@ -135,28 +138,28 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600'
       height: 170px;
     }
   }
-  /* Long guides on wide screens: the rail becomes a right column spanning the
+  /* Guides on wide screens: the rail becomes a right column spanning the
      heading and the guide, and the outline sticks below the illustration while
      the guide scrolls. 750px prose + 3rem gap + 16rem rail + 48px container
      padding needs about 1100px. */
   @media (min-width: 1120px) {
-    .help-page--outline {
+    .help-page--rail {
       display: grid;
       grid-template-columns: minmax(0, 1fr) 16rem;
       column-gap: 3rem;
       align-items: start;
     }
-    .help-page--outline .help-head__text {
+    .help-page--rail .help-head__text {
       padding-right: 0;
     }
-    .help-page--outline .help-rail {
+    .help-page--rail .help-rail {
       grid-column: 2;
       grid-row: 1 / span 2;
       align-self: stretch;
       position: static;
       margin-top: -1rem;
     }
-    .help-page--outline .help-outline {
+    .help-page--rail .help-outline {
       display: block;
       position: sticky;
       top: 1.5rem;

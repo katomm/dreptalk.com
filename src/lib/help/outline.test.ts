@@ -11,11 +11,15 @@ describe('guideOutline', () => {
   });
 
   it('appends the FAQ section and counts it toward the minimum', () => {
-    const outline = guideOutline([h2('a'), h2('b'), h2('c'), h2(RELATED_SLUG)], true);
-    expect(outline.map((h) => h.slug)).toEqual(['a', 'b', 'c', FAQ_HEADING.slug]);
+    const outline = guideOutline([h2('a'), h2(RELATED_SLUG)], true);
+    expect(outline.map((h) => h.slug)).toEqual(['a', FAQ_HEADING.slug]);
   });
 
-  it('shows no outline for a short guide', () => {
-    expect(guideOutline([h2('a'), h2('b'), h2('c'), h2(RELATED_SLUG)], false)).toEqual([]);
+  it('shows an outline from two chapters on', () => {
+    expect(guideOutline([h2('a'), h2('b'), h2(RELATED_SLUG)], false).map((h) => h.slug)).toEqual(['a', 'b']);
+  });
+
+  it('shows no outline for a single chapter', () => {
+    expect(guideOutline([h2('a'), h2(RELATED_SLUG)], false)).toEqual([]);
   });
 });
