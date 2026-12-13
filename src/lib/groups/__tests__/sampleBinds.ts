@@ -184,7 +184,6 @@ export const Q_SAMPLE_BINDS: Readonly<Record<keyof typeof Q, unknown[]>> = Objec
     (Object.keys(OWN) as Array<keyof typeof OWN>).map((k) => [`own_${k}`, Array.from({ length: OWN_WIDTH[k] }, () => 0)]),
   ) as Record<`own_${keyof typeof OWN}`, unknown[]>),
   resolveOpen: [10],
-  actionOpenInputs: [10],
   actionOpenInputsOf: ['u', 10],
   resolveNeverIncluded: [10],
   joinNotifyPage: [10],

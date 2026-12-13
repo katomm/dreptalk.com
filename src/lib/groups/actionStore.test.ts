@@ -1,13 +1,13 @@
 // The overlap of a new action's inputs with the fee inputs open actions hold, pure.
 import { describe, expect, it } from 'vitest';
-import { actionHoldingInputs, inputsHeldBy, type OpenInputs } from './actionStore.js';
+import { actionHoldingInputs, heldInputs, type OpenInputs } from './actionStore.js';
 
 const A = 'a1'.repeat(32);
 const B = 'b2'.repeat(32);
 const open: OpenInputs[] = [
-  { id: 'r1', createdBy: 'u1', feeInputs: [{ txHash: A, index: 0 }] },
-  { id: 'r2', createdBy: 'u2', feeInputs: [{ txHash: B, index: 1 }] },
-  { id: 'r3', createdBy: 'u1', feeInputs: [{ txHash: A, index: 0 }, { txHash: B, index: 2 }] },
+  { id: 'r1', feeInputs: [{ txHash: A, index: 0 }] },
+  { id: 'r2', feeInputs: [{ txHash: B, index: 1 }] },
+  { id: 'r3', feeInputs: [{ txHash: A, index: 0 }, { txHash: B, index: 2 }] },
 ];
 
 describe('actionHoldingInputs', () => {
@@ -23,12 +23,12 @@ describe('actionHoldingInputs', () => {
   });
 });
 
-describe('inputsHeldBy', () => {
-  it('lists the outputs of the user own rows once each', () => {
-    expect(inputsHeldBy(open, 'u1')).toEqual([
+describe('heldInputs', () => {
+  it('lists the outputs of the rows once each', () => {
+    expect(heldInputs([open[0], open[2]])).toEqual([
       { txHash: A, index: 0 },
       { txHash: B, index: 2 },
     ]);
-    expect(inputsHeldBy(open, 'u3')).toEqual([]);
+    expect(heldInputs([])).toEqual([]);
   });
 });

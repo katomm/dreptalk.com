@@ -537,6 +537,10 @@ describe('DRep door and the co-proposer role', () => {
     expect(redeemed.status).toBe(200);
     // Redeem resolved the DRep's own account, so the grant belongs to it.
     expect((redeemed.json as { user: { id: string } }).user.id).toBe(drep.id);
+    // The stake key alone never restores the writer role, only the DRep door does.
+    const redeemedRoles = (redeemed.json as { user: { roles: string[] } }).user.roles;
+    expect(redeemedRoles).toContain('co-proposer');
+    expect(redeemedRoles).not.toContain('drep');
 
     const again = await drepDoorLogin('drep-linked-2');
     expect(again.id).toBe(drep.id);
