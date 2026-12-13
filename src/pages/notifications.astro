@@ -20,7 +20,7 @@ import { getUserById } from '@/lib/db/users.js';
 import type { NotificationEventType } from '@/lib/db/notificationChannels';
 import { toClientChannels } from '@/lib/notifications/channelView';
 import type { ClientChannel } from '@/lib/notifications/channelView';
-import { loadActivityFeed } from '@/lib/forum/activityFeed.js';
+import { type ActivityEvent, isGroupEvent, loadActivityFeed } from '@/lib/forum/activityFeed.js';
 import { getTopicsByIds } from '@/lib/db/forum.js';
 import { getDrepsByIds } from '@/lib/db/dreps.js';
 import { getGovernanceActionSlugsByIds } from '@/lib/db/governance.js';
@@ -322,7 +322,8 @@ if (db) {
     ];
   });
 
-  const govItems: InboxItem[] = gov.events.map((e) => {
+  // The governance filter carries no group lines, the narrowing only tells the type checker so.
+  const govItems: InboxItem[] = gov.events.filter((e): e is ActivityEvent => !isGroupEvent(e)).map((e) => {
     // gov_created rows get a "New" pill; status changes reuse the shared
     // status badge (same labels and tones as the governance pages).
     const pill =

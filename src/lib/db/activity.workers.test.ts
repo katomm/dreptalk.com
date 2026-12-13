@@ -179,6 +179,35 @@ describe('getActivityPage', () => {
     expect(comments.rows[0].topic_id).toBe('forum1');
   });
 
+  it('adds joined DRep groups to the all feed only, a dissolved one once as dissolved', async () => {
+    const tx = (b: string) => `x'${b.repeat(32)}'`;
+    // A group a DRep joined and that was later dissolved, a joined active one, and one nobody ever joined.
+    const group = (g: string, created: string, dissolved: string | null, former: number) =>
+      `INSERT INTO drep_groups (group_tx, group_ix, cur_h, cur_ti, cur_ph, cur_ix, cur_tx, mode, control, seq, status,
+         created_h, created_ti, created_ph, created_ix, created_tx, dissolved_h, dissolved_ti, dissolved_ph, dissolved_ix, dissolved_tx, former)
+       VALUES (${tx(g)}, 0, 1, 0, 0, 0, ${tx(g)}, 'open', x'00', '1', '${dissolved ? 'dissolved' : 'active'}',
+         1, 0, 0, 0, ${tx(created)}, ${dissolved ? `1, 0, 0, 0, ${tx(dissolved)}` : 'NULL, NULL, NULL, NULL, NULL'}, ${former})`;
+    const txRow = (b: string, time: number) =>
+      `INSERT INTO drep_group_txs (tx_hash, block_height, block_hash, tx_index, block_time) VALUES (${tx(b)}, 1, x'00', 0, ${time})`;
+    await db().batch(
+      [group('aa', 'a1', 'a2', 1), group('bb', 'b1', null, 0), group('cc', 'c1', null, 1), txRow('a1', 1), txRow('a2', 3), txRow('b1', 2), txRow('c1', 1)].map((q) => db().prepare(q)),
+    );
+    await seedTopic('forum1', 'user');
+    await db().batch([activityInsert(db(), { type: 'topic_created', topicId: 'forum1', actorId: 'a', createdAt: 2000 })]);
+
+    const all = await getActivityPage(db(), { filter: 'all', limit: 50, offset: 0 });
+    expect(all.total).toBe(3);
+    expect(all.rows.map((r) => [r.type, r.created_at])).toEqual([
+      ['group_dissolved', 3000],
+      ['topic_created', 2000],
+      ['group_founded', 1000],
+    ]);
+    expect(JSON.parse(all.rows[0].payload ?? '')).toEqual({ tx: 'aa'.repeat(32), ix: 0 });
+
+    const gov = await getActivityPage(db(), { filter: 'governance', limit: 50, offset: 0 });
+    expect(gov.total).toBe(0);
+  });
+
   it('shows a governance action once, as its newest lifecycle status', async () => {
     await seedTopic('gA', 'governance');
     await db().batch([

@@ -10,6 +10,12 @@ import { sqlPlaceholders, DB_NOW_MS } from './sql.js';
 export type ActivityKind = 'topic_created' | 'reply_created' | 'gov_created' | 'gov_status';
 
 /**
+ * Feed rows that are read from the DRep group store instead of the activity log: a group's founding
+ * and its dissolution. They only show in the 'all' feed.
+ */
+export type GroupActivityKind = 'group_founded' | 'group_dissolved';
+
+/**
  * Builds the SQL placeholder and bind list for a notified_at column: `'db-now'`
  * stamps the database clock inline (no bind), anything else falls back to the
  * given value and binds it as a placeholder. Shared by activityInsert and
@@ -24,7 +30,7 @@ function notifiedAtValue(notifiedAt: number | 'db-now' | undefined, fallback: nu
 // loader parses it for gov_status.
 export interface ActivityRow {
   id: string;
-  type: ActivityKind;
+  type: ActivityKind | GroupActivityKind;
   actor_id: string | null;
   topic_id: string;
   ref_post_id: string | null;
@@ -150,6 +156,26 @@ const FILTER_TYPES: Record<'governance' | 'comments', ActivityKind[]> = {
   comments: ['topic_created', 'reply_created'],
 };
 
+// The block time of a group transaction, from the transaction row or, before that is filled, the
+// ledger row of the same transaction.
+const groupTxTime = (col: string) =>
+  `(SELECT COALESCE(t.block_time, (SELECT l.block_time FROM drep_group_ledger l WHERE l.tx_hash = t.tx_hash LIMIT 1)) * 1000
+    FROM drep_group_txs t WHERE t.tx_hash = g.${col})`;
+
+// A group shows once a DRep has joined it, so a group nobody ever joined (anyone can found one for
+// a transaction fee) never reaches the feed. topic_id carries the group key, its rows join no topic.
+// payload holds the group reference the feed hydrates the name and image from.
+const groupEvent = (kind: GroupActivityKind, col: 'created_tx' | 'dissolved_tx') =>
+  `SELECT '${kind}:' || lower(hex(g.group_tx)) || '#' || g.group_ix AS id, '${kind}' AS type, NULL AS actor_id,
+          'group:' || lower(hex(g.group_tx)) || '#' || g.group_ix AS topic_id, NULL AS ref_post_id,
+          json_object('tx', lower(hex(g.group_tx)), 'ix', g.group_ix) AS payload,
+          ${groupTxTime(col)} AS created_at, ${groupTxTime(col)} AS notified_at
+   FROM drep_groups g
+   WHERE (g.counted_members >= 1 OR g.former >= 1)${col === 'dissolved_tx' ? ' AND g.dissolved_tx IS NOT NULL' : ''}`;
+
+const GROUP_EVENTS = `SELECT * FROM (${groupEvent('group_founded', 'created_tx')} UNION ALL ${groupEvent('group_dissolved', 'dissolved_tx')})
+  WHERE created_at IS NOT NULL`;
+
 /**
  * One page of activity events for a feed filter, newest first, joined to topics
  * so deleted-topic events are excluded in SQL (the count then matches the rows).
@@ -179,6 +205,10 @@ export async function getActivityPage(
   // detection time. This makes the returned value mean "when this thread last had
   // news", matching govThreadsSinceSql's per-thread notification semantics, so the
   // inbox's unread marker and the header badge agree.
+  // The 'all' feed also carries DRep groups. A group's founding and dissolution share its key as
+  // topic_id, so a dissolved group shows once, as dissolved.
+  const logged = `SELECT ${cols}, a.notified_at FROM activity a JOIN topics t ON t.id = a.topic_id WHERE t.deleted = 0${typeClause}`;
+  const source = opts.filter === 'all' ? `${logged} UNION ALL ${GROUP_EVENTS}` : logged;
   const ranked =
     `SELECT ${cols},
             MAX(a.notified_at) OVER (${partition}) AS notified_at,
@@ -186,8 +216,7 @@ export async function getActivityPage(
               ${partition}
               ORDER BY a.created_at DESC, a.id DESC
             ) AS rn
-     FROM activity a JOIN topics t ON t.id = a.topic_id
-     WHERE t.deleted = 0${typeClause}`;
+     FROM (${source}) a`;
   const base = `FROM (${ranked}) a WHERE a.rn = 1`;
 
   const [pageRes, countRow] = await Promise.all([

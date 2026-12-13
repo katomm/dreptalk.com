@@ -5,7 +5,9 @@
 // loadAuthorIdentities), so there is no N+1. Events whose topic was deleted are
 // dropped, so removed content never surfaces in the feed.
 
-import { getActivityPage, type ActivityKind } from '../db/activity.js';
+import { getActivityPage, type ActivityKind, type ActivityRow, type GroupActivityKind } from '../db/activity.js';
+import { groupIdString } from '../groups/ids.js';
+import { hostedAvatarHash } from '../groups/view.js';
 import { getTopicsByIds, type Topic } from '../db/forum.js';
 import { getGovernanceActionsByTopicIds } from '../db/governance.js';
 import { getParticipantCounts } from '../db/discussions.js';
@@ -64,6 +66,45 @@ export interface ActivityEvent {
   participants: number | null;
 }
 
+/** A DRep group founded or dissolved, as one feed line. */
+export interface GroupActivityEvent {
+  kind: GroupActivityKind;
+  createdAt: number;
+  notifiedAt: number | null;
+  group: { id: string; name: string | null; imageHash: string | null };
+}
+
+export type FeedEvent = ActivityEvent | GroupActivityEvent;
+
+export const isGroupEvent = (e: FeedEvent): e is GroupActivityEvent => e.kind === 'group_founded' || e.kind === 'group_dissolved';
+
+const isGroupRow = (r: ActivityRow) => r.type === 'group_founded' || r.type === 'group_dissolved';
+
+/** The group reference a group row carries in its payload. */
+function groupRef(payload: string | null): { tx: string; ix: number } | null {
+  try {
+    const p = JSON.parse(payload ?? '') as { tx?: unknown; ix?: unknown };
+    return typeof p.tx === 'string' && typeof p.ix === 'number' ? { tx: p.tx, ix: p.ix } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Name and hosted image of each group, by `tx#ix`. A page holds at most 50 rows, so one bounded read. */
+async function groupProfiles(db: D1Database, refs: Array<{ tx: string; ix: number }>): Promise<Map<string, { name: string | null; image: string | null }>> {
+  const out = new Map<string, { name: string | null; image: string | null }>();
+  if (refs.length === 0) return out;
+  const res = await db
+    .prepare(
+      `SELECT lower(hex(group_tx)) AS tx, group_ix AS ix, name, image FROM drep_group_profiles
+       WHERE lower(hex(group_tx)) || '#' || group_ix IN (${refs.map(() => '?').join(', ')})`,
+    )
+    .bind(...refs.map((r) => `${r.tx}#${r.ix}`))
+    .all<{ tx: string; ix: number; name: string | null; image: string | null }>();
+  for (const r of res.results ?? []) out.set(`${r.tx}#${r.ix}`, { name: r.name, image: r.image });
+  return out;
+}
+
 function parseTransition(payload: string | null): { from: string; to: string } | null {
   if (!payload) return null;
   try {
@@ -84,13 +125,18 @@ function parseTransition(payload: string | null): { from: string; to: string } |
 export async function loadActivityFeed(
   db: D1Database,
   opts: { filter?: ActivityFilter; limit: number; offset?: number; withParticipants?: boolean },
-): Promise<{ events: ActivityEvent[]; total: number }> {
+): Promise<{ events: FeedEvent[]; total: number }> {
   const filter = opts.filter ?? DEFAULT_ACTIVITY_FILTER;
   const limit = Math.min(Math.max(opts.limit, 1), 50);
   const offset = Math.max(opts.offset ?? 0, 0);
 
-  const { rows, total } = await getActivityPage(db, { filter, limit, offset });
-  if (rows.length === 0) return { events: [], total };
+  const { rows: all, total } = await getActivityPage(db, { filter, limit, offset });
+  if (all.length === 0) return { events: [], total };
+  const rows = all.filter((r) => !isGroupRow(r));
+  const groupRows = all.flatMap((r) => {
+    const ref = isGroupRow(r) ? groupRef(r.payload) : null;
+    return ref ? [{ r, ref }] : [];
+  });
 
   const topicIds = [...new Set(rows.map((r) => r.topic_id))];
   const topicsById = await getTopicsByIds(db, topicIds);
@@ -107,35 +153,59 @@ export async function loadActivityFeed(
     .map((r) => r.topic_id);
   const liveTopicIds = [...new Set(live.map((r) => r.topic_id))];
 
-  const [identities, govByTopic, participantsMap] = await Promise.all([
+  const [identities, govByTopic, participantsMap, profiles] = await Promise.all([
     loadAuthorIdentities(db, live.map((r) => r.actor_id)),
     govTopicIds.length ? getGovernanceActionsByTopicIds(db, govTopicIds) : Promise.resolve(new Map()),
     opts.withParticipants ? getParticipantCounts(db, liveTopicIds) : Promise.resolve(null),
+    groupProfiles(db, groupRows.map((g) => g.ref)),
   ]);
 
-  const events = live.map((r) => {
-    // Non-null: live was filtered to events whose topic is present.
-    const t = topicsById.get(r.topic_id)!;
-    const gov = govByTopic.get(r.topic_id);
-    const transition = r.type === 'gov_status' ? parseTransition(r.payload) : null;
-    return {
-      kind: r.type,
-      createdAt: r.created_at,
-      notifiedAt: r.notified_at ?? null,
-      actor: r.actor_id ? identities.describe(r.actor_id) : null,
-      topic: {
-        title: t.title,
-        slug: t.slug,
-        categoryName: getCategory(t.category_slug)?.name ?? t.category_slug,
-        source: t.source,
-        postCount: t.post_count,
-      },
-      governanceStatus: gov?.status ?? transition?.to ?? null,
-      statusTransition: transition,
-      refPostId: r.ref_post_id,
-      participants: participantsMap ? (participantsMap.get(r.topic_id) ?? 0) : null,
-    };
-  });
+  const groupEvents = new Map<string, GroupActivityEvent>(
+    groupRows.map(({ r, ref }) => {
+      const p = profiles.get(`${ref.tx}#${ref.ix}`);
+      return [
+        r.id,
+        {
+          kind: r.type as GroupActivityKind,
+          createdAt: r.created_at,
+          notifiedAt: r.notified_at ?? null,
+          group: { id: groupIdString({ txHash: ref.tx, index: ref.ix }), name: p?.name ?? null, imageHash: hostedAvatarHash(p?.image) },
+        },
+      ];
+    }),
+  );
 
+  const topicEvents = new Map<string, ActivityEvent>(
+    live.map((r) => {
+      // Non-null: live was filtered to events whose topic is present.
+      const t = topicsById.get(r.topic_id)!;
+      const gov = govByTopic.get(r.topic_id);
+      const transition = r.type === 'gov_status' ? parseTransition(r.payload) : null;
+      const e: ActivityEvent = {
+        kind: r.type as ActivityKind,
+        createdAt: r.created_at,
+        notifiedAt: r.notified_at ?? null,
+        actor: r.actor_id ? identities.describe(r.actor_id) : null,
+        topic: {
+          title: t.title,
+          slug: t.slug,
+          categoryName: getCategory(t.category_slug)?.name ?? t.category_slug,
+          source: t.source,
+          postCount: t.post_count,
+        },
+        governanceStatus: gov?.status ?? transition?.to ?? null,
+        statusTransition: transition,
+        refPostId: r.ref_post_id,
+        participants: participantsMap ? (participantsMap.get(r.topic_id) ?? 0) : null,
+      };
+      return [r.id, e];
+    }),
+  );
+
+  // Back in page order, group lines among the topic lines.
+  const events = all.flatMap((r) => {
+    const e = groupEvents.get(r.id) ?? topicEvents.get(r.id);
+    return e ? [e] : [];
+  });
   return { events, total };
 }
