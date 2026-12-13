@@ -42,9 +42,8 @@ const href = `/governance-review/${editionSlug(edition)}/`;
   .rv-card__title a:hover { color: var(--accent); }
   .rv-card__teaser { color: var(--muted); line-height: 1.55; margin: 0 0 0.8rem; max-width: 60ch; }
   .rv-card--lead .rv-card__teaser { font-size: 1.05rem; max-width: 62ch; }
-  /* Right of the teaser column, where a reader's eye ends up after the last line. */
-  .rv-card__more { margin: 0 0 1.25rem; max-width: 60ch; text-align: right; }
-  .rv-card--lead .rv-card__more { max-width: 62ch; }
+  /* Directly under the teaser, on the same left edge as the rest of the card. */
+  .rv-card__more { margin: -0.2rem 0 1.25rem; }
   .rv-card__more a { font-size: 0.9rem; font-weight: 600; color: var(--accent); text-decoration: none; }
   .rv-card__more a:hover { text-decoration: underline; }
 </style>
