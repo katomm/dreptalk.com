@@ -4,7 +4,9 @@
 // the site's unique content is on the indexed page, not only the Votes tab. Each
 // card shows a preview and expands the full rationale inline (native <details>,
 // CSP-safe) rather than sending the reader to another page; short rationales that
-// fit the preview render in full without a toggle. Abstains and rationale-less
+// fit the preview render in full without a toggle. The preview keeps inline
+// markup (links, emphasis, code), so it sits outside the <summary>: a link inside
+// the toggle would nest an interactive element in a button. Abstains and rationale-less
 // votes are already filtered out by getRationaleHighlights.
 import AuthorIdentity from '@/components/AuthorIdentity.astro';
 import VoteBadge from '@/components/VoteBadge.astro';
@@ -12,8 +14,8 @@ import ShareVoteButton from '@/components/ShareVoteButton.astro';
 import { AVATAR_SIZE } from '@/lib/forum/avatarSizes.js';
 import { voterDescriptor } from '@/lib/forum/author.js';
 import { formatAdaCompact } from '@/lib/governance/view.js';
-import { excerptFromHtml, htmlToText } from '@/lib/forum/view.js';
-import { enhanceStoredHtml } from '@/lib/markdown.js';
+import { excerptHtmlFromHtml, htmlToText } from '@/lib/forum/view.js';
+import { enhanceStoredHtml, repairLooseBold } from '@/lib/markdown.js';
 import { voteStatementPath } from '@/lib/governance/voteStatement.js';
 import type { RationaleHighlight } from '@/lib/db/actionRationale.js';
 import type { Drep } from '@/lib/db/dreps.js';
@@ -49,7 +51,9 @@ const EXCERPT_LEN = 260;
         // Only expandable when the full text is longer than the preview; a short
         // rationale renders in full so there is nothing hidden behind a toggle.
         const expandable = htmlToText(h.body_html).length > EXCERPT_LEN;
-        const excerpt = excerptFromHtml(h.body_html, EXCERPT_LEN);
+        // Loose "** bold **" pairs become <strong> before the cut, so a cut between
+        // the two markers cannot leave a lone "**" in the preview.
+        const excerptHtml = enhanceStoredHtml(excerptHtmlFromHtml(repairLooseBold(h.body_html), EXCERPT_LEN));
         const voterKey = dreps.get(h.voter_id)?.slug ?? h.voter_id;
         const shareUrl = `${shareOrigin}${voteStatementPath('drep', voterKey, slug)}`;
         return (
@@ -63,13 +67,15 @@ const EXCERPT_LEN = 260;
               {ada && <span class="ga-highlights__power">{ada}</span>}
             </div>
             {expandable ? (
-              <details class="ga-highlights__details">
-                <summary class="ga-highlights__summary">
-                  <p class="ga-highlights__excerpt">{excerpt}</p>
-                  <span class="ga-highlights__toggle" aria-hidden="true"></span>
-                </summary>
-                <div class="ga-highlights__body" set:html={fullHtml} />
-              </details>
+              <>
+                <p class="ga-highlights__excerpt" set:html={excerptHtml} />
+                <details class="ga-highlights__details">
+                  <summary class="ga-highlights__summary" aria-label="Full rationale">
+                    <span class="ga-highlights__toggle" aria-hidden="true"></span>
+                  </summary>
+                  <div class="ga-highlights__body" set:html={fullHtml} />
+                </details>
+              </>
             ) : (
               <div class="ga-highlights__body ga-highlights__body--static" set:html={fullHtml} />
             )}
@@ -142,13 +148,16 @@ const EXCERPT_LEN = 260;
   }
   .ga-highlights__excerpt {
     margin: 0.55rem 0 0.35rem;
+    /* Bare URLs as link text must wrap instead of widening the card. */
+    overflow-wrap: anywhere;
     font-size: 0.9375rem;
     line-height: 1.55;
     color: var(--fg);
   }
 
-  /* Expandable card: the summary carries the preview + toggle; the full rationale
-     reveals inline on open (native <details>, no script). */
+  /* Expandable card: the preview sits above the details, the summary is the
+     toggle, and the full rationale reveals inline on open (native <details>, no
+     script). */
   .ga-highlights__summary {
     list-style: none;
     cursor: pointer;
@@ -169,7 +178,7 @@ const EXCERPT_LEN = 260;
     content: 'Show less';
   }
   /* On open, the full body replaces the preview so the opening lines are not doubled. */
-  .ga-highlights__details[open] .ga-highlights__excerpt {
+  .ga-highlights__item:has(.ga-highlights__details[open]) .ga-highlights__excerpt {
     display: none;
   }
   .ga-highlights__summary:focus-visible {

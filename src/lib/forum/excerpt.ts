@@ -10,12 +10,7 @@ import { clipExcerpt, htmlToText } from './view.js';
 // What may remain of a pointer block once its links are removed: an optional
 // short label ending in ":" plus separators and punctuation.
 const POINTER_REMAINDER_RE = /^[\s\p{P}]*([^\s]+(\s+[^\s]+){0,3}\s*:)?[\s\p{P}]*$/u;
-function blockText(html: string): string {
-  return htmlToText(html.replace(INLINE_TAG_RE, ''));
-}
 const BLOCK_BOUNDARY_RE = /<\/?(?:p|div|li|ul|ol|h[1-6]|blockquote|pre|tr|table)\b[^>]*>/i;
-// Inline tags are removed without a space so "<a>word</a>." stays "word.".
-const INLINE_TAG_RE = /<\/?(?:a|em|strong|b|i|u|s|del|code|span|mark|sub|sup)\b[^>]*>/gi;
 // The generated opening line of a governance action post (see composeFirstPostMd).
 const GENERATED_INTRO_RE = /^on-chain governance action \([^)]*\)\.?$/i;
 const BARE_URL_RE = /\bhttps?:\/\/\S+/gi;
@@ -28,7 +23,7 @@ const BARE_URL_RE = /\bhttps?:\/\/\S+/gi;
  */
 function isPointerBlock(blockHtml: string, literalMarkers: boolean): boolean {
   const withoutLinks = blockHtml.replace(/<a\b[^>]*>[\s\S]*?<\/a>/gi, ' ');
-  let rest = blockText(withoutLinks);
+  let rest = htmlToText(withoutLinks);
   let hasLink = withoutLinks !== blockHtml;
   if (literalMarkers) {
     const noUrls = rest.replace(BARE_URL_RE, ' ');
@@ -45,11 +40,11 @@ function isPointerBlock(blockHtml: string, literalMarkers: boolean): boolean {
 export function excerptFromBlocks(html: string, maxLen = 155, opts: { literalMarkers?: boolean } = {}): string {
   const literal = opts.literalMarkers === true;
   // Code blocks never make a useful summary; inline code stays.
-  const blocks = html.replace(/<pre\b[\s\S]*?<\/pre>/gi, '<p></p>').split(BLOCK_BOUNDARY_RE).filter(blockText);
+  const blocks = html.replace(/<pre\b[\s\S]*?<\/pre>/gi, '<p></p>').split(BLOCK_BOUNDARY_RE).filter(htmlToText);
   let i = 0;
-  if (literal && blocks.length && GENERATED_INTRO_RE.test(blockText(blocks[0]).replace(/\*\*|__/g, ''))) i = 1;
+  if (literal && blocks.length && GENERATED_INTRO_RE.test(htmlToText(blocks[0]).replace(/\*\*|__/g, ''))) i = 1;
   while (i < blocks.length && isPointerBlock(blocks[i], literal)) i++;
-  let text = blocks.slice(i).map(blockText).join(' ');
+  let text = blocks.slice(i).map(htmlToText).join(' ');
   if (literal) text = text.replace(/\*\*|__/g, '').replace(/\s+/g, ' ').trim();
   return clipExcerpt(text, maxLen);
 }
