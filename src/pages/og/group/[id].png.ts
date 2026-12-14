@@ -8,6 +8,7 @@ import { currentNetwork, runtimeEnv } from '@/lib/api/response';
 import { getGroup } from '@/lib/db/drepGroups.js';
 import type { ImagesLike } from '@/lib/dreps/avatarStore.js';
 import { drepGroupsAvailable } from '@/lib/groups/gate';
+import { groupDescriptionText } from '@/lib/groups/descriptionMarkdown.js';
 import { groupIdentSeed } from '@/lib/groups/ids.js';
 import { hostedAvatarHash } from '@/lib/groups/view.js';
 import { loadAvatar } from '@/lib/og/assets.js';
@@ -33,7 +34,7 @@ export const GET: APIRoute = async ({ params, locals, request }) => {
       {
         groupId: group.groupId,
         name: profile?.name ?? null,
-        description: profile?.description ?? null,
+        description: profile?.description ? groupDescriptionText(profile.description) || null : null,
         mode: group.mode,
         status: group.status,
         members: group.members,

@@ -361,10 +361,13 @@ export function ProfileFields({ value, onChange, disabled }: { value: ProfileDra
   return (
     <div style={{ ...stack, gap: '0.875rem' }}>
       {field('name', 'Name')}
-      <label style={{ display: 'block' }}>
-        <span style={labelStyle}>Description</span>
-        <textarea rows={4} value={value.description} disabled={disabled} onChange={(e) => onChange({ ...value, description: e.target.value })} style={textAreaStyle} />
-      </label>
+      <div>
+        <label style={{ display: 'block' }}>
+          <span style={labelStyle}>Description</span>
+          <textarea rows={4} value={value.description} disabled={disabled} onChange={(e) => onChange({ ...value, description: e.target.value })} style={textAreaStyle} />
+        </label>
+        <span style={{ display: 'block', marginTop: '0.25rem', fontSize: '0.8125rem', color: 'var(--muted)' }}>Markdown works: **bold**, lists, links.</span>
+      </div>
       {field('website', 'Website', 'https://')}
       {field('charter', 'Charter', 'https://')}
       <div>
