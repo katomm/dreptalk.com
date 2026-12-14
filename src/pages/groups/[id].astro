@@ -15,6 +15,7 @@ import PolicyKeyList from '@/components/groups/PolicyKeyList.astro';
 import NotFoundPage from '../404.astro';
 import { currentNetwork } from '@/lib/api/response';
 import { groupCardVersion } from '@/lib/og/groupCard.js';
+import { groupDescriptionHtml, groupDescriptionText } from '@/lib/groups/descriptionMarkdown.js';
 import { txExplorerUrl } from '@/lib/config/network.js';
 import {
   drepNamesForCredentials,
@@ -81,6 +82,9 @@ if (group) {
 }
 
 const profile = group?.profile?.status === 'ok' ? group.profile : null;
+// The description is Markdown: rendered on the page, plain text everywhere else.
+const descriptionHtml = profile?.description ? groupDescriptionHtml(profile.description) : null;
+const descriptionText = profile?.description ? groupDescriptionText(profile.description) || null : null;
 // Profile links are checked when stored, and again here so only web links render.
 const webLink = (u: string | null | undefined): string | null => (u && isHttpUrl(u) ? u : null);
 const website = webLink(profile?.website);
@@ -288,7 +292,7 @@ const organizationLd = group
       name: title,
       identifier: group.groupId,
       url: canonical,
-      ...(profile?.description ? { description: profile.description } : {}),
+      ...(descriptionText ? { description: descriptionText } : {}),
       ...(website ? { sameAs: [website] } : {}),
       ...(avatarHash ? { logo: `${siteOrigin}/api/avatar/${avatarHash}` } : {}),
     }
@@ -298,7 +302,7 @@ const ogImage = group
   ? `/og/group/${group.groupId}.png?v=${groupCardVersion({
       groupId: group.groupId,
       name: profile?.name ?? null,
-      description: profile?.description ?? null,
+      description: descriptionText,
       mode: group.mode,
       status: group.status,
       members: group.members,
@@ -308,7 +312,7 @@ const ogImage = group
     })}`
   : undefined;
 const metaLead = group ? `${title}, a DRep group with ${group.members} ${group.members === 1 ? 'member' : 'members'}. ${modeLabel(group.mode)}.` : '';
-const metaFull = profile?.description ? `${metaLead} ${profile.description}` : metaLead;
+const metaFull = descriptionText ? `${metaLead} ${descriptionText}` : metaLead;
 // Cut at a word near 300 characters, the full description stays on the page.
 const metaDescription = clipExcerpt(metaFull, 300);
 ---
@@ -363,7 +367,7 @@ const metaDescription = clipExcerpt(metaFull, 300);
     <div id="group-invite"></div>
 
     {group.profile && group.profile.status !== 'ok' && <p class="gr-note">Profile unavailable.</p>}
-    {profile?.description && <p class="gr-about">{profile.description}</p>}
+    {descriptionHtml && <div class="gr-about prose" set:html={descriptionHtml} />}
 
     <div class="drep-stats">
       {statCards.map((card) => <DrepStatCard card={card} />)}
@@ -523,7 +527,7 @@ const metaDescription = clipExcerpt(metaFull, 300);
   .gr-links li { display: inline-flex; align-items: center; gap: 0.45rem; }
   .gr-resigned { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); padding: 0.1rem 0.45rem; border-radius: 999px; background: color-mix(in srgb, var(--muted) 12%, transparent); margin-right: 0.25rem; }
   .gr-verified { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--c-pos); padding: 0.1rem 0.45rem; border-radius: 999px; background: color-mix(in srgb, var(--c-pos) 12%, transparent); }
-  .gr-about { margin: 0 0 1.5rem; max-width: 65ch; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .gr-about { margin: 0 0 1.5rem; max-width: 65ch; overflow-wrap: anywhere; }
   .gr-section { margin: 0 0 2rem; }
   .gr-section__head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
   .gr-section__head .gr-h { margin: 0; }
