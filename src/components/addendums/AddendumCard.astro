@@ -41,7 +41,7 @@ const showPerUriAnchors =
   (anchors.length > 1 || anchors.some((a) => a.lastFetchStatus && a.lastFetchStatus !== 'ok'));
 ---
 
-<article class:list={['card', 'addcard', { 'addcard--superseded': isSuperseded }]}>
+<article id={`addendum-${item.dataHash}`} class:list={['card', 'addcard', { 'addcard--superseded': isSuperseded }]}>
   <header class="addcard__header">
     <div class="addcard__badges">
       <span class="addcard__seq">

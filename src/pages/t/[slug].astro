@@ -1132,7 +1132,7 @@ const ogImage = topic ? `/og/t/${topic.slug}.png?v=${ogVersion}` : undefined;
             ) : tab === 'onchain' ? (
               <GaOnchain action={govAction} network={network} />
             ) : tab === 'history' ? (
-              <GaHistory action={govAction} network={network} trendRows={trendRows} ccVotes={ccVotes} committee={committee} params={params} now={now} compare={compare} compareCandidates={compareCandidates} compareSlug={compareSlug} slug={topic.slug} />
+              <GaHistory action={govAction} network={network} trendRows={trendRows} ccVotes={ccVotes} committee={committee} params={params} now={now} compare={compare} compareCandidates={compareCandidates} compareSlug={compareSlug} slug={topic.slug} verifiedAddendums={addendumTimeline?.verifiedItems ?? []} />
             ) : tab === 'addendums' && addendumsEnabled && addendumTimeline ? (
               <GaAddendums
                 slug={topic.slug}

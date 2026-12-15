@@ -48,6 +48,16 @@ test('shows verified count on Addendums tab, reveals two buckets on hover, and s
   await expect(page.getByText('Anchor transaction').first()).toBeVisible();
 });
 
+test('lists only verified addendums in the History tab and links to their card', async ({ page }) => {
+  await page.goto(`/t/${SLUG}/?tab=history`);
+  const milestone = page.getByRole('link', { name: /Clarification published by the authors/ });
+  await expect(milestone).toBeVisible();
+  await expect(page.getByText(/Update published by the authors/)).toHaveCount(0);
+  await milestone.click();
+  await expect(page).toHaveURL(/tab=addendums&bucket=verified#addendum-[0-9a-f]{64}$/);
+  await expect(page.locator(':target')).toBeVisible();
+});
+
 test('omits banner and renders Addendums (0) with clean empty state for actions without addendums', async ({
   page,
 }) => {
