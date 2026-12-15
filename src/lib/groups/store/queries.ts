@@ -1474,9 +1474,13 @@ export const Q = Object.freeze({
           WHERE v.group_tx = ? AND v.group_ix = ? AND v.valid = ?
           ORDER BY v.at_h DESC, v.at_ti DESC, v.at_ph DESC, v.at_ix DESC LIMIT ?`,
   },
-  // The newest applied verdicts of a group with their subject, for the history.
+  // The newest applied verdicts of a group with their subject, for the history. A remove that closed
+  // its instance as rejected, a request never approved, is flagged.
   historyVerdicts: {
-    sql: `SELECT v.tx_hash, v.idx, v.tag, v.subject, v.at_h, v.at_ti, v.at_ph, v.at_ix, ${VERDICT_TIME} AS block_time
+    sql: `SELECT v.tx_hash, v.idx, v.tag, v.subject, v.at_h, v.at_ti, v.at_ph, v.at_ix, ${VERDICT_TIME} AS block_time,
+            CASE WHEN v.tag = 'remove' THEN EXISTS (SELECT 1 FROM drep_group_instances i
+              WHERE i.group_tx = v.group_tx AND i.group_ix = v.group_ix AND i.closed_h = v.at_h AND i.closed_ti = v.at_ti
+                AND i.closed_ph = v.at_ph AND i.closed_ix = v.at_ix AND i.close_reason = 'rejected') ELSE 0 END AS rejected
           FROM drep_group_verdicts v LEFT JOIN drep_group_txs t ON t.tx_hash = v.tx_hash
           WHERE v.group_tx = ? AND v.group_ix = ? AND v.valid = 1
           ORDER BY v.at_h DESC, v.at_ti DESC, v.at_ph DESC, v.at_ix DESC LIMIT ?`,

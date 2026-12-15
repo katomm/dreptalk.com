@@ -14,6 +14,7 @@ import { UNLIMITED } from '../sync/queryBudget.js';
 import {
   drepNamesForKeyHashes,
   getGroup,
+  groupHistory,
   groupsForDrep,
   groupsForDreps,
   listClosingMembers,
@@ -44,7 +45,7 @@ interface InstanceSeed {
   joined: number;
   mode?: 'open' | 'permissioned';
   approved?: number | null;
-  closed?: { at: number; reason: 'left' | 'removed' } | null;
+  closed?: { at: number; reason: 'left' | 'removed' | 'rejected' } | null;
   counted?: 'open' | 'pending' | 'former';
 }
 
@@ -235,6 +236,26 @@ describe('drepGroups readers: groups', () => {
     const few = await listVerdicts(db, refOf(1), false, 5);
     expect(few.map((v) => v.blockHeight)).toEqual([5059, 5058, 5057, 5056, 5055]);
     expect(few[0]).toMatchObject({ valid: false, reason: 'not a member' });
+  });
+
+  it('flags a remove in the history that rejected a request', async () => {
+    await seedGroup(1);
+    await seedInstance(1, 60, { member: 2, joined: 60, mode: 'permissioned', closed: { at: 70, reason: 'rejected' }, counted: 'former' });
+    await seedInstance(1, 61, { member: 3, joined: 61, mode: 'permissioned', approved: 62, closed: { at: 71, reason: 'removed' }, counted: 'former' });
+    const verdict = (h: number, tag: string, member: number | null) =>
+      db
+        .prepare(
+          `INSERT INTO drep_group_verdicts (tx_hash, idx, group_tx, group_ix, at_h, at_ti, at_ph, at_ix, at_tx, tag, valid, reason, subject)
+           VALUES (?1, 0, ?2, 0, ?3, 0, 2, 0, ?1, ?4, 1, NULL, ?5)`,
+        )
+        .bind(hashBytes(txOf(h)), hashBytes(txOf(1)), h, tag, member === null ? null : credBytes(`key:${keyOf(member)}`));
+    await db.batch([verdict(60, 'join', 2), verdict(70, 'remove', 2), verdict(71, 'remove', 3)]);
+    const { events } = await groupHistory(db, refOf(1), 10);
+    expect(events.map((e) => [e.blockHeight, e.tag, e.rejected])).toEqual([
+      [71, 'remove', false],
+      [70, 'remove', true],
+      [60, 'join', false],
+    ]);
   });
 
   it('caps the pending verification count at 100', async () => {
