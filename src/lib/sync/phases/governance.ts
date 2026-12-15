@@ -285,6 +285,7 @@ export const governancePhases: readonly SyncPhaseDef<GovernanceSyncContext>[] = 
         limit: PIN_GC_LIMIT,
         excludeKinds:
           addendumsAvailable(ctx.cfg.network) && !ctx.state.addendumsHealthy ? ['cip185'] : undefined,
+        protectAddendumAnchors: addendumsAvailable(ctx.cfg.network),
       });
       console.log(
         `[pin-gc] scanned=${res.scanned} deleted=${res.deleted} failed=${res.failed} foreign=${res.foreign}` +

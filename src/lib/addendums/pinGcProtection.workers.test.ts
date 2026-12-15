@@ -51,6 +51,7 @@ describe('CIP-0185 pin-gc protection (Workers D1)', () => {
       staleClaimCutoff: NOW - 3600,
       limit: 50,
       excludeKinds: ['cip185'],
+      protectAddendumAnchors: true,
     });
     expect(protectedRes.pins.map(p => p.hash)).toEqual([unanchored108]);
 
@@ -63,10 +64,20 @@ describe('CIP-0185 pin-gc protection (Workers D1)', () => {
       anchoredElsewhere: async () => new Set<string>(),
       now: NOW,
       limit: 50,
+      protectAddendumAnchors: true,
     });
     expect(gcRes.deleted).toBe(2);
     expect(removeFile).toHaveBeenCalledTimes(2);
     const deletedIds = removeFile.mock.calls.map(c => c[0]).sort();
     expect(deletedIds).toEqual(['file-108-orphan', 'file-185-orphan']);
+  });
+
+  it('leaves cip185 pins alone and skips the addendum table where addendums are off', async () => {
+    await env.DB.prepare('DROP TABLE IF EXISTS ga_addendum_anchors').run();
+    await putGovActionMetadata(env.DB, { hash: 'ab'.repeat(32), cid: 'cid-185-off', body: '{}', createdAt: OLD, pinataFileId: 'file-185-off', kind: 'cip185' });
+    await putGovActionMetadata(env.DB, { hash: 'cd'.repeat(32), cid: 'cid-108-off', body: '{}', createdAt: OLD, pinataFileId: 'file-108-off', kind: 'cip108' });
+    const res = await getCollectablePins(env.DB, { graceCutoff: NOW - 7 * 86_400, staleClaimCutoff: NOW - 3600, limit: 50 });
+    expect(res.pins.map(p => p.hash)).toContain('cd'.repeat(32));
+    expect(res.pins.map(p => p.hash)).not.toContain('ab'.repeat(32));
   });
 });

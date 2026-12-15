@@ -111,7 +111,6 @@ const COLLECTABLE_WHERE = `
           AND (deleting_at IS NULL OR deleting_at < ?)
           AND last_served_at < ?
           AND hash NOT IN (SELECT anchor_hash FROM governance_actions WHERE anchor_hash IS NOT NULL)
-          AND hash NOT IN (SELECT data_hash FROM ga_addendum_anchors)
           AND NOT EXISTS (
             SELECT 1 FROM governance_actions g
              WHERE g.type = 'NewConstitution'
@@ -127,6 +126,13 @@ export interface CollectableOpts {
   limit: number;
   /** Optional document kinds to exclude from collection (e.g. when a sync pass failed). */
   excludeKinds?: readonly GovActionMetadataKind[];
+  /**
+   * Set only on networks where CIP-0185 addendums run (and ga_addendum_anchors
+   * therefore exists): keeps anchored addendum documents out of collection.
+   * Without it every cip185 row is left alone, so the query never touches a
+   * table that a network may not have migrated yet.
+   */
+  protectAddendumAnchors?: boolean;
 }
 
 /**
@@ -147,13 +153,17 @@ export async function getCollectablePins(
   db: D1Database,
   opts: CollectableOpts,
 ): Promise<{ pins: CollectablePin[]; total: number }> {
-  const excluded = opts.excludeKinds ?? [];
+  const excluded: GovActionMetadataKind[] = [...(opts.excludeKinds ?? [])];
+  if (!opts.protectAddendumAnchors && !excluded.includes('cip185')) excluded.push('cip185');
   const kindFilter = excluded.length > 0 ? ` AND kind NOT IN (${sqlPlaceholders(excluded)})` : '';
+  const addendumFilter = opts.protectAddendumAnchors
+    ? ' AND hash NOT IN (SELECT data_hash FROM ga_addendum_anchors)'
+    : '';
   const res = await db
     .prepare(
       `SELECT hash, pinata_file_id, COUNT(*) OVER () AS total
          FROM gov_action_metadata
-         ${COLLECTABLE_WHERE}${kindFilter}
+         ${COLLECTABLE_WHERE}${kindFilter}${addendumFilter}
         ORDER BY delete_attempts ASC, last_served_at ASC
         LIMIT ?`,
     )

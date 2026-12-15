@@ -426,6 +426,8 @@ export async function detectUnmappedBodyFields(
 
 /** blake2b-256 hex of the URDNA2015-canonicalized { '@context', body }. */
 export async function canonicalBodyHashFor(body: Cip108Body): Promise<string> {
-  const { bodyHashHex } = await canonicalizeCip100Body({ '@context': contextForBody(body), body });
+  // Our own documents are hashed in safe mode, so an unmapped field fails
+  // closed instead of silently dropping out of the signed hash.
+  const { bodyHashHex } = await canonicalizeCip100Body({ '@context': contextForBody(body), body }, { safe: true });
   return bodyHashHex;
 }

@@ -68,6 +68,8 @@ export interface CollectPinsInput {
   graceSeconds?: number;
   /** Document kinds to leave untouched this run (e.g. when addendums sync was unhealthy). */
   excludeKinds?: readonly GovActionMetadataKind[];
+  /** True on networks where CIP-0185 addendums run, see CollectableOpts. */
+  protectAddendumAnchors?: boolean;
 }
 
 export interface CollectPinsResult {
@@ -107,6 +109,7 @@ export async function collectUnreferencedPins(input: CollectPinsInput): Promise<
     staleClaimCutoff,
     limit: input.limit,
     excludeKinds: input.excludeKinds,
+    protectAddendumAnchors: input.protectAddendumAnchors,
   });
   let deleted = 0;
   let failed = 0;
