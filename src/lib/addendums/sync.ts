@@ -38,6 +38,7 @@ import {
   upsertAuthorSet,
 } from './db.js';
 import { classifyAddendumAuthorship } from './evaluate.js';
+import { gcAddendumDocs } from './docs.js';
 import { extractAddendumBody } from './extract.js';
 import { fetchAddendumAcrossUris } from './fetch.js';
 import { parseActionKey } from './govActionId.js';
@@ -76,6 +77,8 @@ export interface ResolveAuthorSetDeps {
   now: number; // unix seconds
   gateway?: DedicatedGateway | null;
   fetcher?: typeof fetch;
+  /** Default `'all'` persists all outcomes; `'verified-only'` avoids burning attempts on interactive paths. */
+  persistMode?: 'all' | 'verified-only';
 }
 
 /**
@@ -92,6 +95,7 @@ export async function resolveActionAuthorSet(
     return cached;
   }
 
+  const persistAll = (deps.persistMode ?? 'all') === 'all';
   const attempts = (action.existingAttempts ?? cached?.attempts ?? 0) + 1;
 
   if (!action.anchorUrl || !action.anchorHash) {
@@ -107,7 +111,7 @@ export async function resolveActionAuthorSet(
       verifiedAt: null,
       updatedAt: deps.now,
     };
-    await upsertAuthorSet(deps.db, out);
+    if (persistAll) await upsertAuthorSet(deps.db, out);
     return out;
   }
 
@@ -145,7 +149,7 @@ export async function resolveActionAuthorSet(
       verifiedAt: null,
       updatedAt: deps.now,
     };
-    await upsertAuthorSet(deps.db, out);
+    if (persistAll) await upsertAuthorSet(deps.db, out);
     return out;
   }
 
@@ -172,7 +176,7 @@ export async function resolveActionAuthorSet(
         verifiedAt: null,
         updatedAt: deps.now,
       };
-      await upsertAuthorSet(deps.db, out);
+      if (persistAll) await upsertAuthorSet(deps.db, out);
       return out;
     }
   }
@@ -212,6 +216,8 @@ export interface SyncAddendumsInput {
   gateway?: DedicatedGateway | null;
   fetcher?: typeof fetch;
   budget?: Allowance;
+  /** Also delete hosted documents no anchor referenced (heavy ticks only, it has a week of grace). */
+  cleanupHostedDocs?: boolean;
 }
 
 export interface SyncAddendumsResult {
@@ -400,6 +406,17 @@ export async function syncAddendums(input: SyncAddendumsInput): Promise<SyncAdde
   } catch (err) {
     console.error('[addendums] anchor discovery failed', err);
     healthy = false;
+  }
+
+  // Hosted documents no anchor ever referenced go only after a clean discovery,
+  // so an anchor that was merely not seen yet never costs a document its hosting.
+  if (healthy && input.cleanupHostedDocs && budget.covers(1)) {
+    try {
+      const gc = await gcAddendumDocs(input.db, input.now);
+      if (gc.deleted > 0) console.log(`[addendums] hosted documents deleted=${gc.deleted}`);
+    } catch (err) {
+      console.error('[addendums] hosted document cleanup failed', err);
+    }
   }
 
   let addendumsFetched = 0;

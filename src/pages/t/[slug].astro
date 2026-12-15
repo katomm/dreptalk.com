@@ -26,6 +26,7 @@ import {
   getAuthorSetForAction,
 } from '@/lib/addendums/db.js';
 import { buildAddendumTimelineView } from '@/lib/addendums/evaluate.js';
+import { encodeGovActionId, parseActionKey } from '@/lib/addendums/govActionId.js';
 import { drepPassList } from '@/lib/governance/votingCardRows.js';
 import GlossaryTerms from '@/components/glossary/GlossaryTerms.astro';
 import ShareButton from '@/components/ShareButton.astro';
@@ -549,6 +550,11 @@ const addendumTimeline =
     : null;
 const addendumsVerifiedCount = addendumTimeline?.verifiedCount ?? 0;
 const addendumsUnverifiedCount = addendumTimeline?.unverifiedCount ?? 0;
+const addendumActionKey = govAction ? parseActionKey(govAction.id) : null;
+const addendumBech32Id = govAction
+  ? (govAction.proposalId ??
+    (addendumActionKey ? encodeGovActionId(addendumActionKey.txHash, addendumActionKey.index) : govAction.id))
+  : '';
 
 // CIP-100 discovery, layer 1: the thread manifest. A per-post alternate is not
 // possible, posts have no pages of their own, they live at /t/<slug>/#post-<id>.
@@ -1126,13 +1132,17 @@ const ogImage = topic ? `/og/t/${topic.slug}.png?v=${ogVersion}` : undefined;
             ) : tab === 'onchain' ? (
               <GaOnchain action={govAction} network={network} />
             ) : tab === 'history' ? (
-              <GaHistory action={govAction} network={network} trendRows={trendRows} ccVotes={ccVotes} committee={committee} params={params} now={now} compare={compare} compareCandidates={compareCandidates} compareSlug={compareSlug} slug={topic.slug} />
+              <GaHistory action={govAction} network={network} trendRows={trendRows} ccVotes={ccVotes} committee={committee} params={params} now={now} compare={compare} compareCandidates={compareCandidates} compareSlug={compareSlug} slug={topic.slug} verifiedAddendums={addendumTimeline?.verifiedItems ?? []} />
             ) : tab === 'addendums' && addendumsEnabled && addendumTimeline ? (
               <GaAddendums
                 slug={topic.slug}
                 bucket={addendumsBucket}
+                gaId={govAction.id}
+                govActionId={addendumBech32Id}
                 network={network}
                 timeline={addendumTimeline}
+                isSignedIn={Boolean(user)}
+                loginHref={`/login?next=${encodeURIComponent(`/t/${topic.slug}/?tab=addendums&bucket=${addendumsBucket}`)}`}
               />
             ) : (
               <>

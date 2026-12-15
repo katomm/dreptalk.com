@@ -284,6 +284,28 @@ INSERT INTO posts (id, topic_id, author_id, body_md, body_html, created_at) VALU
 INSERT INTO ga_action_author_sets (ga_id, anchor_url, anchor_hash, status, author_keys_json, onchain_mismatch, onchain_mismatch_reason, attempts, verified_at, updated_at) VALUES
   ('e2ea000000000000000000000000000000000000000000000000000000000001#0', NULL, NULL, 'no-anchor', '[]', 0, NULL, 1, NULL, strftime('%s','now'));
 
+-- A second fixture action without metadata whose deposit returns to proposer Q,
+-- so Q may publish an addendum hosted on DRepTalk (tests/addendums.spec.ts).
+-- Q is account 2147480002 of the default test mnemonic, derived like P above:
+--   stake_test1upjdcg0y4rdda2qak5aje9k3cfpf0rtr4fh78ja0w82dnuqawam7n
+DELETE FROM addendum_docs WHERE ga_id = 'e2ea000000000000000000000000000000000000000000000000000000000002#0';
+DELETE FROM ga_action_author_sets WHERE ga_id = 'e2ea000000000000000000000000000000000000000000000000000000000002#0';
+DELETE FROM posts WHERE topic_id = 'e2e-addendum-topic-2';
+DELETE FROM topics WHERE id = 'e2e-addendum-topic-2';
+DELETE FROM governance_actions WHERE id = 'e2ea000000000000000000000000000000000000000000000000000000000002#0';
+
+INSERT INTO topics (id, category_slug, author_id, source, title, slug, pinned, locked, deleted, post_count, last_post_at, created_at) VALUES
+  ('e2e-addendum-topic-2', 'governance-actions', 'gov-sync', 'governance', 'E2E Governance Action For Proposer Addendums', 'e2e-addendums-proposer-action', 0, 0, 0, 1, strftime('%s','now')*1000 - 2*86400000, strftime('%s','now')*1000 - 2*86400000);
+
+INSERT INTO governance_actions (id, proposal_id, type, title, abstract, anchor_url, anchor_hash, anchor_status, return_address, deposit, submitted_epoch, expiry_epoch, status, authors, submitted_at, topic_id, created_at, last_synced_at) VALUES
+  ('e2ea000000000000000000000000000000000000000000000000000000000002#0', NULL, 'InfoAction', 'E2E Governance Action For Proposer Addendums', 'Fixture action whose proposer publishes an addendum hosted on DRepTalk.', NULL, NULL, 'missing', 'stake_test1upjdcg0y4rdda2qak5aje9k3cfpf0rtr4fh78ja0w82dnuqawam7n', '100000000000', 289, 295, 'active', '[]', strftime('%s','now') - 2*86400, 'e2e-addendum-topic-2', strftime('%s','now')*1000 - 2*86400000, strftime('%s','now')*1000);
+
+INSERT INTO posts (id, topic_id, author_id, body_md, body_html, created_at) VALUES
+  ('e2e-addendum-post-2', 'e2e-addendum-topic-2', 'gov-sync', 'Fixture action whose proposer publishes an addendum hosted on DRepTalk.', '<p>Fixture action whose proposer publishes an addendum hosted on DRepTalk.</p>', strftime('%s','now')*1000 - 2*86400000);
+
+INSERT INTO ga_action_author_sets (ga_id, anchor_url, anchor_hash, status, author_keys_json, onchain_mismatch, onchain_mismatch_reason, attempts, verified_at, updated_at) VALUES
+  ('e2ea000000000000000000000000000000000000000000000000000000000002#0', NULL, NULL, 'no-anchor', '[]', 0, NULL, 1, NULL, strftime('%s','now'));
+
 INSERT INTO ga_addendum_anchors (tx_hash, ga_id, data_hash, uri, block_height, block_hash, abs_slot, tx_index, block_time, discovered_at) VALUES
   ('e2ea111111111111111111111111111111111111111111111111111111111111', 'e2ea000000000000000000000000000000000000000000000000000000000001#0', 'e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1', 'https://example.org/e2e-clarification.jsonld', 14868550, 'e2eb111111111111111111111111111111111111111111111111111111111111', 80000100, 0, strftime('%s','now') - 86400, strftime('%s','now')),
   ('e2ea222222222222222222222222222222222222222222222222222222222222', 'e2ea000000000000000000000000000000000000000000000000000000000001#0', 'e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2', 'https://example.org/e2e-update.jsonld', 14868560, 'e2eb222222222222222222222222222222222222222222222222222222222222', 80000200, 0, strftime('%s','now') - 43200, strftime('%s','now'));

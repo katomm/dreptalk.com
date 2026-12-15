@@ -202,3 +202,25 @@ export interface AddendumTimelineView {
   originalOnchainMismatch: boolean;
   originalOnchainMismatchReason: string | null;
 }
+
+export interface AddendumPublishContext {
+  gaId: string;
+  govActionId: string;
+  actionTitle: string | null;
+  actionType: string;
+  actionStatus: string;
+  nextSequenceNumber: number;
+  priorSequences: Array<{
+    sequenceNumber: number;
+    updateType: string | null;
+    authorComplete: boolean;
+  }>;
+  authorSetStatus: AddendumAuthorSetStatus | 'pending';
+  originalAuthors: VerifiedAuthorKey[];
+  depositReturnAddress: string | null;
+  depositReturnKeyHashHex: string | null;
+  fallbackEligible: boolean;
+  /** Whether DRepTalk would host a document signed by the right key (authors, deposit key, or still unknown). */
+  hostingEligible: boolean;
+  pinningAvailable: boolean;
+}

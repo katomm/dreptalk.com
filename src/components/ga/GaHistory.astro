@@ -1,10 +1,11 @@
 ---
 // History tab: lifecycle timeline for a governance action.
-// Milestones: Submitted, then either "Voting open until" (active) or terminal outcome.
+// Milestones: Submitted, verified addendums, then either "Voting open until" (active) or terminal outcome.
 // Epochs are shown with their calendar date where known; dates are never invented.
 import type { GovernanceAction, CompareCandidateRow, CompareAction } from '@/lib/db/governance.js';
 import { statusBadge, formatEpochDate, isTerminalStatus, TONE_COLORS } from '@/lib/governance/view.js';
-import { resolveNetwork, epochStartUnix, type CardanoNetwork } from '@/lib/config/network.js';
+import { resolveNetwork, epochStartUnix, epochFromUnix, type CardanoNetwork } from '@/lib/config/network.js';
+import type { AddendumTimelineItem } from '@/lib/addendums/types.js';
 import VotingTrendChart from './VotingTrendChart.astro';
 import type { ProtocolParams } from '@/lib/db/protocolParams.js';
 import type { TrendVoteRow } from '@/lib/db/drepVotes.js';
@@ -28,9 +29,11 @@ interface Props {
   compareSlug: string | null;
   /** This action's own topic slug, for building the compare picker's links. */
   slug: string;
+  /** Addendums signed by the original authors. Unverified ones stay out so spam never reaches the history. */
+  verifiedAddendums?: AddendumTimelineItem[];
 }
 
-const { action, network, trendRows, ccVotes, committee, params, now, compare, compareCandidates, compareSlug, slug } = Astro.props;
+const { action, network, trendRows, ccVotes, committee, params, now, compare, compareCandidates, compareSlug, slug, verifiedAddendums = [] } = Astro.props;
 
 const noData = action.submittedEpoch == null;
 
@@ -55,6 +58,7 @@ interface Milestone {
   badgeLabel: string | null;
   badgeColor: string | null;
   isCurrent: boolean;
+  href?: string;
 }
 
 const milestones: Milestone[] = [];
@@ -75,6 +79,21 @@ if (!noData) {
     badgeColor: null,
     isCurrent: false,
   });
+
+  // Addendums have an exact block time, so they show their own date.
+  for (const a of verifiedAddendums) {
+    const type = a.updateType ?? 'Addendum';
+    const isWithdrawal = type === 'Withdrawal';
+    milestones.push({
+      label: `${isWithdrawal ? 'Withdrawn by the authors' : `${type} published by the authors`}${a.sequenceNumber != null ? ` (#${a.sequenceNumber})` : ''}`,
+      epoch: epochFromUnix(a.firstBlockTime, netCfg),
+      epochLabel: `Epoch ${epochFromUnix(a.firstBlockTime, netCfg)} (${formatEpochDate(a.firstBlockTime)})`,
+      badgeLabel: null,
+      badgeColor: isWithdrawal ? TONE_COLORS.negative : null,
+      isCurrent: false,
+      href: `/t/${slug}/?tab=addendums&bucket=verified#addendum-${a.dataHash}`,
+    });
+  }
 
   if (!terminal) {
     milestones.push({
@@ -97,6 +116,10 @@ if (!noData) {
       isCurrent: false,
     });
   }
+
+  // Keep chronological order: an addendum can follow the outcome. The current
+  // milestone is the expiry, which is always last. Ties keep insertion order.
+  milestones.sort((a, b) => (a.isCurrent ? 1 : 0) - (b.isCurrent ? 1 : 0) || (a.epoch ?? 0) - (b.epoch ?? 0));
 }
 ---
 
@@ -114,6 +137,8 @@ if (!noData) {
                 class="timeline__badge"
                 style={`background:${m.badgeColor};`}
               >{m.badgeLabel}</span>
+            ) : m.href ? (
+              <a class="timeline__label timeline__link" href={m.href} style={m.badgeColor ? `color:${m.badgeColor};` : undefined}>{m.label}</a>
             ) : (
               <span class="timeline__label">{m.label}</span>
             )}
@@ -201,6 +226,11 @@ if (!noData) {
     font-size: 0.875rem;
     font-weight: 600;
     color: var(--fg);
+  }
+
+  .timeline__link {
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
 
   .timeline__item--current .timeline__label {
