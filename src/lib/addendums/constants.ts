@@ -64,6 +64,8 @@ export const ADDENDUM_RETRY_MAX_SEC = 86_400;
 // fetched only when the run has capacity left, and reads return at most this
 // many unverified entries per action.
 export const ADDENDUM_UNVERIFIED_PER_ACTION_MAX = 50;
+// Reads show at most this many anchor transactions per addendum document.
+export const ADDENDUM_ANCHORS_PER_ADDENDUM_MAX = 10;
 // Statuses that count as verified. Everything else is in the unverified bucket.
 export const ADDENDUM_VERIFIED_STATUSES = ['author-complete', 'author-partial', 'deposit-account'] as const;
 
