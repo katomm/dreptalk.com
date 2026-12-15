@@ -47,6 +47,7 @@ export const GET: APIRoute = async ({ site }) => {
       ...(g.data.updated ? { lastmod: g.data.updated.toISOString() } : {}),
     })),
     { path: '/glossary/' },
+    { path: '/constitution/' },
     ...(await getCollection('glossary')).map((g) => ({
       path: `/glossary/${g.id}/`,
       ...(g.data.updated ? { lastmod: g.data.updated.toISOString() } : {}),

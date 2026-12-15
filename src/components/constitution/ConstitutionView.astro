@@ -1,0 +1,213 @@
+---
+// The constitution viewer: one enacted version of the Cardano constitution,
+// rendered from its verified on-chain text, with a table of contents and a
+// stable, copyable link on every part, section, defined term, tenet,
+// numbered item and guardrail.
+import HeadingAnchor from '@/components/HeadingAnchor.astro';
+import { parseConstitution, unwrapLines, type ConstitutionBlock, type GuardrailCheck } from '@/lib/constitution/parse.js';
+import { renderMarkdown } from '@/lib/markdown.js';
+import type { ConstitutionVersion, ConstitutionVersionMeta } from '@/lib/db/constitution.js';
+import { constitutionPath } from '@/lib/constitution/paths.js';
+import { resolveNetwork } from '@/lib/config/network.js';
+import { truncateIdMiddle } from '@/lib/forum/view.js';
+
+interface Props {
+  version: ConstitutionVersion;
+  versions: ConstitutionVersionMeta[];
+  /** Whether this is the version in force. */
+  current: boolean;
+  /** The deployment network, for the link to the enacting action. */
+  network: 'mainnet' | 'preprod';
+}
+
+const { version, versions, current, network } = Astro.props;
+const parsed = version.body ? parseConstitution(version.body) : null;
+const latest = versions[0];
+
+// Parts and sections only: the appendix has hundreds of sub headings, the
+// table of contents stays a map, not a second copy of the document.
+const toc = (parsed?.blocks ?? []).filter(
+  (b): b is Extract<ConstitutionBlock, { kind: 'heading' }> => b.kind === 'heading' && b.level <= 3,
+);
+
+// The constitution's own definitions of the three markers (Appendix I,
+// "Automated Checking").
+const CHECK_LABEL: Record<GuardrailCheck, { short: string; long: string }> = {
+  script: { short: 'Script checked', long: 'The guardrails script can enforce this guardrail.' },
+  'not-script': { short: 'Not script checkable', long: 'The guardrails script cannot enforce this guardrail.' },
+  'not-yet': { short: 'Not script checkable yet', long: 'The guardrails script cannot enforce this guardrail, future ledger changes could enable it.' },
+};
+
+// The enacting action's thread on DRepTalk. Preprod has no record of mainnet
+// actions, so there the link goes to the thread on dreptalk.com.
+const actionHref = network === 'mainnet' ? `/ga/${version.actionId}/` : `${resolveNetwork('mainnet').siteOrigin}/ga/${version.actionId}/`;
+const md = (text: string) => renderMarkdown(unwrapLines(text));
+// Template expressions cannot hold a bare less-than, so the comparisons live here.
+const isMajor = (level: number) => level <= 3;
+const anchorLevel = (level: number): 2 | 3 => (level <= 2 ? 2 : 3);
+const hTag = (level: number) => (level <= 2 ? 'h2' : level === 3 ? 'h3' : level === 4 ? 'h4' : 'h5');
+---
+
+<article class="cst">
+  <header class="cst-head">
+    <p class="cst-kicker">Cardano mainnet</p>
+    {/* The short name people search for, the document's own title below it. */}
+    <h1 class="cst-title">Cardano Constitution</h1>
+    {parsed?.title && parsed.title !== 'Cardano Constitution' && <p class="cst-official">{parsed.title}</p>}
+    <p class="cst-meta">
+      {current ? 'In force since' : 'Was in force from'} epoch {version.enactedEpoch}, enacted by{' '}
+      <a href={actionHref}>{truncateIdMiddle(version.actionId, 14, 6)}</a>.
+    </p>
+    {!current && latest && (
+      <div class="callout callout--info" role="note">
+        <div class="callout__body">
+          This version was replaced in epoch {latest.enactedEpoch}. <a href={constitutionPath(null)}>Read the constitution in force</a>
+        </div>
+      </div>
+    )}
+    <details class="cst-proof">
+      <summary>Verified against the on-chain anchor</summary>
+      <p>
+        The text below is the document the governance action anchored on chain. DRepTalk only shows it when its
+        bytes hash to the anchor's blake2b-256 hash.
+      </p>
+      <dl>
+        <dt>Anchor</dt><dd><code>{version.anchorUrl}</code></dd>
+        <dt>Hash</dt><dd><code>{version.anchorHash}</code></dd>
+        {version.scriptHash && (<><dt>Guardrails script</dt><dd><code>{version.scriptHash}</code></dd></>)}
+      </dl>
+    </details>
+    {versions.length > 1 && (
+      <nav class="cst-versions" aria-label="Constitution versions">
+        <span>Versions:</span>
+        {versions.map((v, i) => (
+          <a href={constitutionPath(i === 0 ? null : v.enactedEpoch)} aria-current={v.enactedEpoch === version.enactedEpoch ? 'page' : undefined}>
+            Epoch {v.enactedEpoch}{i === 0 ? ' (in force)' : ''}
+          </a>
+        ))}
+      </nav>
+    )}
+  </header>
+
+  {!parsed ? (
+    <div class="callout callout--info" role="status">
+      <div class="callout__body">
+        The text of this version has not been loaded yet. DRepTalk fetches it from the anchor above and checks it
+        against the hash, which usually takes a few hours after a new constitution is enacted. Until then the
+        anchor link is the source.
+      </div>
+    </div>
+  ) : (
+    <div class="cst-layout">
+      <nav class="cst-toc" aria-label="Contents">
+        <details open data-cst-toc>
+          <summary>Contents</summary>
+          <ol>
+            {toc.map((h) => (
+              <li class={`cst-toc__l${h.level}`}><a href={`#${h.id}`}>{h.title}</a></li>
+            ))}
+          </ol>
+        </details>
+      </nav>
+
+      <div class="cst-body">
+        {parsed.blocks.map((b) => {
+          if (b.kind === 'prose') return <div class="cst-prose prose" set:html={md(b.markdown)} />;
+          if (b.kind === 'heading') {
+            if (isMajor(b.level)) {
+              return (
+                <HeadingAnchor level={anchorLevel(b.level)} id={b.id} class={`cst-h cst-h--${b.level}`}>
+                  {b.title}
+                </HeadingAnchor>
+              );
+            }
+            const Tag = hTag(b.level);
+            return <Tag id={b.id} class={`cst-h cst-h--${b.level}`} data-anchor-heading>{b.title}</Tag>;
+          }
+          return (
+            <section id={b.id} class={`cst-item cst-item--${b.itemKind}`} data-anchor-heading aria-label={b.itemKind === 'guardrail' ? b.label : undefined}>
+              <p class="cst-item__head">
+                {/* The label is the item's permalink: a click copies the link, the
+                    same handler as the heading anchors. Visible on touch too. */}
+                <a class="heading-anchor cst-item__label" href={`#${b.id}`} title="Copy link to this">
+                  {b.itemKind === 'numbered' ? `${b.label}.` : b.label}
+                  <span class="heading-anchor__status" data-anchor-status role="status"></span>
+                </a>
+                {b.check && (
+                  <span class={`cst-check cst-check--${b.check}`} title={CHECK_LABEL[b.check].long}>
+                    {CHECK_LABEL[b.check].short}{b.checkNote && <span class="cst-check__note">: {b.checkNote}</span>}
+                  </span>
+                )}
+              </p>
+              <div class="cst-item__text prose" set:html={md(b.markdown)} />
+            </section>
+          );
+        })}
+      </div>
+    </div>
+  )}
+</article>
+
+<style>
+  .cst-head { max-width: 46rem; margin-bottom: 1.5rem; }
+  .cst-kicker { margin: 0 0 0.25rem; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+  .cst-title { margin: 0 0 0.5rem; font-size: 2rem; line-height: 1.15; }
+  .cst-official { margin: -0.25rem 0 0.5rem; font-size: 0.95rem; color: var(--muted); font-style: italic; }
+  .cst-meta { margin: 0 0 0.75rem; color: var(--muted); }
+  .cst-proof { margin: 0.75rem 0; font-size: 0.875rem; color: var(--muted); }
+  .cst-proof summary { cursor: pointer; font-weight: 600; color: var(--fg); }
+  .cst-proof dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 0.75rem; margin: 0.5rem 0 0; }
+  .cst-proof dt { font-weight: 600; }
+  .cst-proof dd { margin: 0; overflow-wrap: anywhere; }
+  .cst-versions { display: flex; flex-wrap: wrap; gap: 0.35rem 0.85rem; font-size: 0.875rem; color: var(--muted); }
+  .cst-versions a[aria-current='page'] { font-weight: 700; color: var(--fg); text-decoration: none; }
+
+  .cst-layout { display: grid; grid-template-columns: 16rem minmax(0, 46rem); gap: 2.5rem; align-items: start; }
+  .cst-toc { position: sticky; top: 5rem; max-height: calc(100vh - 6rem); overflow-y: auto; font-size: 0.875rem; }
+  .cst-toc summary { font-weight: 700; cursor: pointer; margin-bottom: 0.5rem; }
+  .cst-toc ol { list-style: none; margin: 0; padding: 0; }
+  .cst-toc li { margin: 0.2rem 0; }
+  .cst-toc a { color: var(--muted); text-decoration: none; }
+  .cst-toc a:hover { color: var(--accent); }
+  .cst-toc__l2 { margin-top: 0.6rem !important; font-weight: 600; }
+  .cst-toc__l2 a { color: var(--fg); }
+  .cst-toc__l3 { padding-left: 0.75rem; }
+
+  .cst-body :global(.cst-h) { scroll-margin-top: 5rem; }
+  .cst-body :global(.cst-h--2) { font-size: 1.4rem; margin: 2.25rem 0 0.75rem; }
+  .cst-body :global(.cst-h--3) { font-size: 1.1rem; margin: 1.75rem 0 0.5rem; }
+  .cst-h--4 { font-size: 1rem; margin: 1.5rem 0 0.4rem; }
+  .cst-h--5 { font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 1.25rem 0 0.4rem; }
+  .cst-prose { line-height: 1.65; }
+
+  .cst-item { scroll-margin-top: 5rem; margin: 0.9rem 0; padding: 0.15rem 0 0.15rem 0.85rem; border-left: 3px solid var(--border); }
+  .cst-item:target { border-left-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+  .cst-item__head { margin: 0 0 0.15rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; }
+  .cst-item__label { font-weight: 700; color: var(--fg); text-decoration: none; font-variant-numeric: tabular-nums; }
+  .cst-item__label:hover { color: var(--accent); text-decoration: underline; }
+  .cst-item--guardrail .cst-item__label { font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.9rem; }
+  .cst-item__text { line-height: 1.6; }
+  .cst-item__text :global(p:first-child) { margin-top: 0; }
+  .cst-item__text :global(p:last-child) { margin-bottom: 0; }
+  .cst-check { font-size: 0.7rem; font-weight: 600; padding: 0.1rem 0.45rem; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+  .cst-check--script { color: var(--success, #1a7f37); border-color: color-mix(in srgb, var(--success, #1a7f37) 40%, transparent); }
+
+  /* Linking is the point of this page, so the heading permalinks stay
+     visible on touch screens, where the shared component hides them. */
+  @media (hover: none) {
+    .cst-body :global(.heading-anchor) { display: inline; opacity: 1; }
+  }
+  .cst-check__note { font-weight: 400; }
+
+  @media (max-width: 900px) {
+    .cst-layout { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+    .cst-toc { position: static; max-height: none; border: 1px solid var(--border); border-radius: 0.5rem; padding: 0.6rem 0.85rem; }
+  }
+</style>
+
+<script>
+  // On a narrow screen the contents start folded, so the document itself is
+  // what a reader sees first. Wide screens keep them open as a sidebar.
+  const toc = document.querySelector<HTMLDetailsElement>('[data-cst-toc]');
+  if (toc && window.matchMedia('(max-width: 900px)').matches) toc.open = false;
+</script>

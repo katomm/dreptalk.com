@@ -1,0 +1,49 @@
+---
+export const prerender = false;
+
+// The Cardano constitution in force, with a stable link on every part,
+// section, term, tenet and guardrail. See ConstitutionView.
+import Layout from '@/layouts/Layout.astro';
+import ConstitutionView from '@/components/constitution/ConstitutionView.astro';
+import { requestDb } from '@/lib/db/requestDb.js';
+import { getConstitutionVersion, listConstitutionVersions } from '@/lib/db/constitution.js';
+import JsonLd from '@/components/JsonLd.astro';
+import { currentNetwork } from '@/lib/api/response';
+import { epochStartUnix, resolveNetwork } from '@/lib/config/network.js';
+
+const db = requestDb();
+const versions = db ? await listConstitutionVersions(db) : [];
+const latest = versions[0] ?? null;
+const version = db && latest ? await getConstitutionVersion(db, latest.enactedEpoch) : null;
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=3600');
+if (!version) Astro.response.headers.set('Cache-Control', 'no-store');
+
+// The document as a piece of legislation, dated by the epoch that enacted it
+// (mainnet epochs, whatever network this deployment runs on).
+const ld = version
+  ? {
+      '@context': 'https://schema.org',
+      '@type': 'Legislation',
+      name: 'Cardano Blockchain Ecosystem Constitution',
+      url: new URL('/constitution/', Astro.url.origin).href,
+      legislationDate: new Date(epochStartUnix(version.enactedEpoch, resolveNetwork('mainnet')) * 1000).toISOString().slice(0, 10),
+      legislationIdentifier: version.actionId,
+      inLanguage: 'en',
+    }
+  : null;
+---
+<Layout
+  wide
+  ogImage={version?.body ? `/og/constitution.png?v=${version.enactedEpoch}` : undefined}
+  title="Cardano Constitution: full text with links to every article - DRepTalk"
+  description="The Cardano constitution in force, verified against its on-chain anchor. Link to any article, section, defined term, tenet or guardrail."
+>
+  {ld && <JsonLd data={ld} />}
+  {version ? (
+    <ConstitutionView version={version} versions={versions} current={true} network={currentNetwork().network} />
+  ) : (
+    <div class="callout callout--info" role="status">
+      <div class="callout__body">The constitution has not been loaded yet. Please check back shortly.</div>
+    </div>
+  )}
+</Layout>

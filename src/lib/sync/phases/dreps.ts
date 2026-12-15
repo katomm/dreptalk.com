@@ -37,6 +37,7 @@ import {
   backfillPoolSlugs,
 } from '../../db/pools.js';
 
+import { syncConstitutions } from '../../constitution/sync.js';
 import type { CoreSyncContext } from './context.js';
 import type { SyncPhaseDef } from './registry.js';
 import { poolsPhase, mirrorPoolAvatars } from './shared.js';
@@ -329,6 +330,16 @@ export const drepPhases: readonly SyncPhaseDef<DrepSyncContext>[] = [
       const gc = await gcDrepAvatars({ db: ctx.db, bucket, nowMs: Date.now(), extraReferenced: poolHashes });
       console.log(`[drep-avatars-gc] scanned=${gc.scanned} deleted=${gc.deleted}`);
       return { items: a.stored + (p.items ?? 0), failed: a.failed + (p.failed ?? 0) };
+    },
+  },
+  {
+    // Enacted constitutions for the /constitution/ viewer. One Koios call per
+    // run, an anchor fetch only while a version still lacks its verified text.
+    name: 'constitutions',
+    run: async (ctx) => {
+      const r = await syncConstitutions(ctx.db, { anchor: { gateway: ctx.gateway }, now: Math.floor(ctx.now / 1000) });
+      if (r.fetched || r.failed) console.log(`[constitutions] listed=${r.listed} fetched=${r.fetched} failed=${r.failed}`);
+      return { items: r.fetched, failed: r.failed };
     },
   },
   {

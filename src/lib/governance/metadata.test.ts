@@ -4,6 +4,8 @@ import {
   dedicatedGatewayFromEnv,
   fetchAnchorDoc,
   fetchAnchorMetadata,
+  fetchAnchorText,
+  verifyAnchorText,
   IPFS_GATEWAYS,
   MAX_ANCHOR_BYTES,
   readReferenceList,
@@ -894,5 +896,50 @@ describe('fetchAnchorDoc with a dedicated gateway', () => {
     });
     expect(res.status).toBe('hash-mismatch');
     expect(res.doc).toBeNull();
+  });
+});
+
+describe('fetchAnchorText (plain text anchors such as a constitution)', () => {
+  const TEXT = '# CONSTITUTION\n\n## PREAMBLE\n\nWe, the community.\n';
+
+  it('returns the text when the raw bytes match the anchor hash', async () => {
+    const res = await fetchAnchorText('ipfs://bafkreitext', hashOf(TEXT), {
+      fetchImpl: async () => resp(TEXT, { contentType: 'text/plain; charset=utf-8' }),
+    });
+    expect(res).toEqual({ status: 'ok', text: TEXT });
+  });
+
+  it('rejects text whose bytes do not match, with no reformatting tolerance', async () => {
+    const res = await fetchAnchorText('ipfs://bafkreitext', hashOf(TEXT), {
+      fetchImpl: async () => resp(TEXT.replace(/\n/g, '\r\n'), { contentType: 'text/plain' }),
+    });
+    expect(res).toEqual({ status: 'hash-mismatch', text: null });
+  });
+
+  it('walks past a failing gateway to the next one', async () => {
+    const res = await fetchAnchorText('ipfs://bafkreitext', hashOf(TEXT), {
+      fetchImpl: async (url) =>
+        String(url).startsWith(IPFS_GATEWAYS[0]) ? resp('down', { status: 503, contentType: 'text/plain' }) : resp(TEXT, { contentType: 'text/plain' }),
+    });
+    expect(res.status).toBe('ok');
+  });
+
+  it('refuses a body over the size cap', async () => {
+    const res = await fetchAnchorText('ipfs://bafkreitext', hashOf(TEXT), {
+      fetchImpl: async () => resp(TEXT, { contentType: 'text/plain', contentLength: MAX_ANCHOR_BYTES + 1 }),
+    });
+    expect(res.status).toBe('too-large');
+  });
+
+  it('refuses an html page served in place of the text', async () => {
+    const res = await fetchAnchorText('ipfs://bafkreitext', hashOf(TEXT), {
+      fetchImpl: async () => resp('<html>gateway</html>', { contentType: 'text/html' }),
+    });
+    expect(res.status).toBe('bad-content-type');
+  });
+
+  it('treats bytes that are not UTF-8 as unreadable even when the hash matches', () => {
+    const bytes = new Uint8Array([0xff, 0xfe, 0x41]);
+    expect(verifyAnchorText(bytes, bytesToHex(blake2b256(bytes)))).toEqual({ status: 'parse-failed', text: null });
   });
 });

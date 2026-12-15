@@ -589,3 +589,28 @@ export function recipientCardHtml(m: RecipientCardModel): string {
     </div>`;
   return cardShell(m.accent, 'Treasury', body);
 }
+
+/** The constitution viewer card: the name, the version in force and its size. */
+export interface ConstitutionCardModel {
+  subtitle: string;
+  stats: { value: string; label: string }[];
+}
+
+export function constitutionCardHtml(m: ConstitutionCardModel): string {
+  const stats = `<div style="display:flex;">
+      ${m.stats
+        .map(
+          (st, i) => `<div style="display:flex;flex-direction:column;${i > 0 ? `margin-left:40px;padding-left:40px;border-left:2px solid ${HAIRLINE};` : ''}">
+        <span style="display:flex;font-size:56px;font-weight:800;color:${INK};letter-spacing:-1px;">${esc(st.value)}</span>
+        <span style="display:flex;font-size:22px;font-weight:500;color:${MUTED};margin-top:4px;">${esc(st.label)}</span>
+      </div>`,
+        )
+        .join('')}
+    </div>`;
+  const body = `<div style="display:flex;flex-direction:column;">
+      ${title('Cardano Constitution')}
+      <div style="display:flex;font-size:28px;font-weight:500;color:${MUTED};margin-top:10px;">${esc(m.subtitle)}</div>
+    </div>
+    ${stats}`;
+  return cardShell(BRAND_ACCENT, 'Constitution', body);
+}
