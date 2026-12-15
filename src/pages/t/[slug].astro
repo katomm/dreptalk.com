@@ -113,7 +113,7 @@ import { getCategory, PROPOSAL_DRAFTS_CATEGORY_SLUG } from '../../../config/cate
 import { getDraftLinkedActions, getDraftTopicRef } from '@/lib/db/draftLinks.js';
 import DraftSidebar from '@/components/DraftSidebar.astro';
 import { parsePage, pageToOffset, cacheControlFor, formatRelativeTime, truncateId, excerptFromHtml, SITE_ORIGIN } from '@/lib/forum/view.js';
-import { parseGaTab, parseAddendumsBucket } from '@/lib/governance/tab.js';
+import { parseGaTab } from '@/lib/governance/tab.js';
 import { ogCardVersion } from '@/lib/og/version.js';
 import { decodeOnchainChanges } from '@/lib/governance/onchain.js';
 import { getProtocolParams } from '@/lib/db/protocolParams.js';
@@ -194,9 +194,8 @@ const netCfg = currentNetwork();
 const network = netCfg.network;
 const addendumsEnabled = addendumsAvailable(network);
 
-// Governance detail page extras: tab, bucket, protocol params, stake participation.
+// Governance detail page extras: tab, protocol params, stake participation.
 const tab = parseGaTab(Astro.url.searchParams.get('tab'), { allowAddendums: addendumsEnabled });
-const addendumsBucket = parseAddendumsBucket(Astro.url.searchParams.get('bucket'));
 // A "Reply to this vote" link from the Votes tab. Read on the discussion tab
 // only, a malformed one is ignored.
 const replyVoteRef = tab === 'discussion' ? parseReplyVoteParam(Astro.url.searchParams.get('replyVote')) : null;
@@ -549,7 +548,6 @@ const addendumTimeline =
       })
     : null;
 const addendumsVerifiedCount = addendumTimeline?.verifiedCount ?? 0;
-const addendumsUnverifiedCount = addendumTimeline?.unverifiedCount ?? 0;
 const addendumActionKey = govAction ? parseActionKey(govAction.id) : null;
 const addendumBech32Id = govAction
   ? (govAction.proposalId ??
@@ -1064,8 +1062,6 @@ const ogImage = topic ? `/og/t/${topic.slug}.png?v=${ogVersion}` : undefined;
           positionsCount={positionsTotal}
           showAddendums={addendumsEnabled}
           addendumsVerifiedCount={addendumsVerifiedCount}
-          addendumsUnverifiedCount={addendumsUnverifiedCount}
-          addendumsBucket={addendumsBucket}
         />
         <div class:list={['ga-detail-layout', { 'ga-detail-layout--sidebar-first': tab === 'overview' }]}>
           <div class="ga-detail-layout__main">
@@ -1135,14 +1131,12 @@ const ogImage = topic ? `/og/t/${topic.slug}.png?v=${ogVersion}` : undefined;
               <GaHistory action={govAction} network={network} trendRows={trendRows} ccVotes={ccVotes} committee={committee} params={params} now={now} compare={compare} compareCandidates={compareCandidates} compareSlug={compareSlug} slug={topic.slug} verifiedAddendums={addendumTimeline?.verifiedItems ?? []} />
             ) : tab === 'addendums' && addendumsEnabled && addendumTimeline ? (
               <GaAddendums
-                slug={topic.slug}
-                bucket={addendumsBucket}
                 gaId={govAction.id}
                 govActionId={addendumBech32Id}
                 network={network}
                 timeline={addendumTimeline}
                 isSignedIn={Boolean(user)}
-                loginHref={`/login?next=${encodeURIComponent(`/t/${topic.slug}/?tab=addendums&bucket=${addendumsBucket}`)}`}
+                loginHref={`/login?next=${encodeURIComponent(`/t/${topic.slug}/?tab=addendums`)}`}
               />
             ) : (
               <>

@@ -4,11 +4,8 @@ import PublishAddendum from '@/components/addendums/PublishAddendum.js';
 import { ADDENDUM_UNVERIFIED_PER_ACTION_MAX } from '@/lib/addendums/constants.js';
 import type { AddendumTimelineView } from '@/lib/addendums/types.js';
 import type { CardanoNetwork } from '@/lib/config/network.js';
-import type { AddendumsBucket } from '@/lib/governance/tab.js';
 
 interface Props {
-  slug: string;
-  bucket: AddendumsBucket;
   gaId: string;
   govActionId: string;
   network: CardanoNetwork;
@@ -17,11 +14,8 @@ interface Props {
   loginHref: string;
 }
 
-const { slug, bucket, gaId, govActionId, network, timeline, isSignedIn, loginHref } = Astro.props;
-
-const activeItems = bucket === 'unverified' ? timeline.unverifiedItems : timeline.verifiedItems;
-const verifiedHref = `/t/${slug}/?tab=addendums&bucket=verified`;
-const unverifiedHref = `/t/${slug}/?tab=addendums&bucket=unverified`;
+const { gaId, govActionId, network, timeline, isSignedIn, loginHref } = Astro.props;
+const unverified = timeline.unverifiedItems;
 ---
 
 <section id="addendums-timeline" class="ga-addendums" aria-label="Governance action addendums">
@@ -44,67 +38,38 @@ const unverifiedHref = `/t/${slug}/?tab=addendums&bucket=unverified`;
     </p>
   </div>
 
-  <nav class="ga-addendums__buckets" aria-label="Addendum verification buckets">
-    <a
-      href={verifiedHref}
-      aria-current={bucket === 'verified' ? 'page' : undefined}
-      class:list={['ga-addendums__bucket', { 'is-active': bucket === 'verified' }]}
-    >
-      <span>Verified</span>
-      <span class="ga-addendums__bucket-count">{timeline.verifiedCount}</span>
-    </a>
-    <a
-      href={unverifiedHref}
-      aria-current={bucket === 'unverified' ? 'page' : undefined}
-      class:list={['ga-addendums__bucket', { 'is-active': bucket === 'unverified' }]}
-    >
-      <span>Unverified</span>
-      <span
-        class:list={[
-          'ga-addendums__bucket-count',
-          { 'ga-addendums__bucket-count--warn': timeline.unverifiedCount > 0 && bucket !== 'unverified' },
-        ]}
-      >
-        {timeline.unverifiedCount}
-      </span>
-    </a>
-  </nav>
-
-  {bucket === 'unverified' && activeItems.length > 0 && (
-    <div class="callout callout--warning" role="note">
-      <div class="callout__body" style="font-size:0.875rem;">
-        Unverified submissions did not pass original author verification. Treat them with caution.{' '}
-        {timeline.unverifiedCount >= ADDENDUM_UNVERIFIED_PER_ACTION_MAX &&
-          `Only the first ${ADDENDUM_UNVERIFIED_PER_ACTION_MAX} are shown, later ones are left out.`}
-      </div>
-    </div>
-  )}
-
-  {activeItems.length === 0 ? (
+  {timeline.verifiedItems.length === 0 ? (
     <div class="card ga-addendums__empty">
-      {bucket === 'verified' && timeline.unverifiedCount > 0 ? (
-        <p style="margin:0;color:var(--muted);">
-          No verified addendums have been published yet.{' '}
-          <a href={unverifiedHref}>
-            View {timeline.unverifiedCount} unverified {timeline.unverifiedCount === 1 ? 'submission' : 'submissions'}
-          </a>
-        </p>
-      ) : bucket === 'unverified' ? (
-        <p style="margin:0;color:var(--muted);">
-          No unverified submissions recorded for this governance action.
-        </p>
-      ) : (
-        <p style="margin:0;color:var(--muted);">
-          No addendums have been published for this governance action yet.
-        </p>
-      )}
+      <p style="margin:0;color:var(--muted);">
+        No addendums have been published for this governance action yet.
+      </p>
     </div>
   ) : (
     <div class="ga-addendums__list">
-      {activeItems.map((item) => (
+      {timeline.verifiedItems.map((item) => (
         <AddendumCard item={item} network={network} />
       ))}
     </div>
+  )}
+
+  {unverified.length > 0 && (
+    <details class="ga-addendums__unverified">
+      <summary>
+        {timeline.unverifiedCount} unverified {timeline.unverifiedCount === 1 ? 'submission' : 'submissions'} not signed by the authors
+      </summary>
+      <div class="ga-addendums__unverified-body">
+        <p class="ga-addendums__unverified-note">
+          Anyone can attach a document to any governance action on chain. These were not signed by the authors of this action, so they say nothing about the proposal. Treat them with caution.{' '}
+          {timeline.unverifiedCount >= ADDENDUM_UNVERIFIED_PER_ACTION_MAX &&
+            `Only the first ${ADDENDUM_UNVERIFIED_PER_ACTION_MAX} are shown, later ones are left out.`}
+        </p>
+        <div class="ga-addendums__list">
+          {unverified.map((item) => (
+            <AddendumCard item={item} network={network} />
+          ))}
+        </div>
+      </div>
+    </details>
   )}
 
   <details
@@ -144,66 +109,6 @@ const unverifiedHref = `/t/${slug}/?tab=addendums&bucket=unverified`;
     color: var(--muted);
     line-height: 1.5;
   }
-  .ga-addendums__buckets {
-    display: inline-flex;
-    align-self: flex-start;
-    border: 1px solid var(--border);
-    border-radius: 0.625rem;
-    overflow: hidden;
-    background: var(--surface);
-  }
-  .ga-addendums__bucket {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    min-block-size: 40px;
-    padding: 0.45rem 0.9rem;
-    font-size: 0.85rem;
-    font-weight: 600;
-    text-decoration: none;
-    color: var(--muted);
-    border-right: 1px solid var(--border);
-    transition: background-color 0.12s ease, color 0.12s ease;
-  }
-  .ga-addendums__bucket:last-child {
-    border-right: none;
-  }
-  .ga-addendums__bucket:hover {
-    background: var(--surface-2, var(--bg));
-    color: var(--fg);
-  }
-  .ga-addendums__bucket:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
-  }
-  .ga-addendums__bucket.is-active {
-    background: var(--accent);
-    color: var(--on-accent, #fff);
-  }
-  .ga-addendums__bucket.is-active::after {
-    content: "";
-    position: absolute;
-    inset: auto 0 0;
-    border-block-end: 2px solid currentColor;
-  }
-  @media (pointer: coarse) {
-    .ga-addendums__bucket {
-      min-block-size: 44px;
-    }
-  }
-  .ga-addendums__bucket-count {
-    font-variant-numeric: tabular-nums;
-    font-size: 0.75rem;
-    font-weight: 700;
-    padding: 0.05rem 0.42rem;
-    border-radius: 999px;
-    background: color-mix(in srgb, currentColor 14%, transparent);
-  }
-  .ga-addendums__bucket-count--warn {
-    color: var(--c-cc, #c2410c);
-    background: color-mix(in srgb, var(--c-cc, #c2410c) 14%, var(--bg));
-  }
   .ga-addendums__empty {
     padding: 1.25rem;
   }
@@ -211,6 +116,22 @@ const unverifiedHref = `/t/${slug}/?tab=addendums&bucket=unverified`;
     display: flex;
     flex-direction: column;
     gap: 0.875rem;
+  }
+  .ga-addendums__unverified > summary {
+    cursor: pointer;
+    font-size: 0.8125rem;
+    color: var(--muted);
+  }
+  .ga-addendums__unverified-body {
+    margin-top: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  .ga-addendums__unverified-note {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--muted);
   }
   .ga-addendums__publish {
     padding: 1rem 1.25rem;

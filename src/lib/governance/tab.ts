@@ -24,9 +24,3 @@ export function parseGaTab(
   return GA_TABS.some(t => t.id === param) ? (param as GaTabId) : 'overview';
 }
 
-export type AddendumsBucket = 'verified' | 'unverified';
-
-/** Resolves the active bucket on ?tab=addendums; defaults to 'verified'. */
-export function parseAddendumsBucket(param: string | null | undefined): AddendumsBucket {
-  return param === 'unverified' ? 'unverified' : 'verified';
-}
