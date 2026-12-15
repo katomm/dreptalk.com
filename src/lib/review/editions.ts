@@ -31,6 +31,11 @@ export function editionSlug(e: Edition): string {
   return slugFor(e.data.epochFrom, e.data.epochTo);
 }
 
+/** Id of an edition's card on the review index, the target of its jump link. */
+export function editionAnchor(e: Edition): string {
+  return `no-${e.data.edition}`;
+}
+
 const DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 /** "17 Aug 2026 to 1 Sept 2026": the window's first boundary and the boundary that closes it. */

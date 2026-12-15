@@ -3,7 +3,7 @@
 // real miniflare D1 binding with all migrations applied.
 import { describe, it, expect } from 'vitest';
 import { env } from 'cloudflare:test';
-import { getDrepById, getDrepsByIds, listIndexableDrepIds, listDreps, upsertDrep, deactivateDreps, listDrepsForConcentration, listDrepsNeedingAvatar, setDrepImageStored, markDrepImageFetchFailed, clearOrphanedImageStore, listReferencedImageHashes, findStoredHashForAvatarUrl } from './dreps.js';
+import { getDrepById, getDrepsByIds, listIndexableDrepIds, listDreps, upsertDrep, deactivateDreps, listDrepsForConcentration, listDrepsNeedingAvatar, setDrepImageStored, markDrepImageFetchFailed, clearOrphanedImageStore, listReferencedImageHashes, findStoredHashForAvatarUrl, listNewestDreps } from './dreps.js';
 import { createTopic } from './forum.js';
 import { bindCountingDb } from './__tests__/bindCountingDb.js';
 import { SPECIAL_DREP_IDS } from '../dreps/special.js';
@@ -636,5 +636,28 @@ describe('upsertDrep rowid stability', () => {
       .bind('"test" "drep"')
       .all();
     expect(oldName.results).toHaveLength(0);
+  });
+});
+
+describe('listNewestDreps', () => {
+  async function seed(drepId: string, status: string, registeredAt: number | null): Promise<void> {
+    await env.DB.prepare(
+      `INSERT INTO dreps (drep_id, status, active, registered_at, last_synced_at, created_at)
+       VALUES (?, ?, 1, ?, 0, 0)`,
+    )
+      .bind(drepId, status, registeredAt)
+      .run();
+  }
+
+  it('lists still-registered DReps newest first and skips retired, undated and pseudo ones', async () => {
+    await seed('drep_new_old', 'registered', 1_000);
+    await seed('drep_new_mid', 'registered', 2_000);
+    await seed('drep_new_top', 'registered', 3_000);
+    await seed('drep_new_retired', 'retired', 4_000);
+    await seed('drep_new_undated', 'registered', null);
+    await seed(SPECIAL_DREP_IDS[0], 'registered', 5_000);
+
+    const ids = (await listNewestDreps(env.DB, 2)).map((d) => d.drepId);
+    expect(ids).toEqual(['drep_new_top', 'drep_new_mid']);
   });
 });

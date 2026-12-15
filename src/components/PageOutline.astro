@@ -9,14 +9,16 @@ export type OutlineHeading = Pick<MarkdownHeading, 'slug' | 'text'>;
 
 interface Props {
   headings: readonly OutlineHeading[];
+  /** Label over the list, also its accessible name. */
+  title?: string;
 }
-const { headings } = Astro.props;
+const { headings, title = 'On this page' } = Astro.props;
 ---
 
 {
   headings.length > 0 && (
-    <nav class="page-outline" aria-label="On this page">
-      <p class="page-outline__title">On this page</p>
+    <nav class="page-outline" aria-label={title}>
+      <p class="page-outline__title">{title}</p>
       <ol class="page-outline__list">
         {headings.map((h) => (
           <li>
@@ -50,11 +52,23 @@ const { headings } = Astro.props;
       if (i === shown) return;
       shown = i;
       const id = i >= 0 ? targets[i].id : null;
+      let cur: HTMLAnchorElement | undefined;
       for (const a of links) {
         const on = a.hash === `#${id}`;
         a.classList.toggle('is-current', on);
-        if (on) a.setAttribute('aria-current', 'location');
-        else a.removeAttribute('aria-current');
+        if (on) {
+          a.setAttribute('aria-current', 'location');
+          cur = a;
+        } else a.removeAttribute('aria-current');
+      }
+      // When the outline's wrapper scrolls on its own (a long list in a
+      // sticky rail), keep the marked link inside it without moving the page.
+      const box = cur?.closest('.page-outline')?.parentElement;
+      if (cur && box && box.scrollHeight > box.clientHeight) {
+        const top = cur.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+        if (top < box.scrollTop || top + cur.offsetHeight > box.scrollTop + box.clientHeight) {
+          box.scrollTop = top - box.clientHeight / 2;
+        }
       }
     };
     let queued = false;
