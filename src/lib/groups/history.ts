@@ -7,7 +7,8 @@ import { describeHistory, type GroupChanges, type HistoryKind, type Names, noCha
 import { type ScriptView, withoutResigned } from './view.js';
 
 export interface HistoryInput {
-  events: Array<{ txHash: string; eventIndex: number; tag: string; subject: Credential | null; blockHeight: number }>;
+  /** `rejected` marks a remove of a request never approved. */
+  events: Array<{ txHash: string; eventIndex: number; tag: string; subject: Credential | null; blockHeight: number; rejected?: boolean }>;
   /** Oldest first, the version before the oldest event's included when there is one. */
   versions: Array<{
     txHash: string;
@@ -111,7 +112,7 @@ export function historyEntries(
           c.leaves.push(e.subject);
           break;
         case 'remove':
-          c.removals.push(e.subject);
+          (e.rejected ? c.rejections : c.removals).push(e.subject);
           break;
         case 'resign':
           c.resigned = resignedKey(before, after);
