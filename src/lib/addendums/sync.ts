@@ -115,10 +115,13 @@ export async function resolveActionAuthorSet(
     return out;
   }
 
+  // CIP-0185: O comes only from original metadata whose raw bytes match the
+  // on-chain anchor hash, so no reserialization tolerance here.
   let docResult = await fetchAnchorDoc(action.anchorUrl, action.anchorHash, {
     db: deps.db,
     gateway: deps.gateway ?? null,
     fetchImpl: deps.fetcher,
+    strictHash: true,
   });
 
   // Also check gov_action_metadata by exact anchorHash in case DRepTalk pinned
@@ -126,7 +129,7 @@ export async function resolveActionAuthorSet(
   if (docResult.status !== 'ok' && docResult.status !== 'hash-mismatch') {
     const localBody = await getGovActionMetadataBody(deps.db, action.anchorHash.toLowerCase());
     if (localBody !== null) {
-      docResult = verifyAnchorDoc(new TextEncoder().encode(localBody), action.anchorHash);
+      docResult = verifyAnchorDoc(new TextEncoder().encode(localBody), action.anchorHash, { strictHash: true });
     }
   }
 
@@ -159,6 +162,9 @@ export async function resolveActionAuthorSet(
     try {
       const { bodyHashHex } = await canonicalizeCip100Body(doc, { safe: false });
       const verified = await verifyCip100Witnesses(doc.authors, bodyHashHex);
+      // More authors than we check would leave keys out of O and make updates
+      // look complete too early, so such a document keeps its authors unknown.
+      if (verified.truncated) throw new Error('original metadata lists more authors than are checked');
       authorKeys = verified.validSigners.map(s => ({
         pubKeyHex: s.pubKeyHex,
         name: s.name,
@@ -231,7 +237,7 @@ export interface SyncAddendumsResult {
 async function discoverAnchors(
   input: SyncAddendumsInput,
   budget: Allowance,
-): Promise<{ healthy: boolean; anchorsDiscovered: number }> {
+): Promise<{ healthy: boolean; caughtUp: boolean; anchorsDiscovered: number }> {
   const tip = await input.koios.tip();
   const safeTargetHeight = Math.max(0, tip.block_no - ADDENDUM_DEPTH);
   const state = await getAddendumSyncState(input.db);
@@ -254,7 +260,7 @@ async function discoverAnchors(
         scanCursorHeight = Math.max(-1, firstBlock.height - 1);
       } else {
         // Chain hasn't reached floorSlot yet (or no block after it); keep -1 so next run re-checks.
-        return { healthy: true, anchorsDiscovered: 0 };
+        return { healthy: true, caughtUp: true, anchorsDiscovered: 0 };
       }
     }
   }
@@ -384,7 +390,7 @@ async function discoverAnchors(
     });
   }
 
-  return { healthy: true, anchorsDiscovered };
+  return { healthy: true, caughtUp: reachedSafeTip, anchorsDiscovered };
 }
 
 /**
@@ -398,19 +404,22 @@ export async function syncAddendums(input: SyncAddendumsInput): Promise<SyncAdde
   const budget = input.budget ?? UNLIMITED;
 
   let healthy = false;
+  let caughtUp = false;
   let anchorsDiscovered = 0;
   try {
     const discovery = await discoverAnchors(input, budget);
     healthy = discovery.healthy;
+    caughtUp = discovery.caughtUp;
     anchorsDiscovered = discovery.anchorsDiscovered;
   } catch (err) {
     console.error('[addendums] anchor discovery failed', err);
     healthy = false;
   }
 
-  // Hosted documents no anchor ever referenced go only after a clean discovery,
-  // so an anchor that was merely not seen yet never costs a document its hosting.
-  if (healthy && input.cleanupHostedDocs && budget.covers(1)) {
+  // Hosted documents no anchor ever referenced go only after a clean discovery
+  // that reached the safe tip, so an anchor that was merely not seen yet never
+  // costs a document its hosting.
+  if (healthy && caughtUp && input.cleanupHostedDocs && budget.covers(1)) {
     try {
       const gc = await gcAddendumDocs(input.db, input.now);
       if (gc.deleted > 0) console.log(`[addendums] hosted documents deleted=${gc.deleted}`);

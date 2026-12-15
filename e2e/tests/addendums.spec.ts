@@ -164,7 +164,7 @@ test.describe('proposer publishing', () => {
     await page.goto(`/t/${HOSTED_SLUG}/?tab=addendums`);
     await waitForHydration(page);
 
-    await expect(page.getByText('Signed with the wallet that receives the deposit back')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/its authors are unknown/)).toBeVisible({ timeout: 15_000 });
     await page.getByLabel('Type of addendum').selectOption('Narrowing');
     await page.getByPlaceholder('Explain what you clarify').fill('The budget is reduced to **50k ada**.');
     await page.getByRole('button', { name: 'Preview addendum' }).click();

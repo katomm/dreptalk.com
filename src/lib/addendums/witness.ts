@@ -66,15 +66,20 @@ export async function verifyCip100Witnesses(
   validSigners: VerifiedDocumentSigner[];
   invalidCount: number;
   totalCount: number;
+  /** True when entries beyond ADDENDUM_MAX_WITNESSES were not checked. */
+  truncated: boolean;
 }> {
   const bodyHashBytes = parseBodyHashBytes(bodyHashHex);
   if (!bodyHashBytes || !Array.isArray(authorsRaw)) {
-    return { validSigners: [], invalidCount: 0, totalCount: 0 };
+    return { validSigners: [], invalidCount: 0, totalCount: 0, truncated: false };
   }
 
   const entries = authorsRaw.slice(0, ADDENDUM_MAX_WITNESSES);
+  const truncated = authorsRaw.length > entries.length;
   const byPubKey = new Map<string, VerifiedDocumentSigner>();
-  let invalidCount = 0;
+  // Unchecked entries count as invalid: a witness nobody verified must never
+  // let a document pass as signed only by the keys that were checked.
+  let invalidCount = authorsRaw.length - entries.length;
 
   for (const entry of entries) {
     if (!isRecord(entry)) {
@@ -124,7 +129,8 @@ export async function verifyCip100Witnesses(
         signatureHex: sigHexRaw,
         publicKey: pubKey,
         expectedPayloadBytes: bodyHashBytes,
-        allowHashed: true,
+        // CIP-0108 witnesses come from CIP-30 signData, which never hashes the payload.
+        allowHashed: false,
       });
       ok = res.ok;
     }
@@ -146,7 +152,8 @@ export async function verifyCip100Witnesses(
   return {
     validSigners: [...byPubKey.values()],
     invalidCount,
-    totalCount: entries.length,
+    totalCount: authorsRaw.length,
+    truncated,
   };
 }
 

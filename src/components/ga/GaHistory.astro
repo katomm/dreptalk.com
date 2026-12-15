@@ -84,8 +84,10 @@ if (!noData) {
   for (const a of verifiedAddendums) {
     const type = a.updateType ?? 'Addendum';
     const isWithdrawal = type === 'Withdrawal';
+    // CIP-0185: a deposit-account update must never be described as coming from an author.
+    const by = a.verificationStatus === 'deposit-account' ? 'the deposit return account' : 'the authors';
     milestones.push({
-      label: `${isWithdrawal ? 'Withdrawn by the authors' : `${type} published by the authors`}${a.sequenceNumber != null ? ` (#${a.sequenceNumber})` : ''}`,
+      label: `${isWithdrawal ? `Withdrawn by ${by}` : `${type} published by ${by}`}${a.sequenceNumber != null ? ` (#${a.sequenceNumber})` : ''}`,
       epoch: epochFromUnix(a.firstBlockTime, netCfg),
       epochLabel: `Epoch ${epochFromUnix(a.firstBlockTime, netCfg)} (${formatEpochDate(a.firstBlockTime)})`,
       badgeLabel: null,

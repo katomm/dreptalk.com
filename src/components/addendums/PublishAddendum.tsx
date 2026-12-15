@@ -231,11 +231,21 @@ function AuthorshipNote({ ctx }: { ctx: AddendumPublishContext }) {
       </p>
     );
   }
+  if (ctx.fallbackEligible && ctx.authorSetStatus === 'verified') {
+    return (
+      <p style={{ margin: 0 }}>
+        The proposal has no signing authors. Signed with the wallet that receives the deposit back,
+        your addendum is shown as signed by the deposit return account. It is not shown as an author
+        statement.
+      </p>
+    );
+  }
   if (ctx.fallbackEligible) {
     return (
       <p style={{ margin: 0 }}>
-        The proposal names no signing authors. Signed with the wallet that receives the deposit back,
-        your addendum is shown as coming from the proposer.
+        The original proposal document could not be verified, so its authors are unknown. Signed with
+        the wallet that receives the deposit back, your addendum is shown with a warning that the
+        authors are unknown.
       </p>
     );
   }
@@ -1133,7 +1143,7 @@ export default function PublishAddendum({
                     placeholder="e.g. 1"
                     style={inputStyle}
                   />
-                  <span style={helpStyle}>Only takes effect when all original authors sign.</span>
+                  <span style={helpStyle}>An addendum signed by all authors can only be replaced by one that all authors sign.</span>
                 </div>
               </div>
 

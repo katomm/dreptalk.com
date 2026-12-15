@@ -1,6 +1,7 @@
 ---
 import AddendumCard from '@/components/addendums/AddendumCard.astro';
 import PublishAddendum from '@/components/addendums/PublishAddendum.js';
+import { ADDENDUM_UNVERIFIED_PER_ACTION_MAX } from '@/lib/addendums/constants.js';
 import type { AddendumTimelineView } from '@/lib/addendums/types.js';
 import type { CardanoNetwork } from '@/lib/config/network.js';
 import type { AddendumsBucket } from '@/lib/governance/tab.js';
@@ -72,7 +73,9 @@ const unverifiedHref = `/t/${slug}/?tab=addendums&bucket=unverified`;
   {bucket === 'unverified' && activeItems.length > 0 && (
     <div class="callout callout--warning" role="note">
       <div class="callout__body" style="font-size:0.875rem;">
-        Unverified submissions did not pass original author verification. Treat them with caution.
+        Unverified submissions did not pass original author verification. Treat them with caution.{' '}
+        {timeline.unverifiedCount >= ADDENDUM_UNVERIFIED_PER_ACTION_MAX &&
+          `Only the first ${ADDENDUM_UNVERIFIED_PER_ACTION_MAX} are shown, later ones are left out.`}
       </div>
     </div>
   )}

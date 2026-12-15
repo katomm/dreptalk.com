@@ -32,6 +32,10 @@ function readStringOrNull(v: unknown): string | null {
   return typeof u === 'string' ? u : null;
 }
 
+function isPositiveInteger(v: unknown): boolean {
+  return typeof v === 'number' && Number.isSafeInteger(v) && v >= 1;
+}
+
 function readIntOrNull(v: unknown): number | null {
   const u = jsonLdValue(v);
   if (typeof u === 'number' && Number.isSafeInteger(u) && u >= 1) return u;
@@ -182,6 +186,25 @@ export function extractAddendumBody(
 
   const sequenceNumber = readIntOrNull(body.sequenceNumber);
   const supersedes = readIntOrNull(body.supersedes);
+
+  // Schema checks of the CIP-0185 common schema. A document that fails them is
+  // still shown, but evaluate never treats it as verified.
+  const schemaProblems: string[] = [];
+  if (jsonLdValue(root.hashAlgorithm) !== 'blake2b-256') schemaProblems.push('hashAlgorithm must be "blake2b-256"');
+  if (!isPositiveInteger(jsonLdValue(body.sequenceNumber))) schemaProblems.push('sequenceNumber must be a positive integer');
+  if (body.supersedes !== undefined && !isPositiveInteger(jsonLdValue(body.supersedes))) {
+    schemaProblems.push('supersedes must be a positive integer');
+  }
+  if (!rawUpdateType) schemaProblems.push('updateType is missing');
+  if (typeof jsonLdValue(body.updateContext) !== 'string' || !String(jsonLdValue(body.updateContext)).trim()) {
+    schemaProblems.push('updateContext is missing');
+  }
+  if (schemaProblems.length > 0) {
+    extractWarnings.push({
+      code: 'invalid-document',
+      message: `Document does not follow the CIP-0185 schema: ${schemaProblems.join(', ')}.`,
+    });
+  }
 
   const rawContext = sanitizeExternalMultiline(
     readStringOrNull(body.updateContext) ?? '',
