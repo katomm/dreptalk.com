@@ -11,6 +11,7 @@ import type {
   AddendumTimelineView,
   AddendumVerificationStatus,
   AddendumWarning,
+  AddendumWarningCode,
   AnchorUriStatus,
   StoredAddendum,
   VerifiedAuthorKey,
@@ -57,6 +58,13 @@ function pubKeyHashHex(pubKeyHex: string): string | null {
     return null;
   }
 }
+
+const STRUCTURAL_WARNING_CODES: ReadonlySet<AddendumWarningCode> = new Set([
+  'context-array-conflict',
+  'unmapped-body-fields',
+  'unexpected-doc-type',
+  'invalid-document',
+]);
 
 /**
  * Classifies an addendum's authorship & integrity status according to CIP-0185:
@@ -114,6 +122,20 @@ export function classifyAddendumAuthorship(input: AuthorshipEvalInput): Authorsh
   if (!input.actionMatch) {
     return {
       verificationStatus: 'action-mismatch',
+      signedOriginalCount: 0,
+      originalAuthorCount:
+        input.authorSet?.status === 'verified' ? input.authorSet.authorKeys.length : null,
+      matchedAuthors: [],
+      warnings: dedupeWarnings(warnings),
+    };
+  }
+
+  // A document whose structure the signatures may not fully cover (unmapped
+  // body fields, an @context array, a wrong @type or a schema violation) is
+  // shown with its warnings but never as verified (CIP-0185 Context and schema).
+  if (warnings.some(w => STRUCTURAL_WARNING_CODES.has(w.code))) {
+    return {
+      verificationStatus: 'unverified',
       signedOriginalCount: 0,
       originalAuthorCount:
         input.authorSet?.status === 'verified' ? input.authorSet.authorKeys.length : null,

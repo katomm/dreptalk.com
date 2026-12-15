@@ -93,6 +93,7 @@ export type AddendumWarningCode =
   | 'invalid-supersede'
   | 'unrecognized-update-type'
   | 'unexpected-doc-type'
+  | 'invalid-document'
   | 'late-update';
 
 export interface AddendumWarning {

@@ -124,6 +124,23 @@ describe('classifyAddendumAuthorship (CIP-0185 rules & negative cases 1-7)', () 
     expect(res.verificationStatus).toBe('action-mismatch');
   });
 
+  it('never verifies a document with structure the signatures may not cover', () => {
+    for (const code of ['unmapped-body-fields', 'context-array-conflict', 'unexpected-doc-type', 'invalid-document'] as const) {
+      const res = classifyAddendumAuthorship({
+        fetchStatus: 'ok',
+        actionMatch: true,
+        validSigners: [signer(PUB_A), signer(PUB_B)],
+        invalidWitnessCount: 0,
+        totalWitnessCount: 2,
+        authorSet: makeAuthorSet(),
+        returnAddress: RETURN_KEY_ADDR,
+        extraWarnings: [{ code, message: 'problem' }],
+      });
+      expect(res.verificationStatus).toBe('unverified');
+      expect(res.warnings.map(w => w.code)).toContain(code);
+    }
+  });
+
   it('marks invalid witness (Neg #4) and missing witness (Neg #5) unverified', () => {
     const invalid = classifyAddendumAuthorship({
       fetchStatus: 'ok',

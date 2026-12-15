@@ -35,6 +35,14 @@ describe('CIP-0185 witness verification', () => {
     expect(bad.invalidCount).toBe(1);
   });
 
+  it('counts witnesses beyond the checked limit as invalid instead of ignoring them', async () => {
+    const many = Array.from({ length: 51 }, () => structuredClone(FIXTURE_JSON.authors[0]));
+    const res = await verifyCip100Witnesses(many, FIXTURE_BODY_HASH);
+    expect(res.truncated).toBe(true);
+    expect(res.totalCount).toBe(51);
+    expect(res.invalidCount).toBe(1);
+  });
+
   it('verifies CIP-0008 COSE_Sign1 witnesses (reward and enterprise keys) and rejects network/payload mismatch', async () => {
     const bodyHashHex = 'cd'.repeat(32);
     const reward = await buildTestCose({
