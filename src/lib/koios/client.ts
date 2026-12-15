@@ -484,17 +484,26 @@ const metalabelTxRowSchema = z.object({
   tx_hash: z.string(),
   block_hash: z.string(),
   block_height: z.number(),
+  absolute_slot: z.number().optional(),
+  tx_timestamp: z.number().nullable().optional(),
 });
 export type MetalabelTxRow = z.infer<typeof metalabelTxRowSchema>;
 
 const txCborRowSchema = z.object({ tx_hash: z.string(), cbor: z.string() });
 export type TxCborRow = z.infer<typeof txCborRowSchema>;
 
+const txMetadataRowSchema = z.object({
+  tx_hash: z.string(),
+  metadata: z.record(z.string(), z.unknown()).nullable(),
+});
+export type TxMetadataRow = z.infer<typeof txMetadataRowSchema>;
+
 const txPositionRowSchema = z.object({
   tx_hash: z.string(),
   block_hash: z.string(),
   block_height: z.number(),
   tx_block_index: z.number(),
+  absolute_slot: z.number().optional(),
   // Unix seconds of the block. Optional so an answer without it still gives the position.
   tx_timestamp: z.number().nullable().optional(),
 });
@@ -1264,6 +1273,11 @@ export function createKoiosClient(opts: KoiosClientOptions) {
     // Raw tx CBOR per hash, TX_INFO_MAX per POST with 413 halving. Empty input short-circuits.
     async txCborBatch(txHashes: string[]): Promise<TxCborRow[]> {
       return postHashChunks('/tx_cbor', {}, txCborRowSchema, txHashes);
+    },
+
+    // JSON tx metadata per hash via /tx_metadata, chunked with 413 halving. Empty input short-circuits.
+    async txMetadataBatch(txHashes: string[]): Promise<TxMetadataRow[]> {
+      return postHashChunks('/tx_metadata', {}, txMetadataRowSchema, txHashes);
     },
 
     // Block hash, height, index within the block and block time per tx: tx_info with every

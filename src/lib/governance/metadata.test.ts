@@ -884,4 +884,15 @@ describe('fetchAnchorDoc with a dedicated gateway', () => {
       'https://dedicated.mypinata.cloud/ipfs/QmCid',
     ]);
   });
+
+  it('enforces exact raw-byte hashes when strictHash is true', async () => {
+    const servedMinified = jsonOf(doc);
+    const prettyHash = hashOf(JSON.stringify(doc, null, 2));
+    const res = await fetchAnchorDoc('https://example.com/m.json', prettyHash, {
+      strictHash: true,
+      fetchImpl: async () => resp(servedMinified),
+    });
+    expect(res.status).toBe('hash-mismatch');
+    expect(res.doc).toBeNull();
+  });
 });

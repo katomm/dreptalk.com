@@ -34,7 +34,7 @@ function govCtx(
     meter: opts.meter ?? { used: () => 0 },
     heavy,
     tessera: opts.tessera ? ({} as GovernanceSyncContext['tessera']) : null,
-    state: { mirrorHealthy: false },
+    state: { mirrorHealthy: false, addendumsHealthy: false },
     pinGc: opts.pinGc
       ? { groupId: 'grp', jwt: 'jwt', otherNetworkKoios: { anchoredHashes: async () => new Set<string>() } }
       : null,
@@ -133,6 +133,13 @@ describe('governancePhases', () => {
     expect(activePhaseNames(governancePhases, govCtx(false))).not.toContain('surveys');
     expect(activePhaseNames(governancePhases, govCtx(true))).not.toContain('surveys');
     expect(activePhaseNames(governancePhases, govCtx(false, { tessera: true }))).toContain('surveys');
+  });
+
+  it('runs CIP-0185 addendums only on enabled networks and before pin-gc', () => {
+    expect(activePhaseNames(governancePhases, govCtx(false, { network: 'preprod' }))).toContain('addendums');
+    expect(activePhaseNames(governancePhases, govCtx(true, { network: 'mainnet' }))).not.toContain('addendums');
+    const preprodHeavy = activePhaseNames(governancePhases, govCtx(true, { network: 'preprod', pinGc: true }));
+    expectBefore(preprodHeavy, 'addendums', 'pin-gc');
   });
 
   it('runs the pin collector only on a heavy tick with a group and token configured', () => {

@@ -40,6 +40,7 @@ import {
   releasePinDeleting,
   disownPin,
   deleteGovActionMetadata,
+  type GovActionMetadataKind,
 } from '../db/govActionMetadata.js';
 import type { PinataFileRemover } from './pinata.js';
 
@@ -65,6 +66,10 @@ export interface CollectPinsInput {
   now: number;
   limit: number;
   graceSeconds?: number;
+  /** Document kinds to leave untouched this run (e.g. when addendums sync was unhealthy). */
+  excludeKinds?: readonly GovActionMetadataKind[];
+  /** True on networks where CIP-0185 addendums run, see CollectableOpts. */
+  protectAddendumAnchors?: boolean;
 }
 
 export interface CollectPinsResult {
@@ -103,6 +108,8 @@ export async function collectUnreferencedPins(input: CollectPinsInput): Promise<
     graceCutoff,
     staleClaimCutoff,
     limit: input.limit,
+    excludeKinds: input.excludeKinds,
+    protectAddendumAnchors: input.protectAddendumAnchors,
   });
   let deleted = 0;
   let failed = 0;
