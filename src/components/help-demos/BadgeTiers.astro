@@ -1,0 +1,30 @@
+---
+// Help demo: one count-based badge in its three tiers plus a hidden badge,
+// rendered with the real badge tile and artwork.
+import HelpDemo from './HelpDemo.astro';
+import BadgeTile from '@/components/BadgeTile.astro';
+import { BADGES, badgeImagePath, MYSTERY_BADGE_IMAGE } from '../../../config/badges.js';
+
+const ID = 'active-voice';
+const badge = BADGES.find((b) => b.id === ID);
+if (!badge) throw new Error(`help demo: badge ${ID} missing from config`);
+const tiers = [1, 2, 3] as const;
+---
+
+<HelpDemo label="Example: the Active Voice badge in bronze, silver and gold, and a hidden badge shown as ???">
+  <div class="bt">
+    {tiers.map((t) => <BadgeTile name={badge.name} image={badgeImagePath(ID, t)} tier={t} size={72} />)}
+    <BadgeTile name="???" image={MYSTERY_BADGE_IMAGE} earned={false} size={72} description="Hidden until earned" />
+  </div>
+</HelpDemo>
+
+<style>
+  .bt {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem 0.75rem;
+  }
+  @media (max-width: 480px) {
+    .bt { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>

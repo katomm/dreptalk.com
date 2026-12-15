@@ -160,3 +160,35 @@ describe('canEditTitle', () => {
     expect(canEditTitle(stamped, { id: 'u2', roles: ['co-proposer'] }, true)).toBe(false);
   });
 });
+
+describe('draft invite authors', () => {
+  const topic = { author_id: 'u1', source: 'user', locked: false, proposer_grant_id: null as string | null };
+  const member = { id: 'u1', roles: ['member', 'draft-author'] };
+
+  it('canEditTitle with inviteAuthor on an unstamped topic', () => {
+    expect(canEditTitle(topic, member, false, true)).toBe(true);
+    expect(canEditTitle(topic, member, false, false)).toBe(false);
+    expect(canEditTitle({ ...topic, locked: true }, member, false, true)).toBe(false);
+  });
+
+  it('canEditTitle with inviteAuthor on a stamped topic follows the grant only', () => {
+    const stamped = { ...topic, proposer_grant_id: 'g1' };
+    expect(canEditTitle(stamped, member, false, true)).toBe(false);
+    expect(canEditTitle(stamped, member, true, true)).toBe(true);
+  });
+
+  it('postViewerContext inviteAuthor edits own unstamped posts only', () => {
+    const own = { author_id: 'u1', hidden: false, proposer_grant_id: null };
+    expect(postViewerContext(own, member, false, false, true).canEdit).toBe(true);
+    expect(postViewerContext(own, member, false, false, false).canEdit).toBe(false);
+    expect(postViewerContext({ ...own, proposer_grant_id: 'g1' }, member, false, false, true).canEdit).toBe(false);
+    expect(postViewerContext({ ...own, author_id: 'u2' }, member, false, false, true).canEdit).toBe(false);
+  });
+
+  it('postViewerContext inviteAuthor does not grant flag or reactions', () => {
+    const other = { author_id: 'u2', hidden: false, proposer_grant_id: null };
+    const c = postViewerContext(other, member, false, false, true);
+    expect(c.canFlag).toBe(false);
+    expect(c.reactions).toBe('readonly');
+  });
+});

@@ -352,6 +352,18 @@ describe('getPendingCounts', () => {
     expect(counts.total).toBe(3);
   });
 
+  it('counts vote replies under the reply preference', async () => {
+    await seedNotificationRow({ recipientId: 'alice', type: 'vote_reply', actorId: 'x', topicId: 't1', postId: 'p1', createdAt: 200 });
+    await seedNotificationRow({ recipientId: 'alice', type: 'reply', actorId: 'x', topicId: 't1', postId: 'p2', createdAt: 300 });
+
+    const on = await getPendingCounts(db(), row(), allEnabled, OPEN);
+    expect(on.replies).toBe(2);
+    expect(on.total).toBe(2);
+    const off = await getPendingCounts(db(), row(), { ...allEnabled, reply: false }, OPEN);
+    expect(off.replies).toBe(0);
+    expect(off.total).toBe(0);
+  });
+
   it('zeroes a term whose pref is off', async () => {
     await seedNotificationRow({ recipientId: 'alice', type: 'reply', actorId: 'x', topicId: 't1', postId: 'p1', createdAt: 200 });
     await seedNotificationRow({ recipientId: 'alice', type: 'mention', actorId: 'x', topicId: 't1', postId: 'p2', createdAt: 300 });

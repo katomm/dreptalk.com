@@ -4,7 +4,7 @@ description: "A tour of a Cardano governance action page on DRepTalk: the Overvi
 cardLabel: "Reading a governance action"
 category: "Understanding governance"
 order: 1
-updated: 2026-11-30
+updated: 2026-12-08
 faqs:
   - q: "Who can post in a governance action's discussion?"
     a: "Anyone can read. Posting needs a sign-in with an on-chain governance role, and delegators can only read."
@@ -62,6 +62,10 @@ The sidebar next to the content answers the status questions:
   the threshold as a marker on the bar and a Met or Not met verdict. Where a
   stake breakdown is available, an "excluded" line under the bar expands to
   a full-stake breakdown of what the tally counts and what it leaves out.
+  While an action is open and a body is Not met, a line under its row says
+  whether the remaining votes can still reach the threshold. When DReps
+  can still carry it, the DRep row links to **Path to pass** on the Votes tab: the fewest DReps whose Yes
+  would get the action over the line, largest first.
   Not every body votes on every action: [Governance action
   types](/help/governance-action-types/) lists who votes on what.
 - **Proposer** and **Authors.** Who submitted the action and who signed its
@@ -71,7 +75,7 @@ The sidebar next to the content answers the status questions:
   discussed before submission.
 - **References.** The links from the proposal document.
 
-<img class="shot" src="/help/shots/ga-voting-info.webp" alt="The voting information card: one row per voting body with the yes share of the counted stake, a threshold marker on the bar, a Met or Not met verdict, and an expander for the excluded stake" width="320" height="502" loading="lazy" />
+<img class="shot" src="/help/shots/ga-voting-info.webp" alt="The voting information card on an open treasury withdrawal: one row per voting body with the yes share, a threshold marker on the bar, a Not met verdict, the excluded stake, and a line saying the action is only reachable if DReps who voted No switch, with a link to the 12 DReps who would have to switch" width="300" height="610" loading="lazy" />
 
 ## Discussion
 
@@ -120,6 +124,10 @@ rationale DRepTalk could not read shows **Rationale unavailable**. Above
 the list, a short concentration strip reads how few voters cast half of the
 voted power, the largest voter's share, the combined top 5, and how many of
 the largest voters together held as much power as the threshold required.
+While the action is open and the DRep threshold is not met, a collapsed
+**Path to pass** box above the list names the fewest DReps whose Yes, a first
+vote or a switch, would reach the threshold, at today's voting power. It
+stays hidden early on, while more power is still open than has voted.
 
 Two markers are worth knowing:
 

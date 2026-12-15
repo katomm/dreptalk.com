@@ -2,6 +2,7 @@
 // No I/O, no side effects; all functions are deterministic and testable.
 
 import { formatAda as adaFull, formatAdaCompact as adaCompact } from '../format/ada.js';
+import { escapeHtml } from '../html/escape.js';
 
 /** Canonical origin for the site, used as fallback when Astro.site is not configured. */
 export const SITE_ORIGIN = 'https://dreptalk.com';
@@ -100,9 +101,84 @@ function decodeEntities(s: string): string {
  * rationale full-text index and (via excerptFromHtml) for meta descriptions.
  */
 export function htmlToText(html: string): string {
-  return decodeEntities(html.replace(/<[^>]+>/g, ' '))
+  return decodeEntities(html.replace(INLINE_TAG_RE, '').replace(/<[^>]+>/g, ' '))
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+/**
+ * Inline (phrasing) tags. Removed without a space when text is taken from HTML,
+ * so "<a>2032</a>." reads "2032." and not "2032 .". Every other tag separates
+ * words and becomes a space.
+ */
+const INLINE_TAGS = 'a|em|strong|b|i|u|s|del|code|span|mark|sub|sup';
+const INLINE_TAG_RE = new RegExp(`</?(?:${INLINE_TAGS})\\b[^>]*>`, 'gi');
+const INLINE_TAG_NAME_RE = new RegExp(`^</?(${INLINE_TAGS})\\b`, 'i');
+
+/**
+ * Excerpt of sanitized HTML that keeps inline markup (links, emphasis, code) and
+ * flattens blocks into one run of text, cut like excerptFromHtml: same text, same
+ * word boundary, "..." when cut. Tags still open at the cut are closed, and an
+ * inline tag left without text is dropped. Input must be sanitized HTML (the
+ * stored rationale and post bodies), the output is safe to set as innerHTML.
+ */
+export function excerptHtmlFromHtml(html: string, maxLen = 155): string {
+  const fullText = htmlToText(html);
+  const clipped = clipExcerpt(fullText, maxLen);
+  const truncated = clipped !== fullText;
+  // Text characters (code points) to keep, the "..." suffix excluded.
+  let budget = Array.from(truncated ? clipped.slice(0, -3) : clipped).length;
+
+  let out = '';
+  // Open inline tags: [name, opening tag, written yet]. An opening tag is written
+  // only once text follows it, so a cut never leaves an empty link behind.
+  const open: Array<[string, string, boolean]> = [];
+  let pendingSpace = false;
+  let started = false;
+  for (const token of html.match(/<[^>]*>|[^<]+/g) ?? []) {
+    if (budget <= 0) break;
+    if (token.startsWith('<')) {
+      const inline = INLINE_TAG_NAME_RE.exec(token);
+      if (!inline) {
+        pendingSpace = started;
+        continue;
+      }
+      const name = inline[1].toLowerCase();
+      if (token.startsWith('</')) {
+        const at = open.map((t) => t[0]).lastIndexOf(name);
+        if (at === -1) continue;
+        // Close the matched tag and anything left open inside it.
+        for (const [n, , written] of open.splice(at).reverse()) if (written) out += `</${n}>`;
+      } else {
+        open.push([name, token, false]);
+      }
+      continue;
+    }
+    const decoded = decodeEntities(token).replace(/\s+/g, ' ');
+    if (decoded.startsWith(' ')) pendingSpace = started;
+    const text = decoded.trim();
+    if (!text) continue;
+    const chars = Array.from((pendingSpace ? ' ' : '') + text);
+    const take = chars.slice(0, budget).join('');
+    budget -= Math.min(chars.length, budget);
+    // Whitespace before any later text, kept from this token's trailing space.
+    const trailing = decoded.endsWith(' ');
+    if (take.trim()) {
+      // A space belongs before the tags that open the next run of text.
+      if (take.startsWith(' ')) out += ' ';
+      for (const t of open) {
+        if (!t[2]) {
+          out += t[1];
+          t[2] = true;
+        }
+      }
+      out += escapeHtml(take.trimStart());
+      started = true;
+    }
+    pendingSpace = trailing && started;
+  }
+  for (const [n, , written] of open.reverse()) if (written) out += `</${n}>`;
+  return truncated ? `${out.trimEnd()}...` : out;
 }
 
 /**

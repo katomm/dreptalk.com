@@ -13,6 +13,8 @@ It also means these values are **cached, not live**: each one is shown with an
 explicit "as of" time, and we never claim it is live. Forum posts themselves
 are never delayed. Here is how often each thing updates.
 
+## Refresh times
+
 | Data | Refresh | Notes |
 |------|---------|-------|
 | Forum posts and topics | Immediate | Real forum activity is not delayed. Signed-out visitors may see a page up to a minute old, and for ten minutes after that a cached copy is served while a fresh one renders. |

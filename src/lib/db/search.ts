@@ -529,6 +529,32 @@ export async function searchDrepsPage(db: D1Database, match: string, page: numbe
   return { hits, total: countOf(countRes) };
 }
 
+/** A registered key DRep found by name, one that could sign as a group founder or admin. */
+export interface SignableDrepHit {
+  drepId: string;
+  name: string;
+  imageHash: string | null;
+}
+
+/**
+ * Registered key DReps with a name matching `match`, best first. Script and retired DReps cannot
+ * sign, so they are left out in the query itself and never take one of the `limit` rows.
+ */
+export async function searchSignableDreps(db: D1Database, match: string, limit: number): Promise<SignableDrepHit[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT d.drep_id, d.name, d.image_content_hash
+       FROM dreps_fts
+       JOIN dreps d ON d.rowid = dreps_fts.rowid
+       WHERE dreps_fts MATCH ?1 AND d.has_script = 0 AND d.status = 'registered' AND d.name IS NOT NULL
+       ORDER BY bm25(dreps_fts, 5.0, 1.0)
+       LIMIT ?2`,
+    )
+    .bind(match, limit)
+    .all<{ drep_id: string; name: string; image_content_hash: string | null }>();
+  return results.map((d) => ({ drepId: d.drep_id, name: d.name, imageHash: d.image_content_hash }));
+}
+
 // Forum = discussion topics matched by title OR by a visible post, ranked by
 // best bm25 across both. Governance-synced topics belong to the Governance
 // scope, so they are excluded here, mirroring how searchAll routes GA-linked

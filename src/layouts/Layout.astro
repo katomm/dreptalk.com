@@ -194,7 +194,10 @@ const groupActive = (group: NavGroup) => group.items.some((item) => isActive(ite
           followed the page's `wide` prop, the logo and nav links would shift
           sideways on every navigation between list and detail pages. */}
       <div class="site-header__inner container container--wide">
-        <a class="brand" href="/" aria-label="DRepTalk home">
+        {/* Signed in, the header logo opens the personal start page (/home/),
+            which is where every login lands. The footer logo keeps pointing
+            at the public landing page so it stays one click away. */}
+        <a class="brand" href={sessionUser ? '/home/' : '/'} aria-label={sessionUser ? 'Your DRepTalk home' : 'DRepTalk home'}>
           <LogoMark style="height:38px;width:38px;color:var(--muted)" hat={logoHat} />
           <span class="brand__word">DRep<span class="grad-text">Talk</span></span>
         </a>
@@ -666,8 +669,10 @@ const groupActive = (group: NavGroup) => group.items.some((item) => isActive(ite
         top: 0;
         z-index: 50;
         background: color-mix(in srgb, var(--bg) 82%, transparent);
-        backdrop-filter: saturate(180%) blur(12px);
+        /* Prefixed first: the CSS minifier treats both as one property and
+           keeps only the last, so the unprefixed one must come last. */
         -webkit-backdrop-filter: saturate(180%) blur(12px);
+        backdrop-filter: saturate(180%) blur(12px);
         border-bottom: 1px solid var(--border);
         /* In the installed standalone app the header can sit under the device
            status bar / notch; the inset is 0 in a normal browser tab. */

@@ -2,13 +2,13 @@
 // One activity feed surface, shared by the homepage (compact: header + view-all
 // link + rows) and /discussions (full: header + type tabs + rows + pagination +
 // footer). Pure presentation; the page resolves events and passes them in.
-import type { ActivityEvent } from '@/lib/forum/activityFeed.js';
-import { ACTIVITY_TABS, type ActivityFilter } from '@/lib/forum/activityFeed.js';
+import { ACTIVITY_TABS, type ActivityFilter, type FeedEvent, isGroupEvent } from '@/lib/forum/activityFeed.js';
 import ActivityRow from '@/components/ActivityRow.astro';
+import GroupActivityRow from '@/components/GroupActivityRow.astro';
 import Pager from '@/components/Pager.astro';
 
 interface Props {
-  events: ActivityEvent[];
+  events: FeedEvent[];
   now: number;
   title: string;
   subtitle: string;
@@ -50,7 +50,9 @@ const { events, now, title, subtitle, viewAllHref, tabs, pagination, footer, var
     <p class="af-empty">No recent activity yet.</p>
   ) : (
     <div class="af-list">
-      {events.map((e) => <ActivityRow event={e} now={now} variant={variant} />)}
+      {events.map((e) =>
+        isGroupEvent(e) ? <GroupActivityRow event={e} now={now} variant={variant} /> : <ActivityRow event={e} now={now} variant={variant} />,
+      )}
     </div>
   )}
 

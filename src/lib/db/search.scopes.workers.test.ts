@@ -4,7 +4,7 @@
 // test controls exactly the columns the queries read).
 import { describe, it, expect } from 'vitest';
 import { env } from 'cloudflare:test';
-import { countScopes, searchForumPage, searchGovernancePage, searchDrepsPage, PAGE_SIZE } from './search.js';
+import { countScopes, searchForumPage, searchGovernancePage, searchDrepsPage, searchSignableDreps, PAGE_SIZE } from './search.js';
 import { upsertDrep } from './dreps.js';
 
 const db = () => env.DB;
@@ -172,6 +172,15 @@ describe('searchDrepsPage', () => {
     const res = await searchDrepsPage(db(), 'tau*', 1);
     expect(res.total).toBe(1);
     expect(res.hits[0].name).toBe('Tau Delegate');
+  });
+});
+
+describe('searchSignableDreps', () => {
+  it('finds registered key DReps only', async () => {
+    await upsertDrep(db(), drepArgs({ drepId: 'drep1key', name: 'Sigma Key', imageContentHash: 'f'.repeat(64) }));
+    await upsertDrep(db(), drepArgs({ drepId: 'drep1script', name: 'Sigma Script', hasScript: true }));
+    await upsertDrep(db(), drepArgs({ drepId: 'drep1retired', name: 'Sigma Retired', status: 'retired' }));
+    expect(await searchSignableDreps(db(), 'sigma*', 5)).toEqual([{ drepId: 'drep1key', name: 'Sigma Key', imageHash: 'f'.repeat(64) }]);
   });
 });
 

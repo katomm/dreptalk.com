@@ -424,6 +424,44 @@ export async function revokeSessionForUser(
 }
 
 /**
+ * Takes one derived role off every live session of a user, for example after
+ * the draft invite behind 'draft-author' was revoked. A session left without a
+ * role becomes 'member'. The record keeps its own idle and lifetime limits.
+ * Writes nothing for a session that does not hold the role.
+ *
+ * @param kv - The SESSIONS KV namespace.
+ * @param userId - The user whose sessions are updated.
+ * @param role - The role to remove.
+ * @param opts.now - Override for current Unix time in seconds.
+ */
+export async function dropRoleFromUserSessions(
+  kv: KVNamespace,
+  userId: string,
+  role: string,
+  opts?: { now?: number },
+): Promise<void> {
+  const now = Math.floor(opts?.now ?? Date.now() / 1000);
+  const hashes = await readHashIndex(kv, userId);
+  await Promise.all(
+    hashes.map(async (hash) => {
+      const raw = await kv.get(sessKey(hash));
+      if (raw === null) return;
+      let record: SessionRecord;
+      try {
+        record = JSON.parse(raw) as SessionRecord;
+      } catch {
+        return;
+      }
+      if (record.userId !== userId || !record.roles.includes(role)) return;
+      const rest = record.roles.filter((r) => r !== role);
+      record.roles = rest.length > 0 ? rest : ['member'];
+      const ttl = Math.max(60, Math.min(record.lastSeen + SESSION_TTL_SEC - now, lifetimeEndsAt(record) - now));
+      await kv.put(sessKey(hash), JSON.stringify(record), { expirationTtl: ttl });
+    }),
+  );
+}
+
+/**
  * Revokes all sessions for a user by reading their index and deleting every
  * session record, then removing the index itself. Records are deleted blind,
  * without reading them first.

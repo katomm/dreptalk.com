@@ -12,6 +12,8 @@ The labels differ by action type: enactable actions can be ratified and enacted,
 info actions only signal and never enact. All values are synced on a schedule, and the
 tallies show an "as of" time (see [data freshness](/help/data-freshness/)).
 
+<div data-demo="status-lifecycle"></div>
+
 ## While we are catching up
 
 Our own sync state, not on-chain.

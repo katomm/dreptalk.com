@@ -56,3 +56,14 @@ export async function notifyMentions(
     })),
   );
 }
+
+/**
+ * Tells a voter that the action's proposer team replied to their vote. The
+ * caller has already left out a voter without an account and the actor.
+ */
+export async function notifyVoteReply(
+  db: D1Database,
+  args: { recipientId: string; topicId: string; postId: string; actorId: string },
+): Promise<void> {
+  await insertNotifications(db, [{ ...args, type: 'vote_reply' as const }]);
+}

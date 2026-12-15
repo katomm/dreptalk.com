@@ -14,6 +14,7 @@ import {
 } from './metadata.js';
 import { blake2b256 } from '../crypto/blake.js';
 import { bytesToHex } from '../crypto/hex.js';
+import { INFO_MOTIVATION_MAX, INFO_RATIONALE_MAX } from './infoActionLimits.js';
 
 const doc = {
   '@context': {},
@@ -453,13 +454,33 @@ describe('fetchAnchorMetadata', () => {
     expect(res.metadata?.rationaleHtml).toContain(tail);
   });
 
+  it('reads back a DRepTalk InfoAction at the full submit caps without truncating', async () => {
+    // Motivation and rationale at their submit maximum merge to CIP108_BODY_MAX,
+    // which the read cap must cover, or our own proposals would read back cut.
+    const tail = 'END_OF_RATIONALE';
+    const rationale = `${'r'.repeat(INFO_RATIONALE_MAX - tail.length)}${tail}`;
+    const doc = {
+      '@context': {},
+      hashAlgorithm: 'blake2b-256',
+      body: { title: 'T', abstract: 'A', motivation: 'm'.repeat(INFO_MOTIVATION_MAX), rationale },
+    };
+    const json = jsonOf(doc);
+    const res = await fetchAnchorMetadata('https://example.com/max.json', hashOf(json), {
+      fetchImpl: async () => resp(json),
+    });
+    expect(res.status).toBe('ok');
+    const html = res.metadata?.rationaleHtml ?? '';
+    expect(html).toContain(tail);
+    expect(html.toLowerCase()).not.toContain('truncated');
+  });
+
   it('appends a truncation notice with anchor link when the body exceeds the cap', async () => {
-    // A pathological outlier (>100k chars) is capped, but the reader is told and
+    // A pathological outlier (past the cap) is capped, but the reader is told and
     // pointed at the on-chain anchor for the full document.
     const hugeDoc = {
       '@context': {},
       hashAlgorithm: 'blake2b-256',
-      body: { title: 'T', abstract: 'A', rationale: 'z'.repeat(150_000) },
+      body: { title: 'T', abstract: 'A', rationale: 'z'.repeat(200_000) },
     };
     const json = jsonOf(hugeDoc);
     const res = await fetchAnchorMetadata('ipfs://QmHugeCid/meta.json', hashOf(json), {

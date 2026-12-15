@@ -477,6 +477,8 @@ export interface HistoryEvent {
   blockHeight: number;
   /** Unix seconds of the block, null while the tx has no stored time. */
   blockTime: number | null;
+  /** A remove that rejected a request, one never approved. */
+  rejected: boolean;
 }
 
 /** A version of a group: the transaction that made it, its policies, its profile anchor hash and the resigned keys per role. */
@@ -511,6 +513,7 @@ export async function groupHistory(
     subject: r.subject === null ? null : credFromKey(credKeyFromCol(r.subject)),
     blockHeight: Number(r.at_h),
     blockTime: optNum(r.block_time),
+    rejected: Number(r.rejected) === 1,
   }));
   const versions = (ver.results ?? [])
     .map((r) => ({

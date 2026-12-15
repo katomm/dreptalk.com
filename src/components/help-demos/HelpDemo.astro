@@ -1,0 +1,51 @@
+---
+// Frame for a live component example inside a help guide. The content is
+// inert (no focus, no clicks), so the label carries the text alternative.
+interface Props {
+  /** Describes what the example shows, read in place of the inert content. */
+  label: string;
+  caption?: string;
+  /** Draw a panel around the example. Off for components that bring their own card. */
+  panel?: boolean;
+}
+
+const { label, caption, panel = true } = Astro.props;
+---
+
+<figure class="help-demo" aria-label={label}>
+  <span class="help-demo__tag" aria-hidden="true">Example</span>
+  <div class:list={['help-demo__body', { 'help-demo__body--panel': panel }]} inert>
+    <slot />
+  </div>
+  {caption && <figcaption class="help-demo__caption">{caption}</figcaption>}
+</figure>
+
+<style>
+  .help-demo {
+    margin: 1.25rem 0 1.5rem;
+    color: var(--fg);
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  .help-demo__tag {
+    display: inline-block;
+    margin-bottom: 0.4rem;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .help-demo__body--panel {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.1rem 1.25rem;
+  }
+  /* A card that brings its own top margin sits flush under the tag. */
+  .help-demo__body > :global(:first-child) { margin-top: 0; }
+  .help-demo__caption {
+    margin-top: 0.5rem;
+    font-size: 0.8125rem;
+    color: var(--muted);
+  }
+</style>

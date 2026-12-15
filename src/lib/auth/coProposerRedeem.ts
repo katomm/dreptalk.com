@@ -11,32 +11,21 @@
 // that supplied a grantId directly (bypassing the code) could otherwise probe
 // or race redemption of a grant it was never handed the invite link for;
 // possession of the link is what gates redemption, not knowledge of the id.
-import { consumeNonceForDomain, issueNonce } from './nonce.js';
-import { verifyCip8 } from './cose.js';
-import { checkRewardAddressHeader } from './handlers.js';
-import { coProposerRoles } from './roles.js';
+import { issueNonce } from './nonce.js';
+import { rolesFromUser } from './roles.js';
+import { sessionGrantRoles } from './derivedRoles.js';
 import { governanceActionTitle } from '../governance/view.js';
-import { resolveDelegatorAccount } from './delegatorLogin.js';
 import { lookupInviteByCode, redeemGrant } from '../db/proposerGrants.js';
 import { createSession, buildSessionCookie } from './session.js';
 import { sessionDeviceLabel } from './deviceLabel.js';
 import { sessionActivityHook } from './sessionActivity.js';
-import { isHex, sanitizeExternalText, MAX_PAYLOAD_LEN, MAX_KEY_HEX_LEN, MAX_SIG_HEX_LEN } from '../validation/input.js';
+import { isValidCode, verifyInviteSignature, type InviteRedeemBody, type InviteSignatureDeps } from './inviteSignature.js';
 import type { CardanoNetwork } from '../config/network.js';
 // Re-exported from a client-safe module so the redeem island can import the
 // limit without dragging this server-only module into the client bundle.
 import { MAX_CO_PROPOSER_NAME } from './coProposerLimits.js';
 
 export { MAX_CO_PROPOSER_NAME };
-
-// Invite codes are randomToken() output (32 raw bytes as base64url, ~43
-// chars); the cap is generous headroom, not a tight fit to the real length.
-const MAX_CODE_LEN = 64;
-const CODE_RE = /^[A-Za-z0-9_-]+$/;
-
-function isValidCode(code: unknown): code is string {
-  return typeof code === 'string' && code.length > 0 && code.length <= MAX_CODE_LEN && CODE_RE.test(code);
-}
 
 export interface RedeemInviteView {
   proposerStakeAddr: string;
@@ -117,13 +106,7 @@ export async function handleRedeemChallenge(input: RedeemChallengeInput): Promis
 // Redeem handler
 // ---------------------------------------------------------------------------
 
-export interface RedeemGrantBody {
-  code: string;
-  payload: string;
-  signatureHex: string;
-  keyHex: string;
-  displayName: string;
-}
+export type RedeemGrantBody = InviteRedeemBody;
 
 export interface RedeemGrantInput {
   body: RedeemGrantBody;
@@ -136,15 +119,8 @@ export interface RedeemGrantInput {
   userAgent?: string | null;
 }
 
-/** Injected dependencies for handleRedeemGrant. All fields optional; defaults are the real implementations. */
-export interface RedeemGrantDeps {
-  consumeNonceForDomain?: (
-    db: D1Database,
-    payload: string,
-    expectedDomain: string,
-    opts?: { now?: number; maxAgeSec?: number },
-  ) => Promise<boolean>;
-}
+/** Injected dependencies for handleRedeemGrant. All fields optional, defaults are the real implementations. */
+export type RedeemGrantDeps = InviteSignatureDeps;
 
 export interface RedeemGrantResult {
   status: number;
@@ -178,75 +154,34 @@ export async function handleRedeemGrant(input: RedeemGrantInput, deps?: RedeemGr
 
 async function handleRedeemGrantInternal(input: RedeemGrantInput, deps?: RedeemGrantDeps): Promise<RedeemGrantResult> {
   const { body, db, sessionKv, network, now, secure } = input;
-  const consumeFn = deps?.consumeNonceForDomain ?? consumeNonceForDomain;
   const nowSec = Math.floor(now ?? Date.now() / 1000);
 
-  // Step 1: validate body shape/bounds before any nonce consumption or D1 lookup.
-  if (
-    !body ||
-    typeof body.code !== 'string' ||
-    !isValidCode(body.code) ||
-    typeof body.payload !== 'string' ||
-    body.payload.length > MAX_PAYLOAD_LEN ||
-    typeof body.signatureHex !== 'string' ||
-    !isHex(body.signatureHex, MAX_SIG_HEX_LEN) ||
-    typeof body.keyHex !== 'string' ||
-    !isHex(body.keyHex, MAX_KEY_HEX_LEN) ||
-    typeof body.displayName !== 'string'
-  ) {
-    return { status: 400, json: { ok: false, error: 'invalid request' } };
+  // Steps 1 to 5 (body, code lookup, nonce, CIP-8, reward address, account)
+  // live in verifyInviteSignature, shared with draft invite redemption.
+  const verified = await verifyInviteSignature(
+    {
+      body,
+      db,
+      network,
+      nowSec,
+      domain: grantRedeemDomain,
+      lookup: async (code) => {
+        const invite = await lookupInviteByCode(db, code, { now: nowSec });
+        return invite ? { inviteId: invite.grantId } : null;
+      },
+    },
+    deps,
+  );
+  if (!verified.ok) {
+    return { status: verified.status, json: { ok: false, error: verified.error } };
   }
-  // Bound the raw trimmed length before sanitizing, so an overlong name is
-  // rejected outright rather than silently truncated.
-  const trimmedName = body.displayName.trim();
-  if (trimmedName.length === 0 || trimmedName.length > MAX_CO_PROPOSER_NAME) {
-    return { status: 400, json: { ok: false, error: 'invalid request' } };
-  }
-  const displayName = sanitizeExternalText(trimmedName, MAX_CO_PROPOSER_NAME);
-  if (displayName.length === 0) {
-    return { status: 400, json: { ok: false, error: 'invalid request' } };
-  }
-
-  // Step 1b: resolve the code server-side. The caller never supplies a
-  // grantId directly; possession of the code is what proves it holds the link.
-  const invite = await lookupInviteByCode(db, body.code, { now: nowSec });
-  if (!invite) {
-    return { status: 410, json: { ok: false, error: 'invite unavailable' } };
-  }
-
-  // Step 2: single-use nonce, bound to this exact resolved grant.
-  const nonceValid = await consumeFn(db, body.payload, grantRedeemDomain(invite.grantId), { now: nowSec });
-  if (!nonceValid) {
-    return { status: 401, json: { ok: false, error: 'invalid or expired nonce' } };
-  }
-
-  // Step 3: verify the CIP-8 signature over the exact nonce payload.
-  const verifyResult = await verifyCip8({
-    signatureHex: body.signatureHex,
-    keyHex: body.keyHex,
-    expectedPayload: body.payload,
-  });
-  if (!verifyResult.ok || !verifyResult.pubKey || !verifyResult.addressBytes) {
-    return { status: 401, json: { ok: false, error: 'signature verification failed' } };
-  }
-
-  // Step 4: reward-address header + network check, the same rule the
-  // proposer/delegator login path applies to this exact kind of signature.
-  const check = checkRewardAddressHeader(verifyResult.addressBytes, verifyResult.pubKey, network);
-  if (!check.ok) {
-    return { status: 401, json: { ok: false, error: check.error } };
-  }
-  const stakeAddr = check.stakeAddr;
-
-  // Step 5: account routing, identical to delegator login: reuse an existing
-  // account that already owns this stake address, else create a member row.
-  const user = await resolveDelegatorAccount(db, stakeAddr, nowSec);
+  const { user, stakeAddr, displayName } = verified;
 
   // Step 6: atomic claim. The D1 partial unique index (one active mandate per
   // co stake key) and the proposer_stake_addr <> co_stake_addr guard are the
   // real enforcement; redeemGrant just reports which case applied.
   const res = await redeemGrant(db, {
-    grantId: invite.grantId,
+    grantId: verified.inviteId,
     coUserId: user.id,
     coStakeAddr: stakeAddr,
     displayName,
@@ -262,10 +197,10 @@ async function handleRedeemGrantInternal(input: RedeemGrantInput, deps?: RedeemG
     return { status: 410, json: { ok: false, error: 'invite unavailable' } };
   }
 
-  // Step 7: the account's own roles plus co-proposer. The grant was just
-  // claimed for this user, so no further lookup is needed. proposer only comes
-  // from the user row itself.
-  const roles = coProposerRoles(user, null);
+  // Step 7: the account's own roles plus the derived ones. The grant was just
+  // claimed, so co-proposer is always among them, and a draft invite holder
+  // keeps draft-author. proposer only comes from the user row itself.
+  const roles = await sessionGrantRoles(db, user.id, rolesFromUser(user, null), nowSec);
 
   // Step 8: mint the session and return it. If this throws, the outer catch
   // reports 500. The grant claim above already committed, so it stays active

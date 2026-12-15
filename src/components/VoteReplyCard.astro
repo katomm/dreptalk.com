@@ -1,0 +1,98 @@
+---
+// The reference card at the top of a vote reply: the voter, their vote as the
+// Votes tab shows it, a two-line excerpt of the rationale and the links to read
+// it. Stale lines appear when the voter has since re-voted.
+import VoteBadge from '@/components/VoteBadge.astro';
+import { voteTone, TONE_COLORS } from '@/lib/governance/view.js';
+import type { VoteReplyCardView } from '@/lib/forum/voteReplyCard.js';
+
+interface Props {
+  card: VoteReplyCardView;
+}
+
+const { card } = Astro.props;
+const changedColor = card.voteChangedTo ? TONE_COLORS[voteTone(card.voteChangedTo)] : null;
+---
+
+<aside class="vrc">
+  <div class="vrc__head">
+    <span class="vrc__title">Replying to the vote of <strong>{card.name}</strong></span>
+    <VoteBadge vote={card.vote} compact />
+  </div>
+  {card.missing ? (
+    <p class="vrc__note">vote no longer available</p>
+  ) : (
+    <>
+      {card.excerpt && <p class="vrc__excerpt">{card.excerpt}</p>}
+      {card.voteChangedTo && (
+        <p class="vrc__note">
+          {card.name} has since changed their vote to <strong style={`color:${changedColor};`}>{card.voteChangedTo.toUpperCase()}</strong>.
+        </p>
+      )}
+      {card.rationaleUpdated && <p class="vrc__note">{card.name} has since updated their rationale.</p>}
+    </>
+  )}
+  {(card.readHref || card.crossPostHref) && (
+    <div class="vrc__links">
+      {card.crossPostHref && <a href={card.crossPostHref}>Also posted in this thread</a>}
+      {card.readHref && <a href={card.readHref}>Read rationale</a>}
+    </div>
+  )}
+</aside>
+
+<style>
+  .vrc {
+    margin: 0 0 0.875rem;
+    padding: 0.75rem 0.875rem;
+    border: 1px solid var(--border);
+    border-radius: 0.375rem;
+    background: color-mix(in srgb, var(--accent) 4%, var(--surface));
+    font-size: 0.8125rem;
+  }
+  .vrc__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  .vrc__title {
+    color: var(--muted);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .vrc__title strong {
+    color: var(--fg);
+    font-weight: 600;
+  }
+  .vrc__excerpt {
+    margin: 0.5rem 0 0;
+    padding-left: 0.625rem;
+    border-left: 2px solid var(--border);
+    color: var(--fg);
+    font-style: italic;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
+  .vrc__note {
+    margin: 0.5rem 0 0;
+    color: var(--muted);
+    font-style: italic;
+  }
+  .vrc__links {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    margin-top: 0.5rem;
+  }
+  .vrc__links a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+  .vrc__links a:hover {
+    text-decoration: underline;
+  }
+</style>

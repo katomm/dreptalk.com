@@ -307,19 +307,19 @@ const HeroCardTag = heroCard.href ? 'a' : 'div';
 // Hero feature rows: each is a small icon plus a title and supporting line.
 const heroFeatures = [
   {
-    title: 'Governance Actions are imported automatically',
-    body: 'Every on-chain action gets its own discussion space.',
+    title: 'Every governance action gets its own thread.',
+    body: 'Imported from chain with the live tally and every published vote rationale.',
     icon: 'auto',
   },
   {
     title: 'Public to read, signed to post.',
-    body: 'Anyone can follow along; DReps, SPOs, CC members, and proposers post by wallet signature.',
+    body: 'Anyone can follow along. DReps, SPOs, CC members and proposers post by wallet signature.',
     icon: 'shield',
   },
   {
-    title: 'Better discussion. Better decisions.',
-    body: 'Share perspectives, challenge ideas, and inform your vote.',
-    icon: 'spark',
+    title: 'Find and follow your DRep.',
+    body: 'Take the match quiz, check voting records and get alerts when your DRep votes.',
+    icon: 'user',
   },
 ];
 ---
@@ -351,8 +351,8 @@ const heroFeatures = [
               {f.icon === 'shield' && (
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="m9 12 2 2 4-4" /></svg>
               )}
-              {f.icon === 'spark' && (
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3" /><path d="M12 18v3" /><path d="M5.6 5.6l2.1 2.1" /><path d="M16.3 16.3l2.1 2.1" /><path d="M3 12h3" /><path d="M18 12h3" /><circle cx="12" cy="12" r="3.5" /></svg>
+              {f.icon === 'user' && (
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>
               )}
             </span>
             <span class="feature__text">

@@ -54,6 +54,8 @@ export function flattenMarkdown(md: string): string {
     .replace(/`[^`]*`/g, ' ') // inline code
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ') // images
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1') // links to their text
+    .replace(/<img\b[^>]*?\balt="([^"]*)"[^>]*>/gi, ' $1 ') // raw <img> shots keep their alt text
+    .replace(/<\/?[a-z][^>]*>/gi, ' ') // other raw HTML tags, such as help demo markers
     .replace(/^#{1,6}\s+/gm, '') // heading markers
     .replace(/^\s*\|?\s*:?-{3,}.*$/gm, ' ') // table separator rows
     .replace(/[*_>#|]/g, ' ') // emphasis, quote, table marks

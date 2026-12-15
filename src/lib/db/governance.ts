@@ -2,6 +2,7 @@
 // Parameterized D1 access for the governance_actions table.
 // All queries use .prepare().bind(); never string-concatenated SQL.
 
+import { OPENING_POST_MATCH } from './forum.js';
 import { sqlPlaceholders, chunked, D1_MAX_BINDS } from './sql.js';
 import { TERMINAL_STATUSES, OPEN_STATUSES } from '../governance/view.js';
 import type { GovSort, GovStatus } from '../governance/sort.js';
@@ -954,6 +955,33 @@ export async function getGovActionsWithStaleTopicTitle(db: D1Database, limit: nu
       .all<GovernanceActionRow>()
   ).results ?? [];
   return rows.map(rowToGovernanceAction);
+}
+
+/**
+ * Governance actions without an abstract that have a live thread, each with the
+ * stored Markdown of its opening post (null when the thread has none). Feeds the
+ * opening-post reconcile for actions whose anchor yielded no abstract.
+ */
+export async function getGovActionsWithoutAbstract(
+  db: D1Database,
+  limit: number,
+): Promise<{ action: GovernanceAction; openerMd: string | null }[]> {
+  const rows = (
+    await db
+      .prepare(
+        `SELECT ga.*,
+           (SELECT p.body_md FROM posts p
+             WHERE p.topic_id = t.id AND ${OPENING_POST_MATCH}
+             ORDER BY p.created_at ASC LIMIT 1) AS opener_md
+         FROM governance_actions ga
+         JOIN topics t ON t.id = ga.topic_id
+         WHERE t.source = 'governance' AND t.deleted = 0 AND ga.abstract IS NULL
+         LIMIT ?`,
+      )
+      .bind(limit)
+      .all<GovernanceActionRow & { opener_md: string | null }>()
+  ).results ?? [];
+  return rows.map((r) => ({ action: rowToGovernanceAction(r), openerMd: r.opener_md }));
 }
 
 /** The power fields the backfill sets: turnout sum plus per-option DRep/SPO buckets

@@ -1,0 +1,88 @@
+---
+// One activity feed line for a DRep group that was founded or dissolved: the group's image, its
+// linked name and the time. Matches the two layouts of ActivityRow, without the reply and
+// participant counts a group does not have.
+import type { GroupActivityEvent } from '@/lib/forum/activityFeed.js';
+import Avatar from '@/components/Avatar.astro';
+import { AVATAR_SIZE } from '@/lib/forum/avatarSizes.js';
+import { USERS_PATH } from '@/lib/forum/icons.js';
+import { formatRelativeTime } from '@/lib/forum/view.js';
+import { groupIdentSeedOf } from '@/lib/groups/ids.js';
+import { shortGroupId } from '@/lib/groups/view.js';
+
+interface Props {
+  event: GroupActivityEvent;
+  now: number;
+  variant?: 'default' | 'discussions';
+}
+
+const { event, now, variant = 'default' } = Astro.props;
+const { group } = event;
+const href = `/groups/${group.id}/`;
+const name = group.name ?? shortGroupId(group.id);
+const founded = event.kind === 'group_founded';
+const time = formatRelativeTime(event.createdAt, now);
+---
+
+<div class:list={['gact-row', { 'gact-row--wide': variant === 'discussions' }]}>
+  <Avatar seed={groupIdentSeedOf(group.id)} imageHash={group.imageHash} size={AVATAR_SIZE.rowLead} href={href} />
+  {variant === 'discussions' ? (
+    <div class="gact-body2">
+      <div class="gact-titlerow">
+        <svg class="gact-icon" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d={USERS_PATH} />
+        </svg>
+        <a class="gact-title2" href={href}>{name}</a>
+      </div>
+      <p class="gact-meta2">{founded ? 'New DRep group' : 'DRep group dissolved'}<span class="gact-dot" aria-hidden="true">&middot;</span>{time}</p>
+    </div>
+  ) : (
+    <Fragment>
+      <div class="gact-body">
+        {founded ? (
+          <Fragment>New DRep group: <a class="gact-link" href={href}>{name}</a></Fragment>
+        ) : (
+          <Fragment>DRep group <a class="gact-link" href={href}>{name}</a> was dissolved</Fragment>
+        )}
+      </div>
+      <span class="gact-time">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
+        {time}
+      </span>
+    </Fragment>
+  )}
+</div>
+
+<style>
+  /* Same box as an ActivityRow line, so group lines sit flush among the others. */
+  .gact-row {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+    padding: 0.875rem 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.9rem;
+    line-height: 1.55;
+  }
+  .gact-body { flex: 1; min-width: 0; color: var(--fg); }
+  .gact-link { font-weight: 500; text-decoration: none; color: var(--fg); }
+  .gact-link:hover { text-decoration: underline; }
+  .gact-time {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    color: var(--muted);
+    font-size: 0.8125rem;
+    white-space: nowrap;
+    padding-top: 0.1rem;
+  }
+  .gact-row--wide { align-items: center; gap: 1rem; }
+  .gact-body2 { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.2rem; }
+  .gact-titlerow { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
+  .gact-icon { flex-shrink: 0; color: var(--muted); }
+  .gact-title2 { font-weight: 600; font-size: 0.9375rem; color: var(--fg); text-decoration: none; }
+  .gact-title2:hover { text-decoration: underline; }
+  .gact-meta2 { margin: 0; color: var(--muted); font-size: 0.8125rem; }
+  .gact-dot { margin: 0 0.4rem; opacity: 0.6; }
+</style>

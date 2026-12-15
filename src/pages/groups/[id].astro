@@ -15,6 +15,7 @@ import PolicyKeyList from '@/components/groups/PolicyKeyList.astro';
 import NotFoundPage from '../404.astro';
 import { currentNetwork } from '@/lib/api/response';
 import { groupCardVersion } from '@/lib/og/groupCard.js';
+import { groupDescriptionHtml, groupDescriptionText } from '@/lib/groups/descriptionMarkdown.js';
 import { txExplorerUrl } from '@/lib/config/network.js';
 import {
   drepNamesForCredentials,
@@ -81,6 +82,9 @@ if (group) {
 }
 
 const profile = group?.profile?.status === 'ok' ? group.profile : null;
+// The description is Markdown: rendered on the page, plain text everywhere else.
+const descriptionHtml = profile?.description ? groupDescriptionHtml(profile.description) : null;
+const descriptionText = profile?.description ? groupDescriptionText(profile.description) || null : null;
 // Profile links are checked when stored, and again here so only web links render.
 const webLink = (u: string | null | undefined): string | null => (u && isHttpUrl(u) ? u : null);
 const website = webLink(profile?.website);
@@ -148,6 +152,7 @@ const HISTORY_ICON: Record<HistoryKind, string> = {
   approved: USER_CHECK_PATH,
   left: USER_MINUS_PATH,
   removed: USER_X_PATH,
+  rejected: USER_X_PATH,
   resign: USER_MINUS_PATH,
   policy: SHIELD_PATH,
   profile: PENCIL_PATH,
@@ -160,6 +165,7 @@ const HISTORY_KIND_LABEL: Record<HistoryKind, string> = {
   approved: 'Approved',
   left: 'Left',
   removed: 'Removed',
+  rejected: 'Request rejected',
   resign: 'Admin resigned',
   policy: 'Policy update',
   profile: 'Profile update',
@@ -221,7 +227,9 @@ const foundedText =
 // A control policy that no remaining admin can satisfy freezes the group. A script whose display
 // is cut at the depth limit cannot be judged and counts as not frozen.
 const controlScript = group ? scriptFromDisplayJson(displays.get(group.controlHash) ?? '') : null;
-const threshold = group ? thresholdTile(policyShape(control), group.resignedControl, controlScript !== null && controlFrozen(controlScript, group.resignedControl)) : null;
+// A dissolved group takes no further actions, so it has no admins and no threshold to meet.
+const dissolved = !!group && (group.status === 'dissolved' || group.closing);
+const threshold = group && !dissolved ? thresholdTile(policyShape(control), group.resignedControl, controlScript !== null && controlFrozen(controlScript, group.resignedControl)) : null;
 const statCards: VitalCard[] = group
   ? [
       {
@@ -253,7 +261,7 @@ const memberIdentity = (m: MemberRow): AuthorDescriptor => ({
   ...(m.state === 'closed' ? {} : { drepId: m.drepId, drepSlug: m.drepSlug }),
   imageHash: m.drepImage,
   identiconSeed: m.drepHex ?? m.drepId,
-  badges: m.drepHex && admins.has(m.drepHex.toLowerCase()) ? [m.state === 'closed' ? 'Still admin' : 'Admin'] : [],
+  badges: !dissolved && m.drepHex && admins.has(m.drepHex.toLowerCase()) ? [m.state === 'closed' ? 'Still admin' : 'Admin'] : [],
 });
 
 // The policies by role: the threshold and the admins, linked to their DRep profiles, and the keys
@@ -286,7 +294,7 @@ const organizationLd = group
       name: title,
       identifier: group.groupId,
       url: canonical,
-      ...(profile?.description ? { description: profile.description } : {}),
+      ...(descriptionText ? { description: descriptionText } : {}),
       ...(website ? { sameAs: [website] } : {}),
       ...(avatarHash ? { logo: `${siteOrigin}/api/avatar/${avatarHash}` } : {}),
     }
@@ -296,7 +304,7 @@ const ogImage = group
   ? `/og/group/${group.groupId}.png?v=${groupCardVersion({
       groupId: group.groupId,
       name: profile?.name ?? null,
-      description: profile?.description ?? null,
+      description: descriptionText,
       mode: group.mode,
       status: group.status,
       members: group.members,
@@ -306,7 +314,7 @@ const ogImage = group
     })}`
   : undefined;
 const metaLead = group ? `${title}, a DRep group with ${group.members} ${group.members === 1 ? 'member' : 'members'}. ${modeLabel(group.mode)}.` : '';
-const metaFull = profile?.description ? `${metaLead} ${profile.description}` : metaLead;
+const metaFull = descriptionText ? `${metaLead} ${descriptionText}` : metaLead;
 // Cut at a word near 300 characters, the full description stays on the page.
 const metaDescription = clipExcerpt(metaFull, 300);
 ---
@@ -361,7 +369,7 @@ const metaDescription = clipExcerpt(metaFull, 300);
     <div id="group-invite"></div>
 
     {group.profile && group.profile.status !== 'ok' && <p class="gr-note">Profile unavailable.</p>}
-    {profile?.description && <p class="gr-about">{profile.description}</p>}
+    {descriptionHtml && <div class="gr-about prose" set:html={descriptionHtml} />}
 
     <div class="drep-stats">
       {statCards.map((card) => <DrepStatCard card={card} />)}
@@ -429,7 +437,7 @@ const metaDescription = clipExcerpt(metaFull, 300);
     </div>
 
     <section class="ocd gr-ocd">
-      <h2 class="ocd__h">Policies</h2>
+      <h2 class="ocd__h">{dissolved ? 'Last policies before dissolution' : 'Policies'}</h2>
       <dl class="ocd__grid">
         {policyRoles.map((r) => (
           <div class="ocd__item">
@@ -521,7 +529,7 @@ const metaDescription = clipExcerpt(metaFull, 300);
   .gr-links li { display: inline-flex; align-items: center; gap: 0.45rem; }
   .gr-resigned { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); padding: 0.1rem 0.45rem; border-radius: 999px; background: color-mix(in srgb, var(--muted) 12%, transparent); margin-right: 0.25rem; }
   .gr-verified { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--c-pos); padding: 0.1rem 0.45rem; border-radius: 999px; background: color-mix(in srgb, var(--c-pos) 12%, transparent); }
-  .gr-about { margin: 0 0 1.5rem; max-width: 65ch; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .gr-about { margin: 0 0 1.5rem; max-width: 65ch; overflow-wrap: anywhere; }
   .gr-section { margin: 0 0 2rem; }
   .gr-section__head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
   .gr-section__head .gr-h { margin: 0; }
@@ -546,6 +554,7 @@ const metaDescription = clipExcerpt(metaFull, 300);
   .gr-ocd .ocd__dd + .ocd__dd { margin-top: 0.2rem; }
   .gr-ocd__foot { margin: 1rem 0 0; }
   /* The Manage section the island renders: one card, its parts split by a line. */
+  .gr-actions :global(.group-join-hint) { margin: 0 0 2rem; color: var(--muted); }
   .gr-actions :global(.group-manage) { margin: 0 0 2rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-2); box-shadow: var(--shadow); padding: 1.25rem 1.5rem; }
   .gr-actions :global(.group-manage__h) { font-size: 1.125rem; margin: 0 0 1rem; }
   .gr-actions :global(.group-manage__body) { display: flex; flex-direction: column; gap: 1.25rem; max-width: 44rem; }

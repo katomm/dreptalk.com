@@ -229,6 +229,12 @@ const columns: { key: 'up' | 'down'; title: string; items: Drep[] }[] = [
     }
   }
 
+  /* A grid item defaults to its content's min width, so a long name or power
+     line would widen the column past a phone screen. Let it shrink instead. */
+  .movers-col {
+    min-width: 0;
+  }
+
   .movers-col__title {
     display: flex;
     align-items: center;

@@ -24,7 +24,7 @@ vi.mock('@/lib/groups/groupTx.js', () => ({ buildGroupTx: (o: unknown) => buildG
 
 import GroupActions, { type GroupActionsProps, type GroupActionView } from './GroupActions.js';
 import { JOIN_PERMISSIONED_NOTE } from './groupUi.js';
-import { inviteLoginHref } from './inviteState.js';
+import { inviteLoginHref, joinLoginHref } from './inviteState.js';
 
 const key = (c: string) => c.repeat(56);
 const A = key('a');
@@ -475,6 +475,20 @@ describe('GroupActions building', () => {
     expect(post?.body).toMatchObject({ intent: { kind: 'group_join', group: GID, member: drep(C) }, unsignedTxCbor: '84aa', selected: [] });
   });
 
+  it('asks a sole signer to submit on the signing page when sending fails after signing', async () => {
+    show(view({ mode: 'open', admission: null, viewer: viewer(C) }), [
+      { url: /\/api\/groups\/actions$/, body: { id: 'j2' } },
+      { url: /\/witness$/, body: { accepted: [C], ignored: [], satisfied: true } },
+      { url: /\/submit$/, body: { error: 'service unavailable' }, status: 503 },
+    ]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Join' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Build and sign' }));
+    expect(await screen.findByText('One more step: submit the transaction')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open the signing page to submit' }).getAttribute('href')).toBe('/groups/sign/j2/');
+    expect(screen.queryByText(/other signers/)).toBeNull();
+    expect(submitTx).not.toHaveBeenCalled();
+  });
+
   it('shows the signing link when more than the initiator must sign', async () => {
     const both = policy([A, B], 2);
     show(
@@ -492,11 +506,52 @@ describe('GroupActions building', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Build and sign' }));
     expect(await screen.findByText(/\/groups\/sign\/a7\//)).toBeTruthy();
+    expect(screen.getByText('Next step: add your signature')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open the signing page to sign' }).getAttribute('href')).toBe('/groups/sign/a7/');
     expect(screen.queryByRole('button', { name: 'Build and sign' })).toBeNull();
     expect((screen.getByRole('checkbox', { name: 'Carol' }) as HTMLInputElement).checked).toBe(false);
     expect(signTx).not.toHaveBeenCalled();
     const post = calls.find((c) => c.url.endsWith('/api/groups/actions'));
     expect(post?.body).toMatchObject({ intent: { kind: 'group_approve', group: GID, joins: [CAROL_JOIN] }, selected: [A, B] });
+  });
+});
+
+describe('GroupActions join hint', () => {
+  const LINK = { name: 'Log in as a DRep to join' };
+
+  it('tells a signed out visitor that DReps can request to join', async () => {
+    show(view({ viewer: null, signedIn: false }));
+    expect(await screen.findByText(/DReps can request to join this group\./)).toBeTruthy();
+    expect(screen.getByRole('link', LINK).getAttribute('href')).toBe(joinLoginHref(GID));
+    expect(joinLoginHref(GID)).toBe(`/login/?next=${encodeURIComponent(`/groups/${GID}/`)}&role=drep`);
+  });
+
+  it('says DReps can join an open group', async () => {
+    show(view({ mode: 'open', viewer: null, signedIn: false }), [], { props: { mode: 'open' } });
+    expect(await screen.findByText(/DReps can join this group\./)).toBeTruthy();
+  });
+
+  it('shows no hint to a signed in visitor', async () => {
+    show(view({ viewer: null, signedIn: true, rows: [{ id: null, kind: 'group_create', status: 'submitted' }] }));
+    expect(await screen.findByText(/Founding: confirming/)).toBeTruthy();
+    expect(screen.queryByRole('link', LINK)).toBeNull();
+  });
+
+  it('shows no hint on a dissolved or closing group', async () => {
+    show(view({ status: 'dissolved', viewer: null, signedIn: false, rows: [{ id: null, kind: 'group_create', status: 'submitted' }] }));
+    expect(await screen.findByText(/Founding: confirming/)).toBeTruthy();
+    expect(screen.queryByRole('link', LINK)).toBeNull();
+    cleanup();
+    show(view({ viewer: null, signedIn: false, rows: [{ id: null, kind: 'group_create', status: 'submitted' }] }), [], { props: { pageStatus: 'dissolved' } });
+    expect(await screen.findByText(/Founding: confirming/)).toBeTruthy();
+    expect(screen.queryByRole('link', LINK)).toBeNull();
+  });
+
+  it('shows no hint when the state cannot be read', async () => {
+    show(view(), [], { stateStatus: 500 });
+    await waitFor(() => expect(calls.some((c) => c.url.endsWith('/state'))).toBe(true));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByRole('link', LINK)).toBeNull();
   });
 });
 
@@ -527,6 +582,7 @@ describe('GroupActions invite link', () => {
     invite();
     show(view({ viewer: null, signedIn: false }));
     await expectLoginBox();
+    expect(screen.queryByRole('link', { name: 'Log in as a DRep to join' })).toBeNull();
   });
 
   it('asks to log in when the state cannot be read', async () => {

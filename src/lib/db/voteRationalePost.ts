@@ -21,6 +21,7 @@
 // untouched on an in-place edit (so a re-vote does not churn the feed).
 
 import { activityInsert } from './activity.js';
+import { chunked, D1_MAX_BINDS, sqlPlaceholders } from './sql.js';
 
 export async function upsertVoteRationalePost(
   db: D1Database,
@@ -111,4 +112,27 @@ export async function removeVoteRationalePost(
     // Withdraw the feed event too; ref_post_id is unique to this cross-post.
     db.prepare(`DELETE FROM activity WHERE type = 'reply_created' AND ref_post_id = ?`).bind(existing.id),
   ]);
+}
+
+/**
+ * The live (deleted = 0) cross-post of each of these authors in the topic,
+ * keyed by author id. An author without one is missing from the map.
+ */
+export async function getLiveVoteRationalePostIds(
+  db: D1Database,
+  topicId: string,
+  authorIds: string[],
+): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  for (const ids of chunked([...new Set(authorIds)], D1_MAX_BINDS - 1)) {
+    const res = await db
+      .prepare(
+        `SELECT id, author_id FROM posts
+         WHERE topic_id = ? AND source = 'vote_rationale' AND deleted = 0 AND author_id IN (${sqlPlaceholders(ids)})`,
+      )
+      .bind(topicId, ...ids)
+      .all<{ id: string; author_id: string }>();
+    for (const r of res.results ?? []) out.set(r.author_id, r.id);
+  }
+  return out;
 }

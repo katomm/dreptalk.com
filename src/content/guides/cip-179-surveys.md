@@ -17,7 +17,7 @@ faqs:
     a: "Yes, while the survey is open. The new answer replaces the old one and costs another network fee."
   - q: "Can I answer after the closing epoch?"
     a: "No. Once the closing epoch has passed, the answer form is gone. A response that still arrives late, for example one confirmed after the deadline, is not counted, although the network fee is spent."
-updated: 2026-11-30
+updated: 2026-12-08
 ---
 
 [CIP-179](https://github.com/cardano-foundation/CIPs/tree/master/CIP-0179) puts
@@ -114,6 +114,11 @@ deliberately leaves weighting and aggregation out of scope, so whoever counts a
 survey picks a rule. A chart with no rule named would present one reading as if
 it were the reading, so every share on the card states the denominator it
 divides by, and this section names the rule.
+
+<img class="shot" src="/help/shots/survey-tally.webp" alt="The informational tally of a survey: for each option the share of DRep voting power answering, the power behind it and the number of responses, then a note on what the figures rest on and an opened list of the responses left out of the count" width="600" height="555" loading="lazy" />
+
+The tally above is from the [Minimum Fees survey](/t/minimum-fees-f4cac51f/), with
+the list of left-out responses opened.
 
 The rule is the generic one: the validity rules CIP-179 itself defines, and
 nothing beyond them. No survey-specific validity rules, no allow-lists, no

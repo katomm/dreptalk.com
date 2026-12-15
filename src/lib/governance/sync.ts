@@ -23,7 +23,15 @@ import {
 import { draftSlugsFromReferences } from './draftLink.js';
 import { resolveDraftTopic, buildDraftLinkStatements } from '../db/draftLinks.js';
 import { renderMarkdown } from '../markdown.js';
-import { createTopic, buildTopicPostedAtStatements, setGovTopicTitleAndBody, getAllTopicsByCategory } from '../db/forum.js';
+import { describeMissingAbstract } from './anchorState.js';
+import { resolveAnchorUrl } from './anchorUrl.js';
+import {
+  createTopic,
+  buildTopicPostedAtStatements,
+  setGovTopicTitleAndBody,
+  setGovOpeningPostBody,
+  getAllTopicsByCategory,
+} from '../db/forum.js';
 import { activityInsert, buildSetGovCreatedEventDate } from '../db/activity.js';
 import {
   getKnownActionIds,
@@ -33,6 +41,7 @@ import {
   updateActionMetadata,
   getGovTopicsForSubmittedAtBackfill,
   getGovActionsWithStaleTopicTitle,
+  getGovActionsWithoutAbstract,
   getAllGovernanceActions,
   batchUpdateTrendingScores,
   getActionIdsMissingOnchainPayload,
@@ -107,6 +116,9 @@ interface FirstPostFields {
   proposedEpoch: number | null;
   expiration: number | null;
   proposalId: string | null;
+  /** On-chain anchor URL and the stored read verdict, to explain a missing abstract. */
+  anchorUrl: string | null;
+  anchorStatus: string;
 }
 
 /**
@@ -118,7 +130,7 @@ function composeFirstPostMd(p: FirstPostFields, abstract: string | null, network
   const lines: string[] = [
     `**On-chain governance action** (${readableType(p.proposalType)}).`,
     '',
-    abstract || 'No abstract was provided in the action metadata.',
+    abstract || missingAbstractMd(p),
     '',
   ];
   if (p.returnAddress) lines.push(`- Proposer return address: \`${p.returnAddress}\``);
@@ -128,6 +140,18 @@ function composeFirstPostMd(p: FirstPostFields, abstract: string | null, network
   if (p.expiration != null) lines.push(`- Expires: epoch ${p.expiration}`);
   if (p.proposalId) lines.push('', `[View in explorer](${governanceActionUrl(network, p.proposalId)})`);
   return lines.join('\n');
+}
+
+/**
+ * The opening post's stand-in for a missing abstract: why it is missing, plus a
+ * link to the anchor document whenever a browser can open it, so a reader can
+ * look at an unverifiable document themselves without us vouching for it.
+ */
+function missingAbstractMd(p: FirstPostFields): string {
+  const message = describeMissingAbstract(p.anchorUrl, p.anchorStatus);
+  const href = p.anchorUrl && p.anchorStatus !== 'ok' ? resolveAnchorUrl(p.anchorUrl) : null;
+  // Percent-encode the characters that would end a Markdown link destination early.
+  return href ? `${message} [View the anchor document](${href.replace(/[()\s]/g, encodeURIComponent)}).` : message;
 }
 
 /**
@@ -204,6 +228,8 @@ function firstPostFieldsFromAction(ga: GovernanceAction): FirstPostFields {
     proposedEpoch: ga.submittedEpoch,
     expiration: ga.expiryEpoch,
     proposalId: ga.proposalId,
+    anchorUrl: ga.anchorUrl,
+    anchorStatus: ga.anchorStatus,
   };
 }
 
@@ -370,6 +396,8 @@ export async function syncGovernanceActions(deps: GovSyncDeps): Promise<SyncResu
             proposedEpoch: p.proposed_epoch ?? null,
             expiration: p.expiration ?? null,
             proposalId: p.proposal_id,
+            anchorUrl: p.meta_url ?? null,
+            anchorStatus: anchor.status,
           },
           meta?.abstract ?? null,
           network,
@@ -657,6 +685,28 @@ export async function backfillGovTopicTitles(deps: TopicTitleBackfillDeps): Prom
       bodyMd,
       bodyHtml: renderMarkdown(bodyMd),
     });
+    updated++;
+  }
+  return { scanned: candidates.length, updated };
+}
+
+/**
+ * Idempotent re-render of the opening post of every governance thread whose action has
+ * no abstract, so the stand-in line explains the current anchor verdict (missing
+ * document, failed hash check, dead anchor) instead of whatever wording was current
+ * when the thread opened. The set is tiny (an action almost always ships an abstract),
+ * the work is pure D1, and only a post whose stored Markdown differs is written, so a
+ * settled run writes nothing.
+ */
+export async function backfillGovOpenersWithoutAbstract(deps: TopicTitleBackfillDeps): Promise<TopicTitleBackfillResult> {
+  const { db, network, limit } = deps;
+  const candidates = await getGovActionsWithoutAbstract(db, limit);
+  let updated = 0;
+  for (const { action, openerMd } of candidates) {
+    if (!action.topicId) continue;
+    const bodyMd = composeFirstPostMd(firstPostFieldsFromAction(action), null, network);
+    if (bodyMd === openerMd) continue;
+    await setGovOpeningPostBody(db, { topicId: action.topicId, bodyMd, bodyHtml: renderMarkdown(bodyMd) });
     updated++;
   }
   return { scanned: candidates.length, updated };

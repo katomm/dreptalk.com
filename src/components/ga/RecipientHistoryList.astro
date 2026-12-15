@@ -3,7 +3,8 @@
 // full list of other withdrawals that named the same address.
 import type { CardanoNetwork } from '@/lib/config/network.js';
 import { resolveNetwork } from '@/lib/config/network.js';
-import { statusBadge, submittedDateLabel } from '@/lib/governance/view.js';
+import { submittedDateLabel } from '@/lib/governance/view.js';
+import StatusPill from '@/components/StatusPill.astro';
 import { formatAda } from '@/lib/format/ada.js';
 import { proposerShortLabel, recipientHistorySentence, recipientHistoryToggle, type RecipientHistory } from '@/lib/treasury/recipientHistory.js';
 
@@ -19,7 +20,6 @@ const { history, network, sentence, overviewLink = false } = Astro.props;
 const netCfg = resolveNetwork(network);
 const rows = history.items.map((it) => ({
   ...it,
-  badge: statusBadge(it.status),
   ada: formatAda(String(it.lovelace)),
   who: proposerShortLabel(it.returnAddress),
   date: submittedDateLabel(it.submittedAt, it.submittedEpoch, netCfg),
@@ -39,7 +39,7 @@ const rows = history.items.map((it) => ({
           <li class="rh__item">
             {it.href ? <a href={it.href} class="rh__title">{it.title}</a> : <span class="rh__title">{it.title}</span>}
             <span class="rh__meta">
-              <span class={`badge badge--${it.badge.tone}`}>{it.badge.label}</span>
+              <StatusPill status={it.status} />
               <span class="rh__amt">{it.ada}</span>
               {it.who && <span>{it.who}</span>}
               {it.date && <span>{it.date}</span>}
@@ -95,11 +95,6 @@ const rows = history.items.map((it) => ({
     gap: 0.5rem;
     font-size: 0.75rem;
   }
-  .badge { font-size: 0.625rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; padding: 2px 7px; border-radius: 999px; }
-  .badge--active { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
-  .badge--positive { background: color-mix(in srgb, var(--c-pos) 14%, transparent); color: var(--c-pos); }
-  .badge--neutral { background: var(--surface-2); color: var(--muted); }
-  .badge--negative { background: color-mix(in srgb, var(--c-neg) 14%, transparent); color: var(--c-neg); }
   .rh__amt {
     color: var(--fg);
     font-weight: 600;

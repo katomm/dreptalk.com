@@ -13,9 +13,15 @@ import { ACTION_TTL_SECONDS } from '@/lib/groups/constants.js';
 import { FUNDS_HELD } from '@/lib/groups/view.js';
 import { fetchWithTimeout } from '@/lib/http/fetchWithTimeout.js';
 import { readableError } from '@/lib/wallet/walletError.js';
-import { buttons, Callout, card, choice, type EnabledWalletApi, errorOf, fieldHeading, h2, muted, post, rows, stack, useWalletConnect } from './groupUi.js';
+import { assembleAction, buttons, Callout, card, choice, type EnabledWalletApi, errorOf, fieldHeading, h2, muted, post, rows, stack, useWalletConnect } from './groupUi.js';
 
-export type Outcome = { link: string } | { submitted: string } | { slotTaken: string | null };
+/**
+ * What a built action leaves the viewer to do on its signing link: submit it (their signature is in
+ * but sending failed), sign it as a signer, or sign only for the fee and share it with the signers.
+ */
+export type LinkStep = 'submit' | 'sign' | 'share';
+
+export type Outcome = { link: string; next: LinkStep; others: boolean } | { submitted: string } | { slotTaken: string | null };
 
 export const SLOT_HELD = 'Another management action is open, so the policy cannot be changed until it is resolved or expires.';
 
@@ -75,12 +81,14 @@ async function runGroupAction(
   r: ActionRun,
 ): Promise<{ outcome: Outcome | null; error: string | null }> {
   let id: string | null = null;
+  let signed = false;
+  let required: string[] = [];
   // Asked while the builder loads, it never rejects.
   const held = heldInputs();
   try {
     const { buildGroupTx } = await import('@/lib/groups/groupTx.js');
     const lock = afterLock(r.memberScript);
-    const required = uniq([...r.keys.mandatory, ...r.signers]);
+    required = uniq([...r.keys.mandatory, ...r.signers]);
     const interval = { invalidBefore: lockBound(lock), invalidHereafter: BigInt(r.tipSlot + ACTION_TTL_SECONDS) };
     if (!signerSetSatisfies(r.state, r.intent, r.memberScript, required, interval)) {
       throw new Error('The selected signers do not satisfy the policies of this action.');
@@ -106,11 +114,12 @@ async function runGroupAction(
     if (!res.ok) throw new Error(await errorOf(res, 'Could not open the action.'));
     id = ((await res.json()) as { id: string }).id;
     const solo = !r.memberScript && r.viewerKey !== null && required.length === 1 && required[0] === r.viewerKey;
-    if (!solo) return { outcome: { link: id }, error: null };
+    if (!solo) return { outcome: linkOutcome(id, r.viewerKey, required, false), error: null };
     const witnessSetHex = await api.signTx(unsignedTxHex, true);
     const witness = await post(`/api/groups/actions/${id}/witness`, { witnessSetHex });
     if (!witness.ok) throw new Error(await errorOf(witness, 'Could not add the signature.'));
-    const assembled = await post(`/api/groups/actions/${id}/submit`);
+    signed = true;
+    const assembled = await assembleAction(id);
     if (!assembled.ok) throw new Error(await errorOf(assembled, 'Could not assemble the transaction.'));
     const { assembledTxHex } = (await assembled.json()) as { assembledTxHex: string };
     const txHash = await api.submitTx(assembledTxHex);
@@ -119,8 +128,15 @@ async function runGroupAction(
     await post(`/api/groups/actions/${id}/submitted`, { txHash }).catch(() => null);
     return { outcome: { submitted: txHash }, error: null };
   } catch (err) {
-    return { outcome: id ? { link: id } : null, error: readableError(err) };
+    return { outcome: id ? linkOutcome(id, r.viewerKey, required, signed) : null, error: readableError(err) };
   }
+}
+
+/** The signing link of an opened action with the viewer's next step on it. */
+function linkOutcome(link: string, viewerKey: string | null, required: string[], signed: boolean): Outcome {
+  const viewerSigns = viewerKey !== null && required.includes(viewerKey);
+  const others = required.some((k) => k !== viewerKey);
+  return { link, next: signed ? 'submit' : viewerSigns ? 'sign' : 'share', others };
 }
 
 /** The fee wallet, its connection and the run of one action. */
@@ -253,11 +269,49 @@ export function DraftPanel({
 export function OutcomeNotice({ outcome, network }: { outcome: Outcome; network: CardanoNetwork }) {
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   if ('link' in outcome) {
-    const url = `${origin}/groups/sign/${outcome.link}/`;
+    const path = `/groups/sign/${outcome.link}/`;
+    const url = `${origin}${path}`;
+    const share = (
+      <p style={{ margin: '0.5rem 0 0' }}>
+        {outcome.next === 'share' ? 'Share this signing link with the signers' : 'Share this signing link with the other signers'}: {url}{' '}
+        <CopyButton value={url} label="Copy link" />
+      </p>
+    );
+    const open = (label: string) => (
+      <p style={{ margin: '0.75rem 0 0' }}>
+        <a className="btn btn-primary" href={path}>
+          {label}
+        </a>
+      </p>
+    );
+    if (outcome.next === 'submit') {
+      return (
+        <Callout kind="info" title="One more step: submit the transaction">
+          <p style={{ margin: 0 }}>Your signature is saved, but the transaction was not sent yet. Open the signing page and press Submit transaction.</p>
+          {open('Open the signing page to submit')}
+        </Callout>
+      );
+    }
+    if (outcome.next === 'sign') {
+      return (
+        <Callout kind="info" title="Next step: add your signature">
+          <p style={{ margin: 0 }}>
+            The action is open but nobody has signed it yet. Open the signing page and sign it with your wallet.
+            {outcome.others ? ' Then the other signers sign there too.' : ''}
+          </p>
+          {open('Open the signing page to sign')}
+          {outcome.others && share}
+        </Callout>
+      );
+    }
     return (
-      <Callout kind="info">
-        Share this signing link with the other signers: {url} <CopyButton value={url} label="Copy link" />{' '}
-        <a href={`/groups/sign/${outcome.link}/`}>Open the signing page</a>
+      <Callout kind="info" title="Next step: sign for the fee">
+        <p style={{ margin: 0 }}>
+          Your key is not one of the signers, but the wallet that pays the fee still has to sign. Open the signing page and sign with it, then the signers sign
+          there too.
+        </p>
+        {open('Open the signing page to sign')}
+        {share}
       </Callout>
     );
   }

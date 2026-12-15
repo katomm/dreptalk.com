@@ -11,7 +11,7 @@ import Avatar from '@/components/Avatar.astro';
 import DrepPowerSparkline from '@/components/DrepPowerSparkline.astro';
 import DrepVotingStats from '@/components/DrepVotingStats.astro';
 import MyDelegation from '@/components/MyDelegation.astro';
-import { roleLabels, isWriter, CO_PROPOSER_ROLE } from '@/lib/auth/roles';
+import { roleLabels, isWriter, CO_PROPOSER_ROLE, DRAFT_AUTHOR_ROLE } from '@/lib/auth/roles';
 import { runtimeEnv, currentNetwork } from '@/lib/api/response';
 import { resolveNetwork } from '@/lib/config/network';
 import { getSelfDrepId } from '@/lib/db/users';
@@ -31,13 +31,17 @@ import ReviewSubscribe from '@/components/review/ReviewSubscribe.astro';
 import { loadEditions } from '@/lib/review/editions.js';
 import { authorProfileHref } from '@/lib/forum/author';
 import { activeLabel, ACTIVE_WINDOW_MS, HOME_FACE_LIMIT } from '@/lib/forum/view';
-import { PENCIL_PATH, PROFILE_PATH, SETTINGS_PATH, TARGET_PATH, VOTE_PATH } from '@/lib/forum/icons';
+import { PENCIL_PATH, PROFILE_PATH, SETTINGS_PATH, TARGET_PATH, USERS_PATH, VOTE_PATH } from '@/lib/forum/icons';
+import { drepGroupsAvailable } from '@/lib/groups/gate';
 import { loadSessionHeader } from '@/lib/forum/sessionHeader';
 import ProposerActions from '@/components/ProposerActions.tsx';
 import CoProposerMandates from '@/components/CoProposerMandates.astro';
 import ProposerIdentity from '@/components/ProposerIdentity.astro';
 import { requireGrantManager } from '@/lib/auth/coProposerManage';
 import { MAX_GRANTS_PER_ACTION } from '@/lib/auth/coProposerLimits';
+import DraftInvites from '@/components/DraftInvites.tsx';
+import { loadInviterInviteViews, loadNewcomerInviteCard } from '@/lib/db/draftInviteHome';
+import { MAX_OPEN_DRAFT_INVITES } from '@/lib/db/draftInvites';
 import { listMandates, loadProposerActionViews } from '@/lib/db/proposerHome';
 
 const user = Astro.locals.user;
@@ -84,7 +88,10 @@ const proposerHomeLoad =
       })
     : null;
 const mandatesLoad = db && user.roles.includes('co-proposer') ? listMandates(db, user.id) : [];
-const [[account, unreadCount], votableRows, activeFaces, activeCounts, hotTopic, voteBreakdown, rationaleStats, participation, powerSeries, delegationData, drepLink, proposerHome, mandates] =
+const nowSec = Math.floor(nowMs / 1000);
+const draftInvitesLoad = db ? loadInviterInviteViews(db, user.id, nowSec) : [];
+const newcomerCardLoad = db && user.roles.includes(DRAFT_AUTHOR_ROLE) ? loadNewcomerInviteCard(db, user.id, nowSec) : null;
+const [[account, unreadCount], votableRows, activeFaces, activeCounts, hotTopic, voteBreakdown, rationaleStats, participation, powerSeries, delegationData, drepLink, proposerHome, mandates, draftInvites, newcomerCard] =
   await Promise.all([
     loadSessionHeader(Astro.locals, user.id),
     drepId && db ? getVotableActionsForViewer(db, drepId) : [],
@@ -107,6 +114,8 @@ const [[account, unreadCount], votableRows, activeFaces, activeCounts, hotTopic,
       : null,
     proposerHomeLoad,
     mandatesLoad,
+    draftInvitesLoad,
+    newcomerCardLoad,
   ]);
 
 // The "... active in the last 30 days on DRepTalk" label (built from activeCounts).
@@ -131,7 +140,8 @@ const canWrite = isWriter(user.roles);
 // Delegation tracking belongs to delegator sign-ins. A co-proposer account has
 // no tracking row (the grant does not create one), so its note would only
 // advise signing in again to no effect.
-const followsAsDelegator = !canWrite && !user.roles.includes(CO_PROPOSER_ROLE);
+const followsAsDelegator =
+  !canWrite && !user.roles.includes(CO_PROPOSER_ROLE) && !user.roles.includes(DRAFT_AUTHOR_ROLE);
 
 const plural = (n: number, word: string) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
 
@@ -152,6 +162,7 @@ const icons = {
   analytics: 'M4 5v14h16M8 15l3-4 2.5 2L18 7',
   link: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71 M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',
   submit: PENCIL_PATH,
+  groups: USERS_PATH,
 } as const;
 
 // Card status lines are uniformly muted; anything that wants action (unvoted
@@ -223,6 +234,17 @@ const cards: HomeCard[] = [
                 desc: 'Your short link, badges and a share text for your site.',
                 stat: drepLink.handle ? `drep.link/${drepLink.handle}` : 'Pick your drep.link name',
                 newUntil: '2026-10-21',
+              },
+            ]
+          : []),
+        ...(drepGroupsAvailable(currentNetwork().network)
+          ? [
+              {
+                title: 'DRep groups',
+                href: '/groups/',
+                icon: icons.groups,
+                desc: 'Groups of DReps, recorded on chain and run together by multisig. Explore them or found your own.',
+                newUntil: '2027-01-15',
               },
             ]
           : []),
@@ -347,6 +369,14 @@ const cards: HomeCard[] = [
     </section>
   )}
 
+  {newcomerCard && (
+    <section class="home-section" aria-labelledby="home-draft-card-label">
+      <p id="home-draft-card-label" class="home-review__label">Your draft invite</p>
+      <p class="home-section__intro">You were invited to write a proposal draft on DRepTalk.</p>
+      <a class="btn btn-primary" href={newcomerCard.href}>{newcomerCard.linkLabel}</a>
+    </section>
+  )}
+
   {(delegationData.view.kind !== 'no-follow' || followsAsDelegator) && (
     <div class="home-note">
       <MyDelegation data={delegationData} now={nowMs} network={network} />
@@ -411,6 +441,14 @@ const cards: HomeCard[] = [
     </section>
   )}
 
+  {/* Below the cards: most role holders invite rarely, so the section stays out of the way. */}
+  {(canWrite || draftInvites.length > 0) && (
+    <section class="home-section home-section--after-grid" aria-labelledby="home-draft-invites-label">
+      <p id="home-draft-invites-label" class="home-review__label">Draft invites</p>
+      <DraftInvites invites={draftInvites} canCreate={canWrite} maxOpen={MAX_OPEN_DRAFT_INVITES} client:load />
+    </section>
+  )}
+
   {latestReview && (
     <section class="home-review" aria-labelledby="home-review-label">
       <p id="home-review-label" class="home-review__label">Latest Governance Review</p>
@@ -441,6 +479,9 @@ const cards: HomeCard[] = [
      review teaser's small uppercase treatment. */
   .home-section {
     margin: 0 0 1.75rem;
+  }
+  .home-section--after-grid {
+    margin: 2rem 0 0;
   }
   .home-section__head {
     display: flex;

@@ -114,7 +114,14 @@ function starActive(text: string, start: number, end: number, len: number): bool
 // Insert a [text](url) link. With a selection, the selection becomes the link
 // text and the "url" placeholder is selected; empty, the "text" placeholder is.
 function insertLink(state: SelectionState): SelectionState {
-  const { text, start, end } = state;
+  const { text } = state;
+  // Like wrapInline: keep blanks a double-click picks up outside the brackets.
+  let { start, end } = state;
+  while (start < end && /\s/.test(text[start])) start++;
+  while (end > start && /\s/.test(text[end - 1])) end--;
+  // Already in the target slot of a link (a second click right after the
+  // first): leave it alone instead of nesting a link inside the parentheses.
+  if (text.slice(0, start).endsWith('](')) return state;
   const selected = text.slice(start, end);
 
   if (selected.length === 0) {

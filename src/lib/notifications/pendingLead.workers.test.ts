@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { env } from 'cloudflare:test';
 import { addChannel, getPrefs, listChannels } from '../db/notificationChannels.js';
 import { insertGroupNotifications } from '../db/groupNotifications.js';
+import { seedNotificationRow } from '../db/__tests__/notificationSeed.js';
 import { resolvePendingLead } from './pendingLead.js';
 
 const db = () => env.DB as D1Database;
@@ -32,5 +33,26 @@ describe('resolvePendingLead for group notifications', () => {
     const lead = await resolvePendingLead(db(), { ...channel, delivered_until: 0 }, prefs, Number.MAX_SAFE_INTEGER);
     expect(lead?.title).toBe('Alice asked you to sign for Example Council: Approve Carol');
     expect(lead?.href).toBe('/groups/sign/r1/');
+  });
+});
+
+describe('resolvePendingLead for vote replies', () => {
+  it('says the actor replied to your vote and links the post', async () => {
+    await db()
+      .prepare(
+        `INSERT INTO topics (id, category_slug, author_id, source, title, slug, deleted, last_post_at, created_at)
+         VALUES ('vr-topic', 'governance-actions', 'gov-sync', 'governance', 'Treasury withdrawal', 'vr-topic-slug', 0, 0, 0)`,
+      )
+      .run();
+    await addChannel(db(), { userId: 'vr_voter', channel: 'webpush', target: 't', endpoint: 'https://push.example/vr' });
+    const [channel] = await listChannels(db(), 'vr_voter');
+    const prefs = await getPrefs(db(), 'vr_voter', 'webpush');
+    await seedNotificationRow(db(), { recipientId: 'vr_voter', type: 'vote_reply', actorId: 'vr-actor', topicId: 'vr-topic', postId: 'vr-post', createdAt: 10 });
+
+    const lead = await resolvePendingLead(db(), { ...channel, delivered_until: 0 }, prefs, Number.MAX_SAFE_INTEGER);
+    expect(lead?.body).toMatch(/^\S.* replied to your vote$/);
+    expect(lead?.href).toContain('#post-vr-post');
+
+    expect(await resolvePendingLead(db(), { ...channel, delivered_until: 0 }, { ...prefs, reply: false }, Number.MAX_SAFE_INTEGER)).toBeNull();
   });
 });

@@ -23,7 +23,8 @@ import { makeCoseSignature, type6Address } from './__fixtures__/makeCose.js';
 import { handleChallenge, handleVerify, handleLogout } from './handlers.js';
 import { handleCreateInvite } from './coProposerManage.js';
 import { getSession } from './session.js';
-import { getUserById } from '../db/users.js';
+import { getUserById, upsertUserFromAuth } from '../db/users.js';
+import { createDraftInvite, redeemDraftInvite, revokeDraftInvite } from '../db/draftInvites.js';
 import { bytesToHex, hexToBytes } from '../crypto/hex.js';
 import { ccHotKeyHashHex, DREP_SCRIPT_HEADER, drepIdFromPubKey } from '../cardano/identity.js';
 import { nativeScriptHash, parseNativeScriptJson } from '../cardano/nativeScript.js';
@@ -1464,6 +1465,221 @@ describe('handleVerify: co-proposer grant login fallback', () => {
       now: 1_700_000_000,
     });
     expect(invite.status).toBe(200);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// handleVerify -- draft-author role derived from draft invites
+// ---------------------------------------------------------------------------
+
+let inviteSeq = 0;
+
+// Gives the account `userId` (stake address `stakeAddr`) an active draft invite, built through the
+// real create and redeem functions in unix seconds. `used` flips it to the used state.
+async function giveDraftInvite(userId: string, stakeAddr: string, opts: { nowSec: number; used?: boolean }) {
+  inviteSeq += 1;
+  const inviterStake = `stake_test1-draft-inviter-${inviteSeq}`;
+  const inviter = await upsertUserFromAuth(env.DB, { stakeAddr: inviterStake, roles: [], now: opts.nowSec });
+  const created = await createDraftInvite(env.DB, {
+    inviterUserId: inviter.id,
+    inviterRole: 'drep',
+    inviterStakeAddr: inviterStake,
+    now: opts.nowSec,
+  });
+  const redeemed = await redeemDraftInvite(env.DB, {
+    inviteId: created!.inviteId,
+    inviteeUserId: userId,
+    inviteeStakeAddr: stakeAddr,
+    displayName: 'Invitee',
+    now: opts.nowSec,
+  });
+  expect(redeemed.ok).toBe(true);
+  if (opts.used) {
+    await env.DB.prepare(`UPDATE draft_invites SET status = 'used' WHERE id = ?1`).bind(created!.inviteId).run();
+  }
+  return { inviteId: created!.inviteId, inviterUserId: inviter.id };
+}
+
+async function ensureStakeUser(stakeAddr: string, now: number) {
+  await env.DB.prepare(
+    `INSERT OR IGNORE INTO users (id, stake_addr, is_drep, is_proposer, is_spo, is_cc, role, status, created_at, last_verified_at)
+     VALUES (?1, ?1, 0, 0, 0, 0, 'member', 'active', ?2, ?2)`,
+  ).bind(stakeAddr, now).run();
+}
+
+describe('handleVerify: draft-author role from draft invites', () => {
+  const sessionOf = async (result: { setCookie?: string }, now?: number) => {
+    const token = /dreptalk_session=([^;]+)/.exec(result.setCookie!)![1];
+    return getSession(env.SESSIONS, token, now ? { now } : undefined);
+  };
+
+  const delegatorLogin = (now?: number) => {
+    const payload = stakeVector.payloadUtf8;
+    return handleVerify(
+      {
+        body: { payload, signatureHex: stakeVector.signatureHex, keyHex: stakeVector.keyHex, role: 'delegator' },
+        sessionKv: env.SESSIONS,
+        db: env.DB,
+        koios: koiosRejectAll() as never,
+        network: 'preprod',
+        now,
+      },
+      { consumeNonce: makeSingleUseNonceOverride(payload) },
+    );
+  };
+
+  const proposerLogin = (now: number) => {
+    const payload = stakeVector.payloadUtf8;
+    return handleVerify(
+      {
+        body: { payload, signatureHex: stakeVector.signatureHex, keyHex: stakeVector.keyHex, role: 'proposer' },
+        sessionKv: env.SESSIONS,
+        db: env.DB,
+        koios: koiosRejectAll(),
+        network: 'preprod',
+        now,
+        secure: false,
+      },
+      { consumeNonce: makeSingleUseNonceOverride(payload) },
+    );
+  };
+
+  it('delegator door adds draft-author for an active invite', async () => {
+    // No `now` on the login: it reads the wall clock in seconds, so the invite is made on it too.
+    const nowSec = Math.floor(Date.now() / 1000);
+    await ensureStakeUser(DELEGATOR_STAKE_ADDR, nowSec);
+    await giveDraftInvite(DELEGATOR_STAKE_ADDR, DELEGATOR_STAKE_ADDR, { nowSec });
+    const result = await delegatorLogin();
+    expect(result.status).toBe(200);
+    expect((result.json as { user: { roles: string[] } }).user.roles).toEqual(['draft-author']);
+    const session = await sessionOf(result);
+    expect(session?.roles).toEqual(['draft-author']);
+    expect(session?.drepId).toBeNull();
+  });
+
+  it('expired active gives no role', async () => {
+    const nowSec = Math.floor(Date.now() / 1000);
+    await ensureStakeUser(DELEGATOR_STAKE_ADDR, nowSec);
+    const { inviteId } = await giveDraftInvite(DELEGATOR_STAKE_ADDR, DELEGATOR_STAKE_ADDR, { nowSec });
+    // expires_at equal to the clock is already expired (the check is strictly greater).
+    await env.DB.prepare('UPDATE draft_invites SET expires_at = ?1 WHERE id = ?2').bind(nowSec, inviteId).run();
+    const result = await delegatorLogin();
+    expect(result.status).toBe(200);
+    expect((result.json as { user: { roles: string[] } }).user.roles).toEqual(['member']);
+  });
+
+  it('proposer door accepts a non-proposer with a used invite', async () => {
+    const now = 1_700_000_000;
+    await ensureStakeUser(DELEGATOR_STAKE_ADDR, now);
+    await giveDraftInvite(DELEGATOR_STAKE_ADDR, DELEGATOR_STAKE_ADDR, { nowSec: now, used: true });
+    const result = await proposerLogin(now + 100);
+    expect(result.status).toBe(200);
+    const roles = (result.json as { user: { roles: string[] } }).user.roles;
+    expect(roles).toContain('draft-author');
+    expect(roles).not.toContain('proposer');
+    const session = await sessionOf(result, now + 100);
+    expect(session?.roles).toContain('draft-author');
+    expect(session?.roles).not.toContain('proposer');
+  });
+
+  it('proposer door with only a draft invite drops stale writer roles and the drepId', async () => {
+    const now = 1_700_000_000;
+    await env.DB.prepare(
+      `INSERT INTO users (id, stake_addr, drep_id, is_drep, is_proposer, is_spo, is_cc, role, status, created_at, last_verified_at)
+       VALUES (?1, ?1, 'drep1-stale-invitee', 1, 0, 1, 1, 'drep', 'active', ?2, ?2)`,
+    ).bind(DELEGATOR_STAKE_ADDR, now).run();
+    await giveDraftInvite(DELEGATOR_STAKE_ADDR, DELEGATOR_STAKE_ADDR, { nowSec: now });
+    const result = await proposerLogin(now + 100);
+    expect(result.status).toBe(200);
+    expect((result.json as { user: { roles: string[] } }).user.roles).toEqual(['draft-author']);
+    const session = await sessionOf(result, now + 100);
+    expect(session?.roles).toEqual(['draft-author']);
+    expect(session?.drepId).toBeNull();
+  });
+
+  it('proposer door with only a draft invite keeps a moderator key its moderator role', async () => {
+    const now = 1_700_000_000;
+    await env.DB.prepare(
+      `INSERT INTO users (id, stake_addr, drep_id, is_drep, is_proposer, is_spo, is_cc, role, status, created_at, last_verified_at)
+       VALUES (?1, ?1, 'drep1-stale-mod', 1, 0, 1, 1, 'drep', 'active', ?2, ?2)`,
+    ).bind(DELEGATOR_STAKE_ADDR, now).run();
+    await giveDraftInvite(DELEGATOR_STAKE_ADDR, DELEGATOR_STAKE_ADDR, { nowSec: now });
+    const payload = stakeVector.payloadUtf8;
+    const result = await handleVerify(
+      {
+        body: { payload, signatureHex: stakeVector.signatureHex, keyHex: stakeVector.keyHex, role: 'proposer' },
+        sessionKv: env.SESSIONS,
+        db: env.DB,
+        koios: koiosRejectAll(),
+        network: 'preprod',
+        now: now + 100,
+        secure: false,
+      },
+      { consumeNonce: makeSingleUseNonceOverride(payload), getModeratorRole: () => 'moderator' },
+    );
+    expect(result.status).toBe(200);
+    const session = await sessionOf(result, now + 100);
+    expect(session?.roles).toContain('moderator');
+    expect(session?.roles).toContain('draft-author');
+    for (const stale of ['drep', 'spo', 'cc']) expect(session?.roles).not.toContain(stale);
+    expect(session?.drepId).toBeNull();
+  });
+
+  it('proposer door stays 401 when every invite is revoked', async () => {
+    const now = 1_700_000_000;
+    await ensureStakeUser(DELEGATOR_STAKE_ADDR, now);
+    const { inviteId, inviterUserId } = await giveDraftInvite(DELEGATOR_STAKE_ADDR, DELEGATOR_STAKE_ADDR, { nowSec: now });
+    expect(await revokeDraftInvite(env.DB, { inviteId, actorUserId: inviterUserId, isModerator: false, now: now + 1 })).toBe(true);
+    const result = await proposerLogin(now + 100);
+    expect(result.status).toBe(401);
+    expect((result.json as { error: string }).error).toBe('not a proposer or moderator');
+  });
+
+  it('finishLogin keeps drep and adds draft-author', async () => {
+    const payload = 'dreptalk:dreptalk.com:drep-invite-nonce:1700000000';
+    const seed = new Uint8Array(32).fill(11);
+    const { keyHash } = makeCoseSignature({ seed, payload, addressBytes: new Uint8Array(28) });
+    const cose = makeCoseSignature({ seed, payload, addressBytes: type6Address(keyHash, 'preprod') });
+    const drepKoios = {
+      drepInfo: async (id: string) => ({
+        drep_id: id,
+        hex: 'dd',
+        has_script: false,
+        drep_status: 'registered',
+        active: true,
+        deposit: '500000000',
+        expires_epoch_no: null,
+      }),
+      accountInfo: async () => null,
+      proposalsByReturnAddress: async () => [],
+    };
+    const login = () =>
+      handleVerify(
+        {
+          body: { payload, signatureHex: cose.signatureHex, keyHex: cose.keyHex, role: 'drep' },
+          sessionKv: env.SESSIONS,
+          db: env.DB,
+          koios: drepKoios,
+          network: 'preprod',
+          now: 1_700_000_100,
+          secure: false,
+        },
+        { consumeNonce: makeSingleUseNonceOverride(payload) },
+      );
+
+    const first = await login();
+    expect(first.status).toBe(200);
+    const user = (first.json as { user: { id: string; roles: string[] } }).user;
+    expect(user.roles).toEqual(['drep']);
+
+    const row = await getUserById(env.DB, user.id);
+    await giveDraftInvite(user.id, row!.stake_addr ?? `stake_test1-drep-invitee`, { nowSec: 1_700_000_000, used: true });
+    const second = await login();
+    expect(second.status).toBe(200);
+    expect((second.json as { user: { roles: string[] } }).user.roles).toEqual(['drep', 'draft-author']);
+    const session = await sessionOf(second, 1_700_000_100);
+    expect(session?.roles).toEqual(['drep', 'draft-author']);
+    expect(session?.drepId).toBe(row!.drep_id);
   });
 });
 

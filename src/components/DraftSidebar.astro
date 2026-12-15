@@ -14,6 +14,7 @@
 import type { DraftLinkedAction } from '@/lib/db/draftLinks.js';
 import CopyButton from '@/components/CopyButton.astro';
 import { formatRelativeTime } from '@/lib/forum/view.js';
+import type { DraftInviteBadge } from '@/lib/forum/draftInviteBadge.js';
 
 interface Props {
   topicId: string;
@@ -21,6 +22,10 @@ interface Props {
   linked: DraftLinkedAction[];
   viewerIsAuthor: boolean;
   viewerCanUnlink: boolean;
+  /** Who invited the author, when the draft was opened under an invite. */
+  inviteBadge?: DraftInviteBadge | null;
+  /** The viewer is the inviter or a moderator and the invite is still live. */
+  viewerCanWithdrawInvite?: boolean;
   createdAt: number;
   related: { title: string; slug: string; replies: number; lastPostAt: number }[];
   categorySlug: string;
@@ -32,6 +37,8 @@ const {
   linked,
   viewerIsAuthor,
   viewerCanUnlink,
+  inviteBadge = null,
+  viewerCanWithdrawInvite = false,
   createdAt,
   related,
   categorySlug,
@@ -68,6 +75,19 @@ const isLinked = linked.length > 0;
         <div><dt>Opened</dt><dd>{formatRelativeTime(createdAt, now)}</dd></div>
       </dl>
       <p class="draft-card__note">Replies here shape the proposal before it is submitted on-chain.</p>
+    </section>
+  )}
+
+  {inviteBadge && (
+    <section class="sidebar-card draft-card" aria-label="Invite" data-draft-invite data-invite-id={inviteBadge.inviteId}>
+      <p class="sidebar-card__title">Invite</p>
+      <p class="draft-card__note">
+        {inviteBadge.href ? <a href={inviteBadge.href}>{inviteBadge.text}</a> : inviteBadge.text}
+      </p>
+      {viewerCanWithdrawInvite && (
+        <button type="button" class="draft-card__unlink" data-withdraw-invite>Withdraw invite</button>
+      )}
+      <p class="draft-card__error" data-error role="alert" hidden></p>
     </section>
   )}
 
@@ -135,6 +155,40 @@ const isLinked = linked.length > 0;
 </style>
 
 <script>
+  import { fetchWithTimeout } from '@/lib/http/fetchWithTimeout.js';
+  import { REVOKE_INVITE_CONFIRM } from '@/lib/forum/draftInviteRevoke.js';
+
+  document.querySelectorAll('[data-draft-invite]').forEach((root) => {
+    const inviteId = root.getAttribute('data-invite-id') ?? '';
+    const errorEl = root.querySelector('[data-error]') as HTMLParagraphElement | null;
+    const btn = root.querySelector<HTMLButtonElement>('[data-withdraw-invite]');
+    btn?.addEventListener('click', async () => {
+      const ok = window.confirm(REVOKE_INVITE_CONFIRM);
+      if (!ok) return;
+      btn.disabled = true;
+      try {
+        const res = await fetchWithTimeout('/api/auth/draft-invite/revoke', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ inviteId }),
+        });
+        if (res.ok) {
+          window.location.reload();
+          return;
+        }
+        if (errorEl) {
+          errorEl.textContent = 'Could not withdraw the invite.';
+          errorEl.hidden = false;
+        }
+      } catch {
+        if (errorEl) {
+          errorEl.textContent = 'Network error.';
+          errorEl.hidden = false;
+        }
+      }
+      btn.disabled = false;
+    });
+  });
   document.querySelectorAll('[data-draft-status]').forEach((root) => {
     const topicId = root.getAttribute('data-topic-id') ?? '';
     const errorEl = root.querySelector('[data-error]') as HTMLParagraphElement | null;

@@ -13,6 +13,8 @@ actions. A **Type** dropdown narrows it to one action type, or **All types**.
 A **Sort** dropdown orders whatever is left. Filters narrow the set, the sort
 only orders it, so any combination works.
 
+## Sort orders
+
 The sort offers five orders. Newest is the default, showing the most recently
 submitted actions first so you can catch up on what has just appeared on-chain.
 

@@ -4,6 +4,7 @@
 
 import { sqlPlaceholders, chunked, D1_MAX_BINDS, DB_NOW_MS } from './sql.js';
 import { SESSION_ACTIVITY_THROTTLE_MS } from '../auth/timing.js';
+import { ccColdBech32 } from '../governance/committeeUpdate.js';
 
 export interface User {
   id: string;
@@ -120,6 +121,21 @@ export async function getUserByPoolId(db: D1Database, poolId: string): Promise<U
   const row = await db
     .prepare('SELECT * FROM users WHERE pool_id = ? LIMIT 1')
     .bind(poolId)
+    .first<UserRow>();
+  return row ? rowToUser(row) : null;
+}
+
+/**
+ * Returns the user row whose cc_cred is this committee cold credential, or null.
+ * committee_member stores the bare hash without a script flag, so both the key
+ * and the script bech32 forms are matched.
+ */
+export async function getUserByCcColdHex(db: D1Database, coldHex: string): Promise<User | null> {
+  const forms = [ccColdBech32(coldHex, false), ccColdBech32(coldHex, true)].filter((f): f is string => f != null);
+  if (forms.length === 0) return null;
+  const row = await db
+    .prepare(`SELECT * FROM users WHERE cc_cred IN (${sqlPlaceholders(forms)}) LIMIT 1`)
+    .bind(...forms)
     .first<UserRow>();
   return row ? rowToUser(row) : null;
 }

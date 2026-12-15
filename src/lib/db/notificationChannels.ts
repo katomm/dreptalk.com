@@ -284,7 +284,8 @@ export interface PendingCounts {
 }
 
 /**
- * Counts undelivered work for one channel row: personal reply/mention
+ * Counts undelivered work for one channel row: personal reply (vote replies
+ * included, under the same pref) and mention
  * notifications, distinct live governance threads with activity, delegator
  * fan-out notifications (drep vote activity, drep status changes, and the
  * user's own delegation changes), the delegator's epoch digests, the user's own DRep stats epoch digests,
@@ -307,7 +308,7 @@ export async function getPendingCounts(
   const result = await db
     .prepare(
       `SELECT
-         (SELECT COUNT(*) FROM notifications WHERE recipient_id = ?1 AND type = 'reply' AND created_at > ?2 AND created_at <= ?3) AS replies,
+         (SELECT COUNT(*) FROM notifications WHERE recipient_id = ?1 AND type IN ('reply', 'vote_reply') AND created_at > ?2 AND created_at <= ?3) AS replies,
          (SELECT COUNT(*) FROM notifications WHERE recipient_id = ?1 AND type = 'mention' AND created_at > ?2 AND created_at <= ?3) AS mentions,
          (SELECT COUNT(*) FROM notifications WHERE recipient_id = ?1 AND type = 'device_paired' AND created_at > ?2 AND created_at <= ?3) AS devices,
          (SELECT COUNT(*) FROM notifications WHERE recipient_id = ?1 AND type IN ('delegator_drep_voted', 'delegator_drep_re_voted') AND created_at > ?2 AND created_at <= ?3) AS drepActivity,

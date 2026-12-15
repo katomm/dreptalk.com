@@ -4,7 +4,7 @@ description: "How a DRep writes a clear, useful rationale for a governance vote,
 cardLabel: "Writing a vote rationale"
 category: "For DReps"
 order: 2
-updated: 2026-11-30
+updated: 2026-12-07
 ---
 
 A vote rationale is a short written explanation of why you voted the way you did on a governance action. It is attached to your vote as metadata so your delegators and the broader community can see your reasoning. Writing one is not mandatory, but it is good practice: delegators choose you because they trust your judgment, and a rationale shows that judgment transparently.
@@ -63,6 +63,8 @@ You do not need to understand CIP-100 to write a good rationale. What matters is
 When you vote on DRepTalk, your rationale is recorded on-chain with your vote and shown on the action's Votes tab, whichever way you vote. Separately, when you submit a vote with a rationale, a checkbox lets you also post a copy of it into the action's discussion thread, where DReps, SPOs, proposers and committee members can respond to it and delegators can read along. The multisig voting flow for script DReps has no such checkbox.
 
 That cross-post is optional and off by default. Leave the box unchecked and your rationale stays on the Votes tab only. Check it and a frozen copy also appears in the discussion. The discussion copy is tied to your on-chain vote and cannot be edited. If you later vote again on DRepTalk with a new rationale, the discussion copy is replaced, or removed if you leave the box unchecked. A re-vote without a rationale, or one cast outside DRepTalk, leaves the copy standing. If that re-vote changed your position, the copy shows a note with your current vote.
+
+The proposer of an action, or a co-proposer, may answer your rationale with a reply in the discussion. You get a notification when they do, and the reply shows a card linking back to your rationale. See [Proposers](/help/proposers/).
 
 ## Related
 

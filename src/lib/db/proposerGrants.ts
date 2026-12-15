@@ -51,13 +51,13 @@ export const GRANT_HAS_ACTION = 'gov_action_id IS NOT NULL';
 export type GrantWithTopic = ProposerGrant & { topic_id: string | null };
 
 /** SHA-256 of a UTF-8 string as lowercase hex, same helper shape as pairing.ts. */
-async function sha256Hex(input: string): Promise<string> {
+export async function sha256Hex(input: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
   return bytesToHex(new Uint8Array(digest));
 }
 
 /** 32 bytes of randomness as base64url, same shape as the pairing device secret. */
-function randomToken(): string {
+export function randomToken(): string {
   const bytes = new Uint8Array(32);
   crypto.getRandomValues(bytes);
   return toBase64Url(bytes);

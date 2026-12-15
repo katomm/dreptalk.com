@@ -397,6 +397,11 @@ export const INGEST = Object.freeze({
       refetch = CASE WHEN refetch_attempts + 1 >= ${MARKER_REFETCH_ATTEMPTS} THEN 0 ELSE 1 END,
       refetch_attempts = CASE WHEN refetch_attempts + 1 >= ${MARKER_REFETCH_ATTEMPTS} THEN 0 ELSE refetch_attempts + 1 END
     WHERE tx_hash IN (SELECT tx FROM k) AND +refetch = 1`,
+  // Binds tx hashes. Stored label txs the library no longer reads become markers, the row txRow stores a marker as.
+  demoteLabelTxs: (n: number) => `WITH k(tx) AS (VALUES ${values(1, n)})
+    UPDATE drep_group_txs SET marker = 1, refetch = 0, payload = NULL, required_signers = NULL, witness_key_hashes = NULL,
+      invalid_before = NULL, invalid_hereafter = NULL, is_valid = NULL, payload_repeated = NULL, bytes = 0
+    WHERE tx_hash IN (SELECT tx FROM k) AND +marker = 0`,
   // Binds tx and block time pairs. The block time of stored txs that have none yet.
   setTxTimes: (n: number) => `WITH k(tx, t) AS (VALUES ${values(2, n)})
     UPDATE drep_group_txs SET block_time = k.t FROM k WHERE drep_group_txs.tx_hash = k.tx AND drep_group_txs.block_time IS NULL`,
@@ -420,6 +425,7 @@ export const INGEST_WIDTH: Readonly<Record<keyof typeof INGEST, number>> = Objec
   witnessProgress: 3,
   insertAnchorRefs: 2,
   refetchFailed: 1,
+  demoteLabelTxs: 1,
   setTxTimes: 2,
 });
 
@@ -1468,9 +1474,13 @@ export const Q = Object.freeze({
           WHERE v.group_tx = ? AND v.group_ix = ? AND v.valid = ?
           ORDER BY v.at_h DESC, v.at_ti DESC, v.at_ph DESC, v.at_ix DESC LIMIT ?`,
   },
-  // The newest applied verdicts of a group with their subject, for the history.
+  // The newest applied verdicts of a group with their subject, for the history. A remove that closed
+  // its instance as rejected, a request never approved, is flagged.
   historyVerdicts: {
-    sql: `SELECT v.tx_hash, v.idx, v.tag, v.subject, v.at_h, v.at_ti, v.at_ph, v.at_ix, ${VERDICT_TIME} AS block_time
+    sql: `SELECT v.tx_hash, v.idx, v.tag, v.subject, v.at_h, v.at_ti, v.at_ph, v.at_ix, ${VERDICT_TIME} AS block_time,
+            CASE WHEN v.tag = 'remove' THEN EXISTS (SELECT 1 FROM drep_group_instances i
+              WHERE i.group_tx = v.group_tx AND i.group_ix = v.group_ix AND i.closed_h = v.at_h AND i.closed_ti = v.at_ti
+                AND i.closed_ph = v.at_ph AND i.closed_ix = v.at_ix AND i.close_reason = 'rejected') ELSE 0 END AS rejected
           FROM drep_group_verdicts v LEFT JOIN drep_group_txs t ON t.tx_hash = v.tx_hash
           WHERE v.group_tx = ? AND v.group_ix = ? AND v.valid = 1
           ORDER BY v.at_h DESC, v.at_ti DESC, v.at_ph DESC, v.at_ix DESC LIMIT ?`,

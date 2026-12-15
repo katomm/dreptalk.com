@@ -28,21 +28,26 @@ export interface MissingBodyState {
 // transport problem that the next backfill run may well get past.
 const FINAL_STATUSES = new Set(['ok', 'hash-mismatch', 'unsupported-url']);
 
+// A mismatch is either a document edited after submission or a hash that never
+// matched (a proposer committing the hash of a different file), so the wording
+// claims neither.
+const HASH_MISMATCH_MESSAGE =
+  'The metadata document at the anchor does not match the hash committed on chain, so its content is not shown here.';
+const NO_ANCHOR_MESSAGE = 'The proposer did not attach a metadata document to this action.';
+const UNREACHABLE_MESSAGE = 'The metadata document could not be retrieved from its anchor.';
+
 /** Explains an action that renders neither an abstract nor a rationale. */
 export function describeMissingBody(input: MissingBodyInput): MissingBodyState {
   const { anchorUrl, anchorStatus, metaAttempts } = input;
 
   if (!anchorUrl) {
-    return { syncing: false, message: 'The proposer did not attach a metadata document to this action.' };
+    return { syncing: false, message: NO_ANCHOR_MESSAGE };
   }
   if (anchorStatus === 'ok') {
     return { syncing: false, message: 'The attached metadata document contains no summary or rationale.' };
   }
   if (anchorStatus === 'hash-mismatch') {
-    return {
-      syncing: false,
-      message: 'The metadata document at the anchor no longer matches the on-chain hash, so it cannot be shown here.',
-    };
+    return { syncing: false, message: HASH_MISMATCH_MESSAGE };
   }
   if (!FINAL_STATUSES.has(anchorStatus) && metaAttempts < META_REEXTRACT_MAX_ATTEMPTS) {
     return {
@@ -51,5 +56,18 @@ export function describeMissingBody(input: MissingBodyInput): MissingBodyState {
     };
   }
   // unsupported-url, or a transport failure we have stopped retrying.
-  return { syncing: false, message: 'The metadata document could not be retrieved from its anchor.' };
+  return { syncing: false, message: UNREACHABLE_MESSAGE };
+}
+
+/**
+ * The line a governance thread's opening post shows in place of a missing
+ * abstract. Unlike describeMissingBody it has no loading state: the post is
+ * stored, so it must stay true until the next re-render, and a thread is only
+ * opened on a transport failure once the anchor has stopped answering.
+ */
+export function describeMissingAbstract(anchorUrl: string | null, anchorStatus: string): string {
+  if (!anchorUrl) return NO_ANCHOR_MESSAGE;
+  if (anchorStatus === 'ok') return 'No abstract was provided in the action metadata.';
+  if (anchorStatus === 'hash-mismatch') return HASH_MISMATCH_MESSAGE;
+  return UNREACHABLE_MESSAGE;
 }

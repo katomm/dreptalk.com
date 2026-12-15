@@ -25,6 +25,8 @@ DELETE FROM cip100_docs WHERE topic_id IN (SELECT id FROM topics WHERE id LIKE '
 DELETE FROM posts WHERE topic_id IN (SELECT id FROM topics WHERE id LIKE 'e2e-coprop-%' OR proposer_grant_id IN (SELECT id FROM proposer_grants WHERE proposer_stake_addr = 'stake_test1uqrf3k3rjdamuy5f30gxkr9wfzd6dm640dzy52e8x4cvjxcnw98lv'));
 DELETE FROM topics WHERE id IN (SELECT id FROM topics WHERE id LIKE 'e2e-coprop-%' OR proposer_grant_id IN (SELECT id FROM proposer_grants WHERE proposer_stake_addr = 'stake_test1uqrf3k3rjdamuy5f30gxkr9wfzd6dm640dzy52e8x4cvjxcnw98lv'));
 DELETE FROM proposer_grants WHERE proposer_stake_addr = 'stake_test1uqrf3k3rjdamuy5f30gxkr9wfzd6dm640dzy52e8x4cvjxcnw98lv';
+DELETE FROM action_rationale WHERE ga_id = 'e2ec0a000000000000000000000000000000000000000000000000000000c0a1#0';
+DELETE FROM drep_votes WHERE ga_id = 'e2ec0a000000000000000000000000000000000000000000000000000000c0a1#0';
 DELETE FROM governance_actions WHERE id IN (
   'e2ec0a000000000000000000000000000000000000000000000000000000c0a1#0',
   'e2ec0a000000000000000000000000000000000000000000000000000000c0a2#0',
@@ -45,6 +47,19 @@ INSERT INTO posts (id, topic_id, author_id, body_md, body_html, created_at) VALU
   ('e2e-coprop-post-1', 'e2e-coprop-topic-1', 'gov-sync', 'Fixture action for the co-proposer end-to-end test.', '<p>Fixture action for the co-proposer end-to-end test.</p>', strftime('%s','now')*1000 - 1*86400000),
   ('e2e-coprop-post-2', 'e2e-coprop-topic-2', 'gov-sync', 'Second open fixture action of the same return address.', '<p>Second open fixture action of the same return address.</p>', strftime('%s','now')*1000 - 5*86400000),
   ('e2e-coprop-post-3', 'e2e-coprop-topic-3', 'gov-sync', 'Enacted fixture action of the same return address.', '<p>Enacted fixture action of the same return address.</p>', strftime('%s','now')*1000 - 60*86400000);
+
+-- Vote replies (also tests/co-proposer.spec.ts). Three DReps of the dev seed
+-- voted on the main action, each with an anchor and a loaded rationale: Liam
+-- No and Maya Yes are on chain, Stefan's vote was cast here and still waits for
+-- confirmation, so the team can answer only the first two.
+INSERT INTO drep_votes (ga_id, voter_role, voter_id, voter_hex, vote, meta_url, meta_hash, block_time, local_status, synced_at) VALUES
+  ('e2ec0a000000000000000000000000000000000000000000000000000000c0a1#0', 'DRep', 'drep1seedliamparkq2w4e6r8t0y1u3i5o7p9a1s3d5f7g9h1j3k5l7z9x1c3', '11aa222233334444555566667777888899990000aaaabbbbccccddd1', 'No', 'https://example.org/rationales/liam-pfms.jsonld', 'e2e0000000000000000000000000000000000000000000000000000000000a01', strftime('%s','now') - 6*3600, NULL, strftime('%s','now')*1000),
+  ('e2ec0a000000000000000000000000000000000000000000000000000000c0a1#0', 'DRep', 'drep1seedmayaokaforv5b7n9m1q3w5e7r9t1y3u5i7o9p1a3s5d7f9g1h3j5', '22bb333344445555666677778888999900001111aaaabbbbccccddd2', 'Yes', 'https://example.org/rationales/maya-pfms.jsonld', 'e2e0000000000000000000000000000000000000000000000000000000000a02', strftime('%s','now') - 4*3600, NULL, strftime('%s','now')*1000),
+  ('e2ec0a000000000000000000000000000000000000000000000000000000c0a1#0', 'DRep', 'drep1seedstefanvolkovk7l9z1x3c5v7b9n1m3q5w7e9r1t3y5u7i9o1p3a5', '33cc444455556666777788889999000011112222aaaabbbbccccddd3', 'Yes', 'https://example.org/rationales/stefan-pfms.jsonld', 'e2e0000000000000000000000000000000000000000000000000000000000a03', NULL, 'pending', strftime('%s','now')*1000);
+INSERT INTO action_rationale (ga_id, voter_id, body_html, body_text, source, anchor_url, status, attempts, created_at, fetched_at) VALUES
+  ('e2ec0a000000000000000000000000000000000000000000000000000000c0a1#0', 'drep1seedliamparkq2w4e6r8t0y1u3i5o7p9a1s3d5f7g9h1j3k5l7z9x1c3', '<p>The budget has no milestones a DRep could check, so I vote No until it does.</p>', 'The budget has no milestones a DRep could check, so I vote No until it does.', 'onchain', 'https://example.org/rationales/liam-pfms.jsonld', 'ok', 1, strftime('%s','now')*1000 - 6*3600000, strftime('%s','now')*1000),
+  ('e2ec0a000000000000000000000000000000000000000000000000000000c0a1#0', 'drep1seedmayaokaforv5b7n9m1q3w5e7r9t1y3u5i7o9p1a3s5d7f9g1h3j5', '<p>Government adoption is worth funding and the team has delivered before.</p>', 'Government adoption is worth funding and the team has delivered before.', 'onchain', 'https://example.org/rationales/maya-pfms.jsonld', 'ok', 1, strftime('%s','now')*1000 - 4*3600000, strftime('%s','now')*1000),
+  ('e2ec0a000000000000000000000000000000000000000000000000000000c0a1#0', 'drep1seedstefanvolkovk7l9z1x3c5v7b9n1m3q5w7e9r1t3y5u7i9o1p3a5', '<p>Yes, with a request for quarterly reports.</p>', 'Yes, with a request for quarterly reports.', 'dreptalk', NULL, 'ok', 1, strftime('%s','now')*1000, strftime('%s','now')*1000);
 
 -- DRep group pages (tests/drep-groups.spec.ts). A permissioned group founded at height 0xe2e00a,
 -- managed 2 of 3 by the test wallet's DRep key (account 0 of the default test mnemonic, key hash

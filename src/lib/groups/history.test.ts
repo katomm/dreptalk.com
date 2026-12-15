@@ -96,6 +96,15 @@ describe('historyEntries', () => {
     ]);
   });
 
+  it('reads a remove of a request that was never approved as a rejection', () => {
+    const input: HistoryInput = {
+      events: [{ txHash: T(7), eventIndex: 0, tag: 'remove', subject: key(C), blockHeight: 70, rejected: true }],
+      versions: [{ txHash: T(1), control: P1, admission: P1, profileHash: DOC1 }],
+      signers: new Map([[T(7), [A, PAY]]]),
+    };
+    expect(historyEntries(input, ctx)).toEqual([{ txHash: T(7), blockHeight: 70, kind: 'rejected', text: 'Request of Carol rejected by Alice.' }]);
+  });
+
   it('reads a resignation from the resigned keys of the versions', () => {
     const input: HistoryInput = {
       events: [{ txHash: T(5), eventIndex: 0, tag: 'resign', subject: null, blockHeight: 50 }],

@@ -191,6 +191,8 @@ export interface GroupChanges {
   approvals: Member[];
   leaves: Member[];
   removals: Member[];
+  /** Removes of requests that were never approved. */
+  rejections: Member[];
   /** A policy change with the policy before and after. Admission 'same' follows the control policy. */
   control: { before: ScriptView | null; after: ScriptView | null } | null;
   admission: { before: ScriptView | null; after: ScriptView | null } | 'same' | null;
@@ -207,6 +209,7 @@ export const noChanges = (mode: GroupChanges['mode'] = null): GroupChanges => ({
   approvals: [],
   leaves: [],
   removals: [],
+  rejections: [],
   control: null,
   admission: null,
   profile: null,
@@ -264,7 +267,7 @@ export function describeAction(c: GroupChanges, names: Names): string[] {
 }
 
 /** The marker of a history entry, the icon it shows. */
-export type HistoryKind = 'founded' | 'joined' | 'requested' | 'approved' | 'left' | 'removed' | 'resign' | 'policy' | 'profile' | 'dissolved';
+export type HistoryKind = 'founded' | 'joined' | 'requested' | 'approved' | 'left' | 'removed' | 'rejected' | 'resign' | 'policy' | 'profile' | 'dissolved';
 
 /**
  * One history entry for the changes of one confirmed transaction, e.g. "Carol joined, approved by
@@ -294,6 +297,9 @@ export function describeHistory(c: GroupChanges, signers: string[], names: Names
     note(c.mode === 'permissioned' ? 'requested' : 'joined', c.mode === 'permissioned' ? `${members(otherJoins, names)} requested to join.` : `${members(otherJoins, names)} joined.`);
   }
   if (c.removals.length > 0) note('removed', `${members(c.removals, names)} removed${by}.`);
+  if (c.rejections.length > 0) {
+    note('rejected', `${c.rejections.length > 1 ? 'Requests' : 'Request'} of ${members(c.rejections, names)} rejected${by}.`);
+  }
   if (c.leaves.length > 0) note('left', `${members(c.leaves, names)} left.`);
   // A resign is signed by the resigning key alone, so its signers are not named.
   if (c.resigned !== undefined) note('resign', resignedLine(c.resigned, names, 'resigned'));

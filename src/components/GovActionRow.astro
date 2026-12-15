@@ -9,6 +9,7 @@ import {
 } from '@/lib/governance/view.js';
 import CompositionBar from '@/components/ga/CompositionBar.astro';
 import GovTypePill from '@/components/GovTypePill.astro';
+import StatusPill from '@/components/StatusPill.astro';
 import { resolveNetwork, epochStartUnix, type CardanoNetwork } from '@/lib/config/network.js';
 import { decodeOnchainChanges, summarizeOnchain, parameterChangeScope } from '@/lib/governance/onchain.js';
 import { onchainOldValuesJson } from '@/lib/governance/paramImpactView.js';
@@ -146,7 +147,7 @@ const Root = hasControls ? 'div' : 'a';
   <div class="garow__main">
     <span class="garow__tags">
       <GovTypePill type={action.type} />
-      <span class={`badge badge--${badge.tone}`}>{badge.label}</span>
+      <StatusPill status={action.status} />
       {voteBadge && (
         voteBadge.color
           ? <span class="badge badge--vote" style={`color:${voteBadge.color}`}>{voteBadge.label}</span>
@@ -380,10 +381,7 @@ const Root = hasControls ? 'div' : 'a';
   .garow__accent { color:var(--accent); }
 
   .badge { font-size:0.625rem; font-weight:700; text-transform:uppercase; letter-spacing:0.03em; padding:2px 7px; border-radius:999px; }
-  .badge--active { background:color-mix(in srgb, var(--accent) 14%, transparent); color:var(--accent); }
-  .badge--positive { background:color-mix(in srgb, var(--c-pos) 14%, transparent); color:var(--c-pos); }
   .badge--neutral { background:var(--surface-2); color:var(--muted); }
-  .badge--negative { background:color-mix(in srgb, var(--c-neg) 14%, transparent); color:var(--c-neg); }
   /* Viewer's own vote (vote dashboard): outlined in the vote-tone color so it
      stands apart from the filled status badge next to it. */
   .badge--vote { background:transparent; border:1px solid currentColor; }

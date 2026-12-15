@@ -84,6 +84,7 @@ describe('facet membership per notification kind', () => {
     ['drep_stats', { all: 1, unread: 1, mentions: 0, governance: 0, discussions: 0 }],
     ['delegation_digest', { all: 1, unread: 1, mentions: 0, governance: 0, discussions: 0 }],
     ['rationale_ready', { all: 1, unread: 1, mentions: 0, governance: 0, discussions: 0 }],
+    ['vote_reply', { all: 1, unread: 1, mentions: 0, governance: 0, discussions: 1 }],
   ] as const)('%s counts and filters as %o', (kind, expected) => {
     const unreadItem = item(kind, 1_700_000_000, true);
     expect(countItems([unreadItem])).toEqual(expected);

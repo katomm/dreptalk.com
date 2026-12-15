@@ -7,6 +7,7 @@ import {
   backfillActionMetadata,
   backfillGovTopicSubmittedAt,
   backfillGovTopicTitles,
+  backfillGovOpenersWithoutAbstract,
   refreshTrendingScores,
 } from './sync.js';
 import { META_EXTRACT_VERSION, META_REEXTRACT_MAX_ATTEMPTS } from './metadata.js';
@@ -528,6 +529,53 @@ describe('backfillActionMetadata', () => {
     // The opening post is re-rendered with the now-available abstract.
     const body = await getOpeningPostBody(env.DB, topic.id);
     expect(body).toContain('This Treasury Withdrawal funds Oura by TxPipe.');
+  });
+
+  it('backfillGovOpenersWithoutAbstract explains a hash mismatch in the opening post, then settles', async () => {
+    // A thread opened with the old blanket line although the action's anchor failed its hash check.
+    const { topic } = await createTopic(env.DB, {
+      categorySlug: 'governance-actions',
+      authorId: 'gov-sync',
+      title: 'Info Action (dddd0000#0)',
+      bodyMd: '**On-chain governance action** (Info Action).\n\nNo abstract was provided in the action metadata.',
+      bodyHtml: '<p>No abstract was provided in the action metadata.</p>',
+      source: 'governance',
+      now: NOW_BF,
+      postedAt: NOW_BF,
+      rand: 'mismatch-opener',
+    });
+    await env.DB.batch([
+      buildInsertGovernanceAction(env.DB, {
+        id: 'dddd0000aaaa#0',
+        proposalId: 'gov_mismatch_opener',
+        type: 'InfoAction',
+        title: null,
+        abstract: null,
+        rationaleHtml: null,
+        anchorUrl: 'ipfs://QmWjcHsrq9kKHZZ7aPPFjqN6wLuxH9d8bcqssmrE7H4cvb',
+        anchorHash: 'ff'.repeat(32),
+        anchorStatus: 'hash-mismatch',
+        returnAddress: null,
+        deposit: '100000000000',
+        submittedEpoch: 507,
+        expiryEpoch: 514,
+        metaVersion: 0,
+        topicId: topic.id,
+        now: NOW_BF,
+      }),
+    ]);
+
+    const first = await backfillGovOpenersWithoutAbstract({ db: env.DB, network: 'preprod', limit: 200 });
+    expect(first.updated).toBeGreaterThanOrEqual(1);
+
+    const body = await getOpeningPostBody(env.DB, topic.id);
+    expect(body).not.toContain('No abstract was provided');
+    expect(body).toContain('does not match the hash committed on chain');
+    expect(body).toContain('/ipfs/QmWjcHsrq9kKHZZ7aPPFjqN6wLuxH9d8bcqssmrE7H4cvb');
+
+    // Only-changed: a second run finds every opener current and writes nothing.
+    const second = await backfillGovOpenersWithoutAbstract({ db: env.DB, network: 'preprod', limit: 200 });
+    expect(second.updated).toBe(0);
   });
 
   it('does not bump meta_version when the fetch fails, and counts as failed', async () => {

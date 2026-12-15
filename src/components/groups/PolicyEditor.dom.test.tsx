@@ -142,7 +142,7 @@ describe('PolicyEditor management policy', () => {
   it('names a newly listed admin as a signer', async () => {
     editor({}, [{ url: new RegExp(`check-drep\\?id=${drep(E)}`), body: { registered: true, script: false, keyHash: E, name: 'Erin' } }]);
     fireEvent.click(screen.getByRole('button', { name: 'Change admins or threshold' }));
-    const field = screen.getByRole('textbox', { name: 'Add an admin by DRep id' });
+    const field = screen.getByRole('combobox', { name: 'Add an admin by name or DRep id' });
     fireEvent.change(field, { target: { value: drep(E) } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(await screen.findByRole('checkbox', { name: 'Erin' })).toBeTruthy();
@@ -225,7 +225,7 @@ describe('PolicyEditor on the group page', () => {
     render(<GroupActions groupId={GID} network="preprod" groupName="Council" mode="permissioned" pageStatus="active" profile={{ name: 'Council' }} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Manage the group' }));
     fireEvent.click(screen.getByRole('button', { name: 'Change admins or threshold' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Add an admin by DRep id' }), { target: { value: drep(Z) } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Add an admin by name or DRep id' }), { target: { value: drep(Z) } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     await screen.findByRole('checkbox', { name: 'Zoltan' });
     fireEvent.click(screen.getByRole('button', { name: 'Review and sign' }));

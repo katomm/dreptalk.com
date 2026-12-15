@@ -4,7 +4,7 @@ description: "How a registered DRep casts a Yes, No, or Abstain vote on an open 
 cardLabel: "How to vote"
 category: "For DReps"
 order: 3
-updated: 2026-11-30
+updated: 2026-12-08
 ---
 
 As a registered DRep you can vote on open governance actions directly on DRepTalk and sign the vote in your own wallet. Voting is the core of the role: it is how you turn the voting power delegated to you into a decision on each action. This guide covers who can vote, how the flow works, and what happens to your vote and rationale.
@@ -30,6 +30,8 @@ On the voting dashboard you can also pick choices for several open actions and s
 ### Multisig DReps
 
 A DRep with a script credential votes on the action page with its own flow. One member picks the choice, optionally adds a rationale, and clicks **Start vote**, which uses their wallet to build the transaction. They share the co-sign link with the other script members, who each sign offline with their DRep key and paste the result under **Add signature**. Once enough signatures are collected, the wallet that started the vote clicks **Submit vote** to complete it. Batch voting is not available for script DReps.
+
+<div data-demo="multisig-steps"></div>
 
 ## Adding a rationale
 

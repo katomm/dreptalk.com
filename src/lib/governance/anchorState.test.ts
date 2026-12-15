@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { describeMissingBody } from './anchorState.js';
+import { describeMissingAbstract, describeMissingBody } from './anchorState.js';
 import { META_REEXTRACT_MAX_ATTEMPTS } from './metadata.js';
 
 const base = { anchorUrl: 'ipfs://QmCid/meta.json', anchorStatus: 'fetch-failed', metaAttempts: 0 };
@@ -33,7 +33,7 @@ describe('describeMissingBody', () => {
   it('treats a hash mismatch as final: the document was read, it just does not match', () => {
     const state = describeMissingBody({ ...base, anchorStatus: 'hash-mismatch' });
     expect(state.syncing).toBe(false);
-    expect(state.message).toContain('on-chain hash');
+    expect(state.message).toContain('hash committed on chain');
   });
 
   it('names a genuinely empty document rather than blaming the fetch', () => {
@@ -46,5 +46,27 @@ describe('describeMissingBody', () => {
     const state = describeMissingBody({ anchorUrl: null, anchorStatus: 'no-anchor', metaAttempts: 0 });
     expect(state.syncing).toBe(false);
     expect(state.message).toContain('did not attach');
+  });
+});
+
+describe('describeMissingAbstract', () => {
+  const url = 'ipfs://QmWjcHsrq9kKHZZ7aPPFjqN6wLuxH9d8bcqssmrE7H4cvb';
+
+  it('keeps the plain wording for a readable document without an abstract', () => {
+    expect(describeMissingAbstract(url, 'ok')).toBe('No abstract was provided in the action metadata.');
+  });
+
+  it('names a hash mismatch instead of claiming the document has no abstract', () => {
+    expect(describeMissingAbstract(url, 'hash-mismatch')).toContain('does not match the hash committed on chain');
+  });
+
+  it('names an unreachable anchor without a loading state', () => {
+    for (const status of ['fetch-failed', 'rate-limited', 'unsupported-url']) {
+      expect(describeMissingAbstract(url, status)).toBe('The metadata document could not be retrieved from its anchor.');
+    }
+  });
+
+  it('says so when the proposer attached no document at all', () => {
+    expect(describeMissingAbstract(null, 'no-anchor')).toContain('did not attach');
   });
 });

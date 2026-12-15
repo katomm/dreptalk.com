@@ -4,7 +4,7 @@ description: "How to link to any Cardano DRep, governance action, or individual 
 cardLabel: "Linking to pages"
 category: "About DRepTalk"
 order: 5
-updated: 2026-11-30
+updated: 2026-12-08
 faqs:
   - q: "How do I link to a governance action without knowing its DRepTalk URL?"
     a: "Put the action id after `dreptalk.com/ga/`, in bech32 or hex form, and DRepTalk redirects to its page."
@@ -77,6 +77,8 @@ action's page. The hex forms work too: the 64-character transaction hash
 with `#` and the action index, and the CIP-129 hex form. You do not need to
 build a link by hand, the raw id is enough.
 
+<div data-demo="id-chip"></div>
+
 Other ids get the same treatment. A `drep1…` or `drep_script1…` id links
 to the DRep's profile, and an `addr1…` (or `addr_test1…` on preprod)
 payment address links out to the address page on the Cardano explorer.
@@ -87,6 +89,10 @@ DRepTalk pages render rich preview cards when links are shared: governance
 actions, DRep profiles, and individual votes each carry their own card with
 the key facts. A pasted link in a chat or on social media shows what it
 points to before anyone clicks.
+
+<a href="https://dreptalk.com/t/net-change-limit-cardano-treasury-epochs-613-713-7ac0d510/"><img class="shot" src="/help/shots/share-preview.webp" alt="The preview card of a governance action: its title, the start of the abstract, the Closed status, the proposer, and the DRep yes share of the counted stake as a bar" width="600" height="315" loading="lazy" /></a>
+
+This is the card of a real action, the same image a chat app shows when its link is pasted.
 
 ## Linking from another site
 

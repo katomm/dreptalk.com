@@ -24,9 +24,14 @@ interface Props {
   /** Median vote-timing stat (see voteTimingStat). Only the DRep profile passes
    *  this. The SPO and home cards stay role-neutral and omit it. */
   timing?: { medianDay: number; timed: number; totalVotes: number } | null;
+  /** Element for the card title. The help demo passes 'p' so the example adds
+   *  no section heading to the guide. */
+  headingTag?: 'h2' | 'p';
+  /** At most two columns, for narrow hosts like the help text column. */
+  compact?: boolean;
 }
 
-const { breakdown, rationale, participation, changes = null, percentiles = null, timing = null } = Astro.props;
+const { breakdown, rationale, participation, changes = null, percentiles = null, timing = null, headingTag: Heading = 'h2', compact = false } = Astro.props;
 const donut = buildVoteDonut(breakdown);
 const rStat = rationaleStat(rationale);
 const pStat = participationStat(participation);
@@ -39,8 +44,8 @@ const participationLine =
       : 'No concluded governance actions yet';
 ---
 
-<section class="vstats">
-  <h2 class="vstats__h">Governance record</h2>
+<section class:list={['vstats', { 'vstats--compact': compact }]}>
+  <Heading class="vstats__h">Governance record</Heading>
 
   {donut.total === 0 ? (
     <p class="vstats__empty">No recorded on-chain votes.</p>
@@ -170,7 +175,7 @@ const participationLine =
     box-shadow: var(--shadow);
     padding: 1.25rem 1.5rem;
   }
-  .vstats__h { font-size: 1.125rem; margin: 0 0 1rem; }
+  .vstats__h { font-size: 1.125rem; font-weight: 700; margin: 0 0 1rem; }
   .vstats__empty { color: var(--muted); margin: 0; }
 
   /* Up to four equal-width blocks (participation, rationale, timing, voting
@@ -263,8 +268,9 @@ const participationLine =
   @media (max-width: 1250px) {
     .vstats__body { grid-template-columns: repeat(2, 1fr); }
   }
+  .vstats--compact .vstats__body { grid-template-columns: repeat(2, 1fr); }
   @media (max-width: 700px) {
-    .vstats__body { grid-template-columns: 1fr; }
+    .vstats__body, .vstats--compact .vstats__body { grid-template-columns: 1fr; }
   }
   @media (max-width: 560px) {
     .vstats { padding: 1.1rem; }

@@ -1,5 +1,5 @@
 import { forwardRef, useImperativeHandle, useState, useEffect, useLayoutEffect, useRef, useCallback, type CSSProperties } from 'react';
-import { applyMarkdown, shortcutAction, type MarkdownAction } from '@/lib/forum/markdownToolbar.js';
+import { applyMarkdown, shortcutAction, type MarkdownAction, type SelectionState } from '@/lib/forum/markdownToolbar.js';
 import { TOOLBAR_ICON } from '@/lib/forum/markdownToolbarIcons.js';
 import { continueList } from '@/lib/forum/markdownEnter.js';
 import { linkFromPaste } from '@/lib/forum/markdownPaste.js';
@@ -174,15 +174,47 @@ const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorProps>(fun
     },
   }), []);
 
+  // Applies a programmatic edit and then selects start..end. The changed span
+  // goes through the browser's own insertText so the edit joins the native undo
+  // history and Cmd/Ctrl+Z reverts it. Where insertText is unavailable (test
+  // DOMs, very old browsers) it falls back to a plain controlled update.
+  const commit = useCallback(
+    ({ text, start, end }: SelectionState) => {
+      const el = textareaRef.current;
+      pendingSelRef.current = { start, end };
+      if (el && text === el.value) {
+        // Nothing changed, so no re-render restores the selection: do it here.
+        pendingSelRef.current = null;
+        el.focus();
+        el.setSelectionRange(start, end);
+        return;
+      }
+      if (el && typeof document.execCommand === 'function') {
+        const old = el.value;
+        const max = Math.min(old.length, text.length);
+        let head = 0;
+        while (head < max && old[head] === text[head]) head++;
+        let tail = 0;
+        while (tail < max - head && old[old.length - 1 - tail] === text[text.length - 1 - tail]) tail++;
+        const insert = text.slice(head, text.length - tail);
+        el.focus();
+        el.setSelectionRange(head, old.length - tail);
+        const ok = insert ? document.execCommand('insertText', false, insert) : document.execCommand('delete');
+        // The input event already passed the new value to onChange.
+        if (ok && el.value === text) return;
+      }
+      onChange(text);
+    },
+    [onChange],
+  );
+
   const runAction = useCallback(
     (action: MarkdownAction) => {
       const el = textareaRef.current;
       if (!el) return;
-      const next = applyMarkdown({ text: value, start: el.selectionStart, end: el.selectionEnd }, action);
-      pendingSelRef.current = { start: next.start, end: next.end };
-      onChange(next.text);
+      commit(applyMarkdown({ text: value, start: el.selectionStart, end: el.selectionEnd }, action));
     },
-    [value, onChange],
+    [value, commit],
   );
 
   // Toolbar "@" button: insert an '@' trigger and open the mention picker, so
@@ -369,8 +401,7 @@ const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorProps>(fun
                 const next = continueList({ text: value, start: el.selectionStart, end: el.selectionEnd });
                 if (next) {
                   e.preventDefault();
-                  pendingSelRef.current = { start: next.start, end: next.end };
-                  onChange(next.text);
+                  commit(next);
                 }
               }
             }}
@@ -386,9 +417,8 @@ const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorProps>(fun
               );
               if (next) {
                 e.preventDefault();
-                pendingSelRef.current = { start: next.start, end: next.end };
                 setActive(null);
-                onChange(next.text);
+                commit(next);
               }
             }}
             onKeyUp={(e) => {
