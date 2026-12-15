@@ -54,6 +54,19 @@ export const ADDENDUM_FETCHES_PER_RUN = 10;
 export const ADDENDUM_ORIG_META_PER_RUN = 5;
 export const ADDENDUMS_QUERY_SHARE = 180;
 
+// Anyone can anchor label 1694 for any action for the price of a fee, so the
+// fetch queue and the read path must not let a flood of unverifiable anchors
+// crowd out real addendums.
+// Failed fetches wait before their next try: base * 2^attempts seconds, capped.
+export const ADDENDUM_RETRY_BASE_SEC = 300;
+export const ADDENDUM_RETRY_MAX_SEC = 86_400;
+// Past this many unverified addendums an action's further candidates are
+// fetched only when the run has capacity left, and reads return at most this
+// many unverified entries per action.
+export const ADDENDUM_UNVERIFIED_PER_ACTION_MAX = 50;
+// Statuses that count as verified. Everything else is in the unverified bucket.
+export const ADDENDUM_VERIFIED_STATUSES = ['author-complete', 'author-partial', 'deposit-account'] as const;
+
 // Publish & read bounds matching DRepTalk conventions.
 export const ADDENDUM_CONTEXT_MAX = 40_000;
 export const ADDENDUM_CONTEXT_READ_MAX = 100_000;

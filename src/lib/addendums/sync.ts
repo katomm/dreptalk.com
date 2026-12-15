@@ -407,6 +407,7 @@ export async function syncAddendums(input: SyncAddendumsInput): Promise<SyncAdde
     const pending = await getPendingFetchAddendums(input.db, {
       maxAttempts: ADDENDUM_FETCH_MAX_ATTEMPTS,
       limit: ADDENDUM_FETCHES_PER_RUN,
+      now: input.now,
     });
 
     for (const item of pending) {

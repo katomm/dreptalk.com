@@ -1,3 +1,9 @@
+import {
+  ADDENDUM_RETRY_BASE_SEC,
+  ADDENDUM_RETRY_MAX_SEC,
+  ADDENDUM_UNVERIFIED_PER_ACTION_MAX,
+  ADDENDUM_VERIFIED_STATUSES,
+} from './constants.js';
 import { isRecord } from '../util/isRecord.js';
 import type {
   AddendumAuthorSet,
@@ -422,20 +428,63 @@ export async function getAnchorUrisWithStatusForAction(
   return out;
 }
 
+// SQL list of the verified statuses, for the queries below. Built from a constant, never from input.
+const VERIFIED_STATUS_SQL = ADDENDUM_VERIFIED_STATUSES.map((st) => `'${st}'`).join(', ');
+
+/**
+ * The next addendums to fetch, in an order that keeps a flood of junk anchors
+ * from starving real ones:
+ * 1. Documents DRepTalk hosts itself (only verified authors may pin) come first.
+ * 2. Actions that already hold the maximum of unverified addendums go last.
+ * 3. Round robin across actions: each action's best candidate before any
+ *    action's second one, fresh candidates before retries.
+ * Failed candidates wait out an exponential backoff before they are retried.
+ */
 export async function getPendingFetchAddendums(
   db: D1Database,
-  opts: { maxAttempts: number; limit: number },
+  opts: { maxAttempts: number; limit: number; now: number },
 ): Promise<StoredAddendum[]> {
   const res = await db
     .prepare(
-      `SELECT *
-       FROM ga_addendums
-       WHERE fetch_status IN ('pending', 'fetch-failed', 'rate-limited')
-         AND fetch_attempts < ?
-       ORDER BY first_abs_slot ASC, first_tx_index ASC
-       LIMIT ?`,
+      `WITH cand AS (
+         SELECT a.*,
+                ROW_NUMBER() OVER (
+                  PARTITION BY a.ga_id
+                  ORDER BY a.fetch_attempts ASC, a.first_abs_slot ASC, a.first_tx_index ASC
+                ) AS ga_rank
+           FROM ga_addendums a
+          WHERE a.fetch_status IN ('pending', 'fetch-failed', 'rate-limited')
+            AND a.fetch_attempts < ?
+            AND (a.fetch_status = 'pending'
+                 OR a.updated_at <= ? - MIN(? * (1 << MIN(a.fetch_attempts, 20)), ?))
+       ),
+       unverified AS (
+         SELECT ga_id, COUNT(*) AS n
+           FROM ga_addendums
+          WHERE verification_status <> 'pending'
+            AND verification_status NOT IN (${VERIFIED_STATUS_SQL})
+          GROUP BY ga_id
+       )
+       SELECT cand.*
+         FROM cand
+         LEFT JOIN unverified u ON u.ga_id = cand.ga_id
+        ORDER BY
+          CASE WHEN EXISTS (SELECT 1 FROM gov_action_metadata m WHERE m.hash = cand.data_hash) THEN 0 ELSE 1 END,
+          CASE WHEN COALESCE(u.n, 0) >= ? THEN 1 ELSE 0 END,
+          cand.ga_rank ASC,
+          cand.fetch_attempts ASC,
+          cand.first_abs_slot ASC,
+          cand.first_tx_index ASC
+        LIMIT ?`,
     )
-    .bind(opts.maxAttempts, opts.limit)
+    .bind(
+      opts.maxAttempts,
+      opts.now,
+      ADDENDUM_RETRY_BASE_SEC,
+      ADDENDUM_RETRY_MAX_SEC,
+      ADDENDUM_UNVERIFIED_PER_ACTION_MAX,
+      opts.limit,
+    )
     .all<StoredAddendumDbRow>();
 
   return res.results.map(mapAddendumRow);
@@ -732,6 +781,11 @@ export async function updateAddendumEvaluation(
     .run();
 }
 
+/**
+ * Addendums of one action in chain order: every verified one, plus at most
+ * `ADDENDUM_UNVERIFIED_PER_ACTION_MAX` of the rest (the earliest anchored), so
+ * a flood of unverified anchors cannot blow up the page that reads them.
+ */
 export async function getAddendumsForAction(
   db: D1Database,
   gaId: string,
@@ -739,11 +793,21 @@ export async function getAddendumsForAction(
   const res = await db
     .prepare(
       `SELECT *
-       FROM ga_addendums
-       WHERE ga_id = ?
-       ORDER BY first_abs_slot ASC, first_tx_index ASC`,
+         FROM (
+           SELECT a.*,
+                  CASE WHEN a.verification_status IN (${VERIFIED_STATUS_SQL}) THEN 0
+                       ELSE ROW_NUMBER() OVER (
+                              PARTITION BY a.verification_status IN (${VERIFIED_STATUS_SQL})
+                              ORDER BY a.first_abs_slot ASC, a.first_tx_index ASC
+                            )
+                  END AS unverified_rank
+             FROM ga_addendums a
+            WHERE a.ga_id = ?
+         )
+        WHERE unverified_rank <= ?
+        ORDER BY first_abs_slot ASC, first_tx_index ASC`,
     )
-    .bind(gaId)
+    .bind(gaId, ADDENDUM_UNVERIFIED_PER_ACTION_MAX)
     .all<StoredAddendumDbRow>();
 
   return res.results.map(mapAddendumRow);
