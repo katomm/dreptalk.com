@@ -7,55 +7,32 @@ const GA_TX_HASH = 'e2ea00000000000000000000000000000000000000000000000000000000
 
 test.use({ walletOptions: { accountIndex: freshAccountIndex(), utxos: [{ lovelace: 20_000_000n }] } });
 
-test('shows verified count on Addendums tab, reveals two buckets on hover, and separates verified vs unverified views', async ({
+test('shows only verified addendums up front and keeps unverified submissions folded away at the end', async ({
   page,
 }) => {
   await page.goto(`/t/${SLUG}/`);
   const banner = page.getByRole('region', { name: 'Governance action addendums' });
   await expect(banner).toBeVisible();
   await expect(banner).toContainText('1 Clarification addendum published');
-  await expect(banner).toContainText('1 unverified submission also on chain');
+  await expect(banner).not.toContainText('unverified');
   await expect(banner.getByRole('link', { name: 'View addendums (1)' })).toBeVisible();
 
   const tabLink = page.getByRole('link', { name: 'Addendums (1)', exact: true });
-  await expect(tabLink).toBeVisible();
-
-  // Hovering the Addendums tab reveals the interactive two-bucket breakdown card.
-  await tabLink.hover();
-  const hovercard = page.locator('#ga-addendums-hovercard');
-  await expect(hovercard).toBeVisible();
-  await expect(hovercard).toContainText('Verified');
-  await expect(hovercard).toContainText('Unverified');
-
-  // Choose the Unverified bucket directly from the hovercard -> isolated view.
-  await hovercard.getByRole('link', { name: /Unverified/i }).click();
-  await expect(page).toHaveURL(new RegExp(`/t/${SLUG}/\\?tab=addendums&bucket=unverified`));
-  await expect(page.getByText('Unverified, treat with caution')).toBeVisible();
-  await expect(page.getByText('Unverified: not signed by original authors')).toBeVisible();
-  await expect(page.getByText('Budget milestone breakdown added for clarity.')).toHaveCount(0);
-
-  // Switch to the Verified bucket via the segmented control -> isolated view.
-  const bucketNav = page.getByRole('navigation', { name: 'Addendum verification buckets' });
-  await bucketNav.getByRole('link', { name: /^Verified/ }).click();
-  await expect(page).toHaveURL(new RegExp(`/t/${SLUG}/\\?tab=addendums&bucket=verified`));
+  await tabLink.click();
+  await expect(page).toHaveURL(new RegExp(`/t/${SLUG}/\\?tab=addendums$`));
   await expect(page.getByText('Budget milestone breakdown added for clarity.')).toBeVisible();
   await expect(page.getByText('100k ada across 2 milestones')).toBeVisible();
   await expect(page.getByText('Author-endorsed (not yet ratified as binding)')).toBeVisible();
-  await expect(page.getByText('Unverified: not signed by original authors')).toHaveCount(0);
+
+  // The unverified submission is folded away below the verified ones.
+  const unverifiedCard = page.getByText('Unverified: not signed by original authors');
+  await expect(unverifiedCard).toBeHidden();
+  await page.getByText('1 unverified submission not signed by the authors').click();
+  await expect(unverifiedCard).toBeVisible();
 
   const verifySummary = page.getByText('Cryptographic verification & on-chain anchor details').first();
   await verifySummary.click();
   await expect(page.getByText('Anchor transaction').first()).toBeVisible();
-});
-
-test('lists only verified addendums in the History tab and links to their card', async ({ page }) => {
-  await page.goto(`/t/${SLUG}/?tab=history`);
-  const milestone = page.getByRole('link', { name: /Clarification published by the authors/ });
-  await expect(milestone).toBeVisible();
-  await expect(page.getByText(/Update published by the authors/)).toHaveCount(0);
-  await milestone.click();
-  await expect(page).toHaveURL(/tab=addendums&bucket=verified#addendum-[0-9a-f]{64}$/);
-  await expect(page.locator(':target')).toBeVisible();
 });
 
 test('omits banner and renders Addendums (0) with clean empty state for actions without addendums', async ({

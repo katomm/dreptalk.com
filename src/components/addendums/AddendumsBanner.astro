@@ -18,7 +18,7 @@ const calloutTone =
       ? 'callout--warning'
       : 'callout--info';
 
-const href = onAddendumsTab ? '#addendums-timeline' : `/t/${slug}/?tab=addendums&bucket=verified`;
+const href = onAddendumsTab ? '#addendums-timeline' : `/t/${slug}/?tab=addendums`;
 const countSuffix = banner.verifiedCount > 0 ? ` (${banner.verifiedCount})` : '';
 ---
 
@@ -39,16 +39,9 @@ const countSuffix = banner.verifiedCount > 0 ? ` (${banner.verifiedCount})` : ''
     <path d="M9 15h6" />
   </svg>
   <div class="callout__body">
-    <p class="addb__eyebrow">CIP-0185 Governance Action Addendums</p>
+    <p class="addb__eyebrow">Addendums</p>
     <p class="addb__title">{banner.headline}</p>
     <p class="addb__detail">{banner.detail}</p>
-    {banner.unverifiedCount > 0 && (
-      <p class="addb__unverified">
-        <a href={`/t/${slug}/?tab=addendums&bucket=unverified`}>
-          {banner.unverifiedCount} unverified {banner.unverifiedCount === 1 ? 'submission' : 'submissions'} also on chain
-        </a>
-      </p>
-    )}
   </div>
   <a class:list={['btn', banner.tone === 'danger' ? 'btn-primary' : 'btn-secondary', 'addb__cta']} href={href}>
     {onAddendumsTab ? `Jump to timeline${countSuffix}` : `View addendums${countSuffix}`}
@@ -89,18 +82,6 @@ const countSuffix = banner.verifiedCount > 0 ? ` (${banner.verifiedCount})` : ''
     font-size: 0.85rem;
     color: var(--muted);
     line-height: 1.45;
-  }
-  .addb__unverified {
-    margin: 0.3rem 0 0;
-    font-size: 0.8rem;
-  }
-  .addb__unverified a {
-    color: var(--muted);
-    text-decoration: underline;
-    text-underline-offset: 2px;
-  }
-  .addb__unverified a:hover {
-    color: var(--fg);
   }
   @media (max-width: 640px) {
     .addb {
