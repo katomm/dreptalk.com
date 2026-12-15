@@ -1,6 +1,7 @@
 import {
   ADDENDUM_RETRY_BASE_SEC,
   ADDENDUM_RETRY_MAX_SEC,
+  ADDENDUM_ANCHORS_PER_ADDENDUM_MAX,
   ADDENDUM_UNVERIFIED_PER_ACTION_MAX,
   ADDENDUM_VERIFIED_STATUSES,
 } from './constants.js';
@@ -19,6 +20,26 @@ import type {
   VerifiedAuthorKey,
   VerifiedDocumentSigner,
 } from './types.js';
+
+// SQL list of the verified statuses, for the queries below. Built from a constant, never from input.
+const VERIFIED_STATUS_SQL = ADDENDUM_VERIFIED_STATUSES.map((st) => `'${st}'`).join(', ');
+
+// One action's addendums: every verified one plus the earliest anchored
+// `ADDENDUM_UNVERIFIED_PER_ACTION_MAX` of the rest. Binds (ga_id, cap).
+const CAPPED_ADDENDUMS_SQL = `
+  SELECT *
+    FROM (
+      SELECT a.*,
+             CASE WHEN a.verification_status IN (${VERIFIED_STATUS_SQL}) THEN 0
+                  ELSE ROW_NUMBER() OVER (
+                         PARTITION BY a.verification_status IN (${VERIFIED_STATUS_SQL})
+                         ORDER BY a.first_abs_slot ASC, a.first_tx_index ASC
+                       )
+             END AS unverified_rank
+        FROM ga_addendums a
+       WHERE a.ga_id = ?
+    )
+   WHERE unverified_rank <= ?`;
 
 export interface AddendumSyncStateRow {
   lastBlockHeight: number;
@@ -394,6 +415,11 @@ export async function recordAnchorUriOutcomes(
   await db.batch(outcomes.map(o => stmt.bind(o.status, nowUnix, gaId, dataHash, o.uri)));
 }
 
+/**
+ * Anchors (with per-URI fetch status) of the addendums `getAddendumsForAction`
+ * returns, at most `ADDENDUM_ANCHORS_PER_ADDENDUM_MAX` per document, so
+ * re-anchoring one hash over and over cannot inflate the page either.
+ */
 export async function getAnchorUrisWithStatusForAction(
   db: D1Database,
   gaId: string,
@@ -401,11 +427,17 @@ export async function getAnchorUrisWithStatusForAction(
   const res = await db
     .prepare(
       `SELECT data_hash, tx_hash, uri, last_fetch_status, last_fetched_at
-       FROM ga_addendum_anchors
-       WHERE ga_id = ?
-       ORDER BY abs_slot ASC, tx_index ASC, tx_hash ASC`,
+         FROM (
+           SELECT n.*,
+                  ROW_NUMBER() OVER (PARTITION BY n.data_hash ORDER BY n.abs_slot ASC, n.tx_index ASC, n.tx_hash ASC) AS anchor_rank
+             FROM ga_addendum_anchors n
+            WHERE n.ga_id = ?
+              AND n.data_hash IN (SELECT data_hash FROM (${CAPPED_ADDENDUMS_SQL}))
+         )
+        WHERE anchor_rank <= ?
+        ORDER BY abs_slot ASC, tx_index ASC, tx_hash ASC`,
     )
-    .bind(gaId)
+    .bind(gaId, gaId, ADDENDUM_UNVERIFIED_PER_ACTION_MAX, ADDENDUM_ANCHORS_PER_ADDENDUM_MAX)
     .all<{
       data_hash: string;
       tx_hash: string;
@@ -427,9 +459,6 @@ export async function getAnchorUrisWithStatusForAction(
   }
   return out;
 }
-
-// SQL list of the verified statuses, for the queries below. Built from a constant, never from input.
-const VERIFIED_STATUS_SQL = ADDENDUM_VERIFIED_STATUSES.map((st) => `'${st}'`).join(', ');
 
 /**
  * The next addendums to fetch, in an order that keeps a flood of junk anchors
@@ -791,22 +820,7 @@ export async function getAddendumsForAction(
   gaId: string,
 ): Promise<StoredAddendum[]> {
   const res = await db
-    .prepare(
-      `SELECT *
-         FROM (
-           SELECT a.*,
-                  CASE WHEN a.verification_status IN (${VERIFIED_STATUS_SQL}) THEN 0
-                       ELSE ROW_NUMBER() OVER (
-                              PARTITION BY a.verification_status IN (${VERIFIED_STATUS_SQL})
-                              ORDER BY a.first_abs_slot ASC, a.first_tx_index ASC
-                            )
-                  END AS unverified_rank
-             FROM ga_addendums a
-            WHERE a.ga_id = ?
-         )
-        WHERE unverified_rank <= ?
-        ORDER BY first_abs_slot ASC, first_tx_index ASC`,
-    )
+    .prepare(`${CAPPED_ADDENDUMS_SQL} ORDER BY first_abs_slot ASC, first_tx_index ASC`)
     .bind(gaId, ADDENDUM_UNVERIFIED_PER_ACTION_MAX)
     .all<StoredAddendumDbRow>();
 

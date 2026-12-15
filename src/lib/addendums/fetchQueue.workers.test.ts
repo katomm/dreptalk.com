@@ -1,8 +1,8 @@
 import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { putGovActionMetadata } from '../db/govActionMetadata.js';
-import { ADDENDUM_UNVERIFIED_PER_ACTION_MAX } from './constants.js';
-import { getAddendumsForAction, getPendingFetchAddendums } from './db.js';
+import { ADDENDUM_ANCHORS_PER_ADDENDUM_MAX, ADDENDUM_UNVERIFIED_PER_ACTION_MAX } from './constants.js';
+import { getAddendumsForAction, getAnchorUrisWithStatusForAction, getPendingFetchAddendums } from './db.js';
 
 const NOW = 1_750_000_000;
 const GA_A = `${'a1'.repeat(32)}#0`;
@@ -88,5 +88,24 @@ describe('addendum fetch queue (Workers D1)', () => {
     expect(rows).toHaveLength(ADDENDUM_UNVERIFIED_PER_ACTION_MAX + 1);
     expect(rows.map((r) => r.dataHash)).toContain(verified);
     expect(rows.filter((r) => r.verificationStatus === 'unverified')).toHaveLength(ADDENDUM_UNVERIFIED_PER_ACTION_MAX);
+  });
+});
+
+describe('addendum anchor reads (Workers D1)', () => {
+  it('returns at most a capped number of anchors per document', async () => {
+    await env.DB.prepare('DELETE FROM ga_addendums').run();
+    await env.DB.prepare('DELETE FROM ga_addendum_anchors').run();
+    const dataHash = await addRow(GA_A, { slot: 1, fetchStatus: 'ok', verification: 'unverified' });
+    for (let i = 0; i < ADDENDUM_ANCHORS_PER_ADDENDUM_MAX + 3; i++) {
+      await env.DB.prepare(
+        `INSERT INTO ga_addendum_anchors
+           (tx_hash, ga_id, data_hash, uri, block_height, block_hash, abs_slot, tx_index, block_time, discovered_at)
+         VALUES (?, ?, ?, 'ipfs://x', 1, ?, ?, 0, ?, ?)`,
+      )
+        .bind(hash(), GA_A, dataHash, hash(), i, NOW, NOW)
+        .run();
+    }
+    const byHash = await getAnchorUrisWithStatusForAction(env.DB, GA_A);
+    expect(byHash.get(dataHash)).toHaveLength(ADDENDUM_ANCHORS_PER_ADDENDUM_MAX);
   });
 });
