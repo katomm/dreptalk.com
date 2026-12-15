@@ -1,0 +1,164 @@
+---
+// The page of one of the two predefined delegation options (always abstain,
+// always no confidence). They are no people, so the regular DRep profile with
+// votes, rationales and badges has nothing to say about them. This page says
+// what the option does, how much stake sits in it, and lets a wallet delegate
+// to it with the same dialog a DRep profile uses.
+import Layout from '@/layouts/Layout.astro';
+import DelegateButton from '@/components/DelegateButton.tsx';
+import DrepPowerSparkline from '@/components/DrepPowerSparkline.astro';
+import { requestDb } from '@/lib/db/requestDb.js';
+import { getDrepById } from '@/lib/db/dreps.js';
+import { getDrepVotingPowerSeries } from '@/lib/db/drepVotingPowerHistory.js';
+import { getFollow } from '@/lib/db/delegatorFollows.js';
+import { resolveDelegationView } from '@/lib/delegation/delegationView.js';
+import { loadTrackingViewer } from '@/lib/delegation/viewer';
+import { currentNetwork } from '@/lib/api/response';
+import { formatAda, formatAdaCompact } from '@/lib/forum/view.js';
+import { ogCardVersion } from '@/lib/og/version.js';
+import { DEFAULT_OPTIONS, defaultOptionHref, type DefaultOption } from '@/lib/dreps/defaultOptions.js';
+
+interface Props {
+  option: DefaultOption;
+}
+
+const { option } = Astro.props;
+const info = DEFAULT_OPTIONS[option];
+const other = DEFAULT_OPTIONS[option === 'abstain' ? 'no_confidence' : 'abstain'];
+const db = requestDb();
+const userId = Astro.locals.user?.id ?? null;
+
+const [row, series, viewer, follow] = await Promise.all([
+  db ? getDrepById(db, info.drepId) : Promise.resolve(null),
+  db ? getDrepVotingPowerSeries(db, info.drepId) : Promise.resolve([]),
+  loadTrackingViewer(db ?? undefined, userId),
+  db && userId ? getFollow(db, userId) : Promise.resolve(null),
+]);
+
+// Only a resolved follow says where this person's stake sits today. A pending
+// or missing one says nothing, so the page then stays quiet about it.
+const delegatedHere = resolveDelegationView(follow).kind === option;
+const network = currentNetwork().network;
+
+const description =
+  option === 'abstain'
+    ? 'Delegate your Cardano voting power to always abstain: your stake stays delegated but out of every yes and no count. See how much stake sits there and delegate with your wallet.'
+    : 'Delegate your Cardano voting power to always no confidence: your stake counts as a no on every governance action except a motion of no confidence. See how much stake sits there and delegate with your wallet.';
+// The card shows the power and delegator count, so those version its URL.
+const ogImage = `/og/default-option/${info.slug}.png?v=${ogCardVersion([row?.votingPower, row?.delegatorCount])}`;
+---
+<Layout title={`${info.name} - Default delegation option on DRepTalk`} description={description} ogImage={ogImage}>
+  <nav style="font-size:0.875rem;color:var(--muted);margin-bottom:1rem;">
+    <a href="/">DRepTalk</a>
+    <span style="margin:0 0.375rem;">/</span>
+    <a href="/dreps/">DReps</a>
+  </nav>
+
+  <header class="drep-hd dopt-hd">
+    <div class="drep-hd__main">
+      <div class="drep-hd__tags">
+        <span class="drep-hd__kind">Default option</span>
+      </div>
+      <div class="drep-hd__titlerow">
+        <h1 class="drep-hd__name">{info.name}</h1>
+        {!delegatedHere && (
+          <div class="drep-hd__cta">
+            <DelegateButton client:idle network={network} viewer={viewer} target={{ option }} />
+          </div>
+        )}
+      </div>
+      <p class="dopt-effect">{info.effect}</p>
+      <p class="drep-hd__power">
+        {row?.votingPower != null ? (
+          <>
+            <span class="drep-hd__powerval drep-hd__value--full">{formatAda(row.votingPower)}</span>
+            <span class="drep-hd__powerval drep-hd__value--compact">{formatAdaCompact(row.votingPower)}</span>
+            <span class="drep-hd__powercap">voting power</span>
+          </>
+        ) : (
+          <span class="drep-hd__powercap">Voting power pending</span>
+        )}
+      </p>
+      {row?.delegatorCount != null && (
+        <p class="drep-hd__subline">
+          <span>{row.delegatorCount.toLocaleString('en-US')} {row.delegatorCount === 1 ? 'delegator' : 'delegators'}</span>
+        </p>
+      )}
+    </div>
+  </header>
+
+  {delegatedHere && (
+    <div class="callout callout--success" role="status">
+      <div class="callout__body">
+        Your voting power is delegated to {info.name.toLowerCase()}. <a href="/my-drep/">See your delegation</a>
+      </div>
+    </div>
+  )}
+
+  <section class="dopt-body">
+    <h2>What delegating here means</h2>
+    {option === 'abstain' ? (
+      <>
+        <p>
+          Always abstain is for people who do not want to influence governance outcomes. Your stake is removed
+          from the calculation that decides whether an action passes, so it neither helps an action reach its
+          threshold nor holds one back.
+        </p>
+        <p>
+          It still counts as a delegation, which means it meets the requirement for withdrawing your staking
+          rewards. Your ada stays in your wallet and stays delegated to your stake pool.
+        </p>
+      </>
+    ) : (
+      <>
+        <p>
+          Always no confidence is a standing protest vote against the current constitutional committee. Your
+          stake counts as a no on every governance action, which makes it harder for any action to pass, and as
+          a yes on a motion of no confidence.
+        </p>
+        <p>
+          It counts as a delegation, which means it meets the requirement for withdrawing your staking rewards.
+          Your ada stays in your wallet and stays delegated to your stake pool.
+        </p>
+      </>
+    )}
+
+    <h2>How it works</h2>
+    <p>
+      Your wallet signs one small vote delegation certificate. It costs only the network fee, there is no
+      deposit, and you can switch to a DRep or to the other option at any time with another delegation. DRepTalk
+      never sees your keys.
+    </p>
+    <p>
+      Your stake key has to be registered on chain. Most wallets do that the first time you delegate your ada to
+      a stake pool.
+    </p>
+
+    <h2>Other choices</h2>
+    <ul>
+      <li><a href={defaultOptionHref(other.option)}>{other.name}</a>: {other.effect}</li>
+      <li><a href="/match/">Find a DRep who votes like you</a>, or <a href="/dreps/">browse all DReps</a>.</li>
+    </ul>
+
+    <p class="dopt-more">
+      <a href="/help/default-delegation-options/">Always abstain vs always no confidence</a>
+      <span aria-hidden="true">·</span>
+      <a href="/analytics/#hub-defaults-title">Both options over time</a>
+    </p>
+  </section>
+
+  {series.length > 1 && (
+    <div class="dopt-chart">
+      <DrepPowerSparkline series={series} />
+    </div>
+  )}
+</Layout>
+
+<style>
+  .dopt-effect { margin: 0.35rem 0 0.75rem; max-width: 42rem; }
+  .dopt-body { max-width: 42rem; }
+  .dopt-body h2 { font-size: 1.15rem; margin: 1.75rem 0 0.5rem; }
+  .dopt-body p, .dopt-body li { line-height: 1.6; }
+  .dopt-more { display: flex; gap: 0.5rem; flex-wrap: wrap; font-size: 0.875rem; margin-top: 1.5rem; }
+  .dopt-chart { max-width: 42rem; margin-top: 1.5rem; }
+</style>

@@ -4,7 +4,7 @@
 
 import { describe, it, expect } from 'vitest';
 import type { VotingProcedures, GovernanceAction } from '@evolution-sdk/evolution';
-import { Anchor, Url, VotingProcedures as VP } from '@evolution-sdk/evolution';
+import { Anchor, DRep, Url, VotingProcedures as VP } from '@evolution-sdk/evolution';
 import { METADATA_LABEL } from 'cip-179';
 import {
   buildRegisterDrepParts,
@@ -153,13 +153,32 @@ const STAKE_HASH_HEX = 'ef'.repeat(28);
 
 describe('buildDrepTarget', () => {
   it('builds a key-hash DRep target from a credential hash', () => {
-    const target = buildDrepTarget({ credentialHex: DREP_CRED_HEX, isScript: false });
+    const target = buildDrepTarget({ kind: 'drep', credentialHex: DREP_CRED_HEX, isScript: false });
     expect((target as { _tag: string })._tag).toBe('KeyHashDRep');
   });
 
   it('builds a script-hash DRep target when the DRep is script-controlled', () => {
-    const target = buildDrepTarget({ credentialHex: DREP_CRED_HEX, isScript: true });
+    const target = buildDrepTarget({ kind: 'drep', credentialHex: DREP_CRED_HEX, isScript: true });
     expect((target as { _tag: string })._tag).toBe('ScriptHashDRep');
+  });
+
+  // The ledger encodes the predefined options as one-element arrays, [2] for
+  // always abstain and [3] for always no confidence (Conway CDDL drep).
+  it('builds the always abstain target, encoded as [2]', () => {
+    const target = buildDrepTarget({ kind: 'abstain' });
+    expect((target as { _tag: string })._tag).toBe('AlwaysAbstainDRep');
+    expect(DRep.toCBORHex()(target)).toBe('8102');
+  });
+
+  it('builds the always no confidence target, encoded as [3]', () => {
+    const target = buildDrepTarget({ kind: 'no_confidence' });
+    expect((target as { _tag: string })._tag).toBe('AlwaysNoConfidenceDRep');
+    expect(DRep.toCBORHex()(target)).toBe('8103');
+  });
+
+  it('encodes a key-hash DRep as [0, hash], so the options cannot be confused with it', () => {
+    const target = buildDrepTarget({ kind: 'drep', credentialHex: DREP_CRED_HEX, isScript: false });
+    expect(DRep.toCBORHex()(target)).toBe(`8200581c${DREP_CRED_HEX}`);
   });
 });
 
@@ -188,7 +207,7 @@ describe('stakeCredentialFromRewardAddress', () => {
 describe('queueDelegateVotesOps (fee: stake key required signer)', () => {
   it('queues the vote_deleg cert and declares the stake key as a required signer', () => {
     const { stakeCredential, stakeKeyHash } = stakeCredentialFromRewardAddress(`e0${STAKE_HASH_HEX}`);
-    const drep = buildDrepTarget({ credentialHex: DREP_CRED_HEX, isScript: false });
+    const drep = buildDrepTarget({ kind: 'drep', credentialHex: DREP_CRED_HEX, isScript: false });
     const { rec, calls } = makeBuilderRecorder();
 
     queueDelegateVotesOps(rec as Parameters<typeof queueDelegateVotesOps>[0], {
@@ -200,6 +219,23 @@ describe('queueDelegateVotesOps (fee: stake key required signer)', () => {
     expect(calls.some((c) => c.op === 'delegateToDRep')).toBe(true);
     expect(addSignerKeyHashHex(calls)).toBe(STAKE_HASH_HEX);
     // The CIP-20 attribution tag (label 674) rides along, like register/retire.
+    expect(calls.some((c) => c.op === 'attachMetadata')).toBe(true);
+  });
+
+  it('queues the same cert, signer and tag for a predefined option', () => {
+    const { stakeCredential, stakeKeyHash } = stakeCredentialFromRewardAddress(`e0${STAKE_HASH_HEX}`);
+    const { rec, calls } = makeBuilderRecorder();
+
+    queueDelegateVotesOps(rec as Parameters<typeof queueDelegateVotesOps>[0], {
+      stakeCredential,
+      drep: buildDrepTarget({ kind: 'abstain' }),
+      stakeKeyHash,
+    });
+
+    const deleg = calls.find((c) => c.op === 'delegateToDRep');
+    expect(deleg).toBeDefined();
+    expect(((deleg!.arg as { drep: { _tag: string } }).drep)._tag).toBe('AlwaysAbstainDRep');
+    expect(addSignerKeyHashHex(calls)).toBe(STAKE_HASH_HEX);
     expect(calls.some((c) => c.op === 'attachMetadata')).toBe(true);
   });
 });

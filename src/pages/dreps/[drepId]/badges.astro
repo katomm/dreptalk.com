@@ -6,6 +6,7 @@ import Layout from '@/layouts/Layout.astro';
 import NotFound from '@/components/NotFound.astro';
 import BadgeTile from '@/components/BadgeTile.astro';
 import { getDrepByIdOrSlug } from '@/lib/db/dreps.js';
+import { defaultOptionByDrepId, defaultOptionHref } from '@/lib/dreps/defaultOptions.js';
 import { drepPath, isCanonicalDrepParam } from '@/lib/dreps/profile.js';
 import { getUserByDrepId } from '@/lib/db/users.js';
 import { MYSTERY_BADGE_IMAGE } from '../../../../config/badges.js';
@@ -14,6 +15,11 @@ import { cacheControlForSynced, truncateId } from '@/lib/forum/view.js';
 
 const { drepId } = Astro.params;
 const db = requestDb();
+
+// The predefined options cast no votes and earn no badges. Their raw ids go
+// to the option's own page, like the profile route does.
+const defaultOption = drepId ? defaultOptionByDrepId(drepId) : null;
+if (defaultOption) return Astro.redirect(defaultOptionHref(defaultOption.option), 301);
 
 const drep = drepId && db ? await getDrepByIdOrSlug(db, drepId) : null;
 

@@ -10,8 +10,16 @@
 // instead of returning it unchanged.
 import { parseDrepId, drepIdFromKeyHash } from '../cardano/identity.js';
 import { hexToBytes } from '../crypto/hex.js';
+import { defaultOptionByDrepId } from '../dreps/defaultOptions.js';
 
+//
+// The two predefined options are expected under the exact spelling Koios
+// reports in delegated_drep (drep_always_abstain, drep_always_no_confidence),
+// which is also what delegation_type resolution maps back from. Any other
+// spelling is rejected like any other non-id.
 export function normalizeExpectedDrepId(raw: string): string | null {
+  const option = defaultOptionByDrepId(raw);
+  if (option) return option.drepId;
   const parsed = parseDrepId(raw);
   if (!parsed) return null;
   // A script credential only exists in the CIP-129 form, so it is already

@@ -514,6 +514,13 @@ const selfDelta = selfDrep ? computeVotingPowerDelta(selfDrep.votingPowerSnapsho
     label="DReps pagination"
   />
 
+  {/* The two predefined options close the list: for a reader who went through
+      the DReps and would rather not pick a person. */}
+  <p class="dreps-defaults">
+    Rather not pick a person? You can also delegate to <a href="/dreps/always-abstain/">always abstain</a>{' '}
+    or <a href="/dreps/always-no-confidence/">always no confidence</a>.
+  </p>
+
   {concentration.drepCount > 0 && (
     <a class="drep-conc-teaser drep-stat--alt" href={hubHref('decentralization')}>
       <DonutRing pct={top10Pct} class="drep-conc-teaser__ring" />
@@ -534,6 +541,7 @@ const selfDelta = selfDrep ? computeVotingPowerDelta(selfDrep.votingPowerSnapsho
 </Layout>
 
 <style>
+  .dreps-defaults { color: var(--muted); font-size: 0.875rem; margin: 1rem 0 1.5rem; }
   /* Quiet banner linking to the /analytics/ page, reusing the directory's
      stat-tile tokens (border, radius, surface) so it reads as part of the page. */
   .drep-conc-teaser {

@@ -13,6 +13,7 @@ import { runtimeEnv, currentNetwork } from '@/lib/api/response';
 import { cacheControlForSynced, formatAda, formatAdaCompact, truncateId } from '@/lib/forum/view.js';
 import { listEpochStats } from '@/lib/db/governanceEpochStats.js';
 import { getDefaultDelegationCurrent } from '@/lib/db/defaultDelegation.js';
+import { defaultOptionHref } from '@/lib/dreps/defaultOptions.js';
 import { getDrepActivityBreakdown } from '@/lib/db/drepActivityBreakdown.js';
 import { getProtocolParams } from '@/lib/db/protocolParams.js';
 import { listDrepsForConcentration } from '@/lib/db/dreps.js';
@@ -352,6 +353,7 @@ const powerLabel = (votingPower: string | null | undefined): string =>
 const defaultCards = [
   {
     title: 'Always abstain',
+    href: defaultOptionHref('abstain'),
     ariaLabel: 'Always abstain voting power per epoch',
     power: powerLabel(defaults.abstain?.votingPower),
     delegatorCount: defaults.abstain?.delegatorCount ?? null,
@@ -361,6 +363,7 @@ const defaultCards = [
   },
   {
     title: 'Always no confidence',
+    href: defaultOptionHref('no_confidence'),
     ariaLabel: 'Always no confidence voting power per epoch',
     power: powerLabel(defaults.noConfidence?.votingPower),
     delegatorCount: defaults.noConfidence?.delegatorCount ?? null,
@@ -477,7 +480,7 @@ const activityBars = activity
       <div class="hub-defaults__grid">
         {defaultCards.map((opt) => (
           <div class="hub-defaults__card">
-            <h4 class="hub-defaults__name">{opt.title}</h4>
+            <h4 class="hub-defaults__name"><a href={opt.href}>{opt.title}</a></h4>
             <p class="hub-defaults__power">{opt.power}</p>
             <p class="hub-defaults__meta">
               <span>
@@ -490,6 +493,7 @@ const activityBars = activity
               )}
             </p>
             <EpochSeriesChart title="Voting power" ariaLabel={opt.ariaLabel} points={opt.series} format={fmtAdaCompact} sinceEpoch={sinceCaption(opt.sinceEpoch)} />
+            <p class="hub-defaults__act"><a href={opt.href}>Delegate to {opt.title.toLowerCase()}</a></p>
           </div>
         ))}
       </div>
@@ -1303,6 +1307,15 @@ const activityBars = activity
     margin: 0 0 0.4rem;
     font-size: 1rem;
     font-weight: 650;
+  }
+  .hub-defaults__name a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .hub-defaults__name a:hover { text-decoration: underline; }
+  .hub-defaults__act {
+    margin: 0.75rem 0 0;
+    font-size: 0.875rem;
   }
   .hub-defaults__power {
     margin: 0 0 0.35rem;

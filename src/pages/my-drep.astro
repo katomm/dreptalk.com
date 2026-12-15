@@ -17,6 +17,7 @@ import { getFollow } from '@/lib/db/delegatorFollows';
 import { resolveDelegationView, resolveAwaiting, drepStatusHint, isRetiredStatus } from '@/lib/delegation/delegationView';
 import { SINCE_GIVE_UP_ATTEMPTS } from '@/lib/delegation/refresh';
 import { getDrepById } from '@/lib/db/dreps';
+import { defaultOptionByDrepId, defaultOptionHref } from '@/lib/dreps/defaultOptions.js';
 import { drepPath } from '@/lib/dreps/profile';
 import {
   listDrepActionsSince,
@@ -94,11 +95,14 @@ const [drep, recent, awaitingDrep, groups] = await Promise.all([
       // unbounded and the basis below says so rather than implying a window.
       listRecentDecidedActions(db, RECENT_LIMIT, sinceEpoch ?? undefined)
     : Promise.resolve([] as RecentDecidedAction[]),
-  db && awaiting ? getDrepById(db, awaiting.drepId) : Promise.resolve(null),
+  db && awaiting && !defaultOptionByDrepId(awaiting.drepId) ? getDrepById(db, awaiting.drepId) : Promise.resolve(null),
   groupsP,
 ]);
 
-const awaitingLabel = awaitingDrep?.name?.trim() || (awaiting ? `${awaiting.drepId.slice(0, 12)}…` : '');
+// A predefined option has no name on chain, so its label comes from the site's
+// own copy rather than the dreps row.
+const awaitingOption = awaiting ? defaultOptionByDrepId(awaiting.drepId) : null;
+const awaitingLabel = awaitingOption?.name.toLowerCase() || awaitingDrep?.name?.trim() || (awaiting ? `${awaiting.drepId.slice(0, 12)}…` : '');
 
 // getDrepParticipation counts from the DRep's first registration, so a window
 // that opened before it would report since-figures the profile cannot match. The
@@ -224,8 +228,8 @@ const NO_CHANGE = 'Needs a figure for both epochs';
       {defaultOption && (
         <p class="mdr-head__sub">
           {defaultOption === 'abstain'
-            ? 'Your voting power is delegated to the always abstain option, not to a DRep.'
-            : 'Your voting power is delegated to the always no confidence option, not to a DRep.'}
+            ? <>Your voting power is delegated to the <a href={defaultOptionHref('abstain')}>always abstain</a> option, not to a DRep.</>
+            : <>Your voting power is delegated to the <a href={defaultOptionHref('no_confidence')}>always no confidence</a> option, not to a DRep.</>}
         </p>
       )}
     </div>
@@ -297,6 +301,10 @@ const NO_CHANGE = 'Needs a figure for both epochs';
         </p>
         <p class="mdr-line"><a href="/match/">Find a DRep who votes like you</a></p>
         <p class="mdr-line"><a href="/dreps/">Browse the DRep directory</a></p>
+        <p class="mdr-line">
+          Or pick a default option: <a href={defaultOptionHref('abstain')}>always abstain</a> or{' '}
+          <a href={defaultOptionHref('no_confidence')}>always no confidence</a>
+        </p>
       </section>
     )}
 

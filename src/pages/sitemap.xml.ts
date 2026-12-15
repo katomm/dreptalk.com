@@ -11,6 +11,7 @@ import { ccProfilePath } from '../lib/governance/ccNames.js';
 import { drepGroupsAvailable } from '../lib/groups/gate.js';
 import { slugFor } from '../lib/review/windows.js';
 import { surveysEnabled } from '../lib/surveys/switch.js';
+import { DEFAULT_OPTION_LIST, defaultOptionHref } from '@/lib/dreps/defaultOptions.js';
 import { groupRecipients } from '../lib/treasury/recipients.js';
 
 export const prerender = false;
@@ -35,6 +36,7 @@ export const GET: APIRoute = async ({ site }) => {
     { path: '/discussions/' },
     { path: '/dreps/' },
     { path: '/dreps/movers/' },
+    ...DEFAULT_OPTION_LIST.map((o) => ({ path: defaultOptionHref(o.option) })),
     { path: '/treasury/' },
     { path: '/treasury/recipients/' },
     { path: '/governance-review/' },

@@ -64,6 +64,26 @@ describe('resolveAwaiting', () => {
     expect(resolveAwaiting(follow, resolveDelegationView(follow), 1000 + EXPECTED_TTL_SEC + 1)).toBeNull();
   });
 
+  it('reports a pending always abstain delegation over an old drep follow', () => {
+    const follow = makeFollow({ drep_id: 'OLD', expected_drep_id: 'drep_always_abstain', expected_at: 1000, expected_tx: 'tx' });
+    expect(resolveAwaiting(follow, resolveDelegationView(follow), 1100)).toEqual({ drepId: 'drep_always_abstain', txHash: 'tx' });
+  });
+
+  it('reports nothing once the chain shows always abstain', () => {
+    const follow = makeFollow({ delegation_type: 'abstain', drep_id: null, expected_drep_id: 'drep_always_abstain', expected_at: 1000 });
+    expect(resolveAwaiting(follow, resolveDelegationView(follow), 1100)).toBeNull();
+  });
+
+  it('reports nothing once the chain shows always no confidence', () => {
+    const follow = makeFollow({ delegation_type: 'no_confidence', drep_id: null, expected_drep_id: 'drep_always_no_confidence', expected_at: 1000 });
+    expect(resolveAwaiting(follow, resolveDelegationView(follow), 1100)).toBeNull();
+  });
+
+  it('keeps waiting when the chain shows the other predefined option', () => {
+    const follow = makeFollow({ delegation_type: 'abstain', drep_id: null, expected_drep_id: 'drep_always_no_confidence', expected_at: 1000 });
+    expect(resolveAwaiting(follow, resolveDelegationView(follow), 1100)).toEqual({ drepId: 'drep_always_no_confidence', txHash: null });
+  });
+
   it('reports nothing without a follow row', () => {
     expect(resolveAwaiting(null, { kind: 'no-follow' }, 1000)).toBeNull();
   });

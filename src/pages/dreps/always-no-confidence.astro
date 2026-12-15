@@ -1,0 +1,8 @@
+---
+export const prerender = false;
+
+// Page of a predefined delegation option. A static route, so it wins over the
+// [drepId] profile route, which redirects the raw id here.
+import DefaultOptionProfile from '@/components/DefaultOptionProfile.astro';
+---
+<DefaultOptionProfile option="no_confidence" />

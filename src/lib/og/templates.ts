@@ -614,3 +614,29 @@ export function constitutionCardHtml(m: ConstitutionCardModel): string {
     ${stats}`;
   return cardShell(BRAND_ACCENT, 'Constitution', body);
 }
+
+/** A predefined delegation option (always abstain, always no confidence). */
+export interface DefaultOptionCardModel {
+  name: string;
+  effect: string;
+  stats: { value: string; label: string }[];
+}
+
+export function defaultOptionCardHtml(m: DefaultOptionCardModel): string {
+  const stats = `<div style="display:flex;">
+      ${m.stats
+        .map(
+          (st, i) => `<div style="display:flex;flex-direction:column;${i > 0 ? `margin-left:40px;padding-left:40px;border-left:2px solid ${HAIRLINE};` : ''}">
+        <span style="display:flex;font-size:56px;font-weight:800;color:${INK};letter-spacing:-1px;">${esc(st.value)}</span>
+        <span style="display:flex;font-size:22px;font-weight:500;color:${MUTED};margin-top:4px;">${esc(st.label)}</span>
+      </div>`,
+        )
+        .join('')}
+    </div>`;
+  const body = `<div style="display:flex;flex-direction:column;">
+      ${title(m.name)}
+      <div style="display:flex;font-size:28px;font-weight:500;color:${MUTED};margin-top:12px;line-height:1.35;max-width:1010px;">${esc(m.effect)}</div>
+    </div>
+    ${stats}`;
+  return cardShell(BRAND_ACCENT, 'Default option', body);
+}

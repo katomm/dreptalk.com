@@ -164,3 +164,55 @@ describe('handleTrack: expectation from the delegation dialog', () => {
     expect((result.json as { expectation: string }).expectation).toBe('none');
   });
 });
+
+// A delegation to one of the predefined options, made through the dialog,
+// must not come back as a "your delegation changed" notification. The
+// expectation travels under the raw Koios id, and the follow row resolves to
+// the option's delegation_type with no drep_id.
+describe('handleTrack: expectation for a predefined option', () => {
+  async function changeNotifications(userId: string): Promise<number> {
+    const row = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM notifications WHERE recipient_id = ? AND type = 'delegation_changed'",
+    ).bind(userId).first<{ n: number }>();
+    return row?.n ?? 0;
+  }
+
+  async function switchTo(userId: string, seed: number, target: string, expected: boolean) {
+    const rewardHex = rewardHexFor(seed);
+    const stakeAddr = stakeAddressFromRewardAddressHex(rewardHex, 'preprod') as string;
+    await insertUser(userId, stakeAddr);
+    const base = { accountInfoBatch: async () => [], accountUpdateHistoryBatch: async () => [] };
+    // Baseline: the account follows a regular DRep.
+    await handleTrack({
+      db: env.DB, koios: { ...base, accountInfo: async () => acct(stakeAddr, VALID_DREP_A) },
+      userId, now: 1_700_000_000, network: 'preprod',
+    });
+    // Later the chain reports the option, and the dialog may have announced it.
+    const result = await handleTrack({
+      db: env.DB, koios: { ...base, accountInfo: async () => acct(stakeAddr, target) },
+      userId, now: 1_700_000_600, network: 'preprod',
+      ...(expected ? { expected: { drepId: target, txHash: 'f'.repeat(64), rewardAddressHex: rewardHex } } : {}),
+    });
+    return result;
+  }
+
+  for (const [target, type] of [['drep_always_abstain', 'abstain'], ['drep_always_no_confidence', 'no_confidence']] as const) {
+    it(`records ${target} and sends no change notification for it`, async () => {
+      const userId = `track-opt-${type}`;
+      const result = await switchTo(userId, type === 'abstain' ? 0x51 : 0x52, target, true);
+
+      expect((result.json as { expectation: string }).expectation).toBe('recorded');
+      const row = await getFollow(env.DB, userId);
+      expect(row?.expected_drep_id).toBe(target);
+      expect(row?.delegation_type).toBe(type);
+      expect(row?.drep_id).toBeNull();
+      expect(await changeNotifications(userId)).toBe(0);
+    });
+  }
+
+  it('still notifies when the same switch happens without an expectation', async () => {
+    const userId = 'track-opt-control';
+    await switchTo(userId, 0x53, 'drep_always_abstain', false);
+    expect(await changeNotifications(userId)).toBe(1);
+  });
+});
