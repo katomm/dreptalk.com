@@ -60,7 +60,7 @@ test('omits banner and renders Addendums (0) with clean empty state for actions 
   await expect(tabLink).toBeVisible();
   await tabLink.click();
   await expect(
-    page.getByText('No CIP-0185 addendums have been anchored on chain for this governance action yet.'),
+    page.getByText('No addendums have been published for this governance action yet.'),
   ).toBeVisible();
 });
 
@@ -69,7 +69,7 @@ test('gates publishing UI and /api/addendums/context behind login when logged ou
   request,
 }) => {
   await page.goto(`/t/${SLUG}/?tab=addendums`);
-  await page.getByText('Publish an addendum (CIP-0185)').click();
+  await page.getByText('Publish an addendum', { exact: true }).click();
   await expect(page.getByRole('link', { name: 'Sign in to publish an addendum' })).toBeVisible();
 
   const unauthRes = await request.get(`/api/addendums/context?gaId=${encodeURIComponent(`${GA_TX_HASH}#0`)}`);
@@ -87,23 +87,27 @@ test('signed-in user signs, prepares external JSON-LD, and anchors CIP-0185 labe
   await page.waitForURL('**/home/', { waitUntil: 'commit' });
 
   await page.goto(`/t/${SLUG}/?tab=addendums`);
-  await page.getByText('Publish an addendum (CIP-0185)').click();
+  await page.getByText('Publish an addendum', { exact: true }).click();
   await waitForHydration(page);
 
-  await expect(page.getByText('Target:')).toBeVisible({ timeout: 15_000 });
-  await page.getByLabel('Update type').selectOption('Clarification');
-  await page.getByLabel('Sequence number').fill('3');
-  await page.getByPlaceholder('Explain what is being clarified').fill('E2E clarified scope statement.');
+  // The wallet is not an author of this action, so hosting it yourself is the only way and preselected.
+  await expect(page.getByText('We could not find the authors of this action.')).toBeVisible({ timeout: 15_000 });
+  await page.getByLabel('Type of addendum').selectOption('Clarification');
+  await page.getByText('Advanced', { exact: true }).click();
+  await page.getByLabel('Addendum number', { exact: true }).fill('3');
+  await expect(page.getByRole('checkbox', { name: /Host it myself/ })).toBeChecked();
+  await page.getByPlaceholder('Explain what you clarify').fill('E2E clarified scope statement.');
+  await page.getByRole('button', { name: 'Preview addendum' }).click();
 
-  await page.getByRole('radio', { name: /Bring your own URI/i }).check();
-  await page.getByRole('button', { name: /Sign & generate downloadable JSON-LD/i }).click();
+  await expect(page.getByRole('article', { name: 'Addendum preview' })).toContainText('E2E clarified scope statement.');
+  await page.getByRole('button', { name: 'Sign', exact: true }).click();
 
-  await expect(page.getByText(/Step 2 of 2: Host your signed JSON-LD/i)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Upload the signed file, then paste its link')).toBeVisible({ timeout: 20_000 });
   const externalUrl = 'https://example.org/addendums/e2e-addendum-clarification.jsonld';
-  await page.getByLabel(/Hosted document URI/i).fill(externalUrl);
-  await page.getByRole('button', { name: /Anchor on-chain \(label 1694\)/i }).click();
+  await page.getByLabel('Link to the uploaded file').fill(externalUrl);
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
 
-  await expect(page.getByRole('status').filter({ hasText: 'Addendum anchor submitted on-chain' })).toBeVisible({
+  await expect(page.getByRole('status').filter({ hasText: 'Addendum published' })).toBeVisible({
     timeout: 30_000,
   });
 
@@ -130,4 +134,55 @@ test('signed-in user signs, prepares external JSON-LD, and anchors CIP-0185 labe
   const meta674 = metadata!.get(674n) as Map<unknown, unknown> | undefined;
   expect(meta674).toBeInstanceOf(Map);
   expect(meta674!.get('msg')).toEqual(['dreptalk.com']);
+});
+
+// Proposer Q from e2e/seed.sql, the deposit return account of the second fixture action.
+const Q = { accountIndex: 2147480002, stakeAddr: 'stake_test1upjdcg0y4rdda2qak5aje9k3cfpf0rtr4fh78ja0w82dnuqawam7n' };
+const HOSTED_SLUG = 'e2e-addendums-proposer-action';
+const HOSTED_GA_TX_HASH = 'e2ea000000000000000000000000000000000000000000000000000000000002';
+
+test.describe('proposer publishing', () => {
+  test.use({ walletOptions: { accountIndex: Q.accountIndex, utxos: [{ lovelace: 20_000_000n }] } });
+
+  test('previews and publishes an addendum hosted on DRepTalk in one go', async ({ page, wallet, koios, request }) => {
+    expect(wallet.addresses.reward).toBe(Q.stakeAddr);
+    await koios.setRegisteredWallet(wallet);
+    await signIn(page, 'delegator');
+    await page.waitForURL('**/home/', { waitUntil: 'commit' });
+
+    // Without addendums yet the publish section opens on its own for a signed-in viewer.
+    await page.goto(`/t/${HOSTED_SLUG}/?tab=addendums`);
+    await waitForHydration(page);
+
+    await expect(page.getByText('Signed with the wallet that receives the deposit back')).toBeVisible({ timeout: 15_000 });
+    await page.getByLabel('Type of addendum').selectOption('Narrowing');
+    await page.getByPlaceholder('Explain what you clarify').fill('The budget is reduced to **50k ada**.');
+    await page.getByRole('button', { name: 'Preview addendum' }).click();
+
+    const preview = page.getByRole('article', { name: 'Addendum preview' });
+    await expect(preview).toContainText('Narrowing #1');
+    await expect(preview.locator('strong')).toHaveText('50k ada');
+    await expect(page.getByText('DRepTalk hosts the addendum.')).toBeVisible();
+    await page.getByRole('button', { name: 'Sign and publish' }).click();
+
+    await expect(page.getByRole('status').filter({ hasText: 'Addendum published' })).toBeVisible({
+      timeout: 30_000,
+    });
+
+    const submittedHex = await wallet.lastSubmittedTx();
+    expect(submittedHex).toBeDefined();
+    const parsed = Transaction.fromCBORHex(submittedHex!);
+    const aux = parsed.auxiliaryData;
+    const metadata = aux && aux._tag === 'ConwayAuxiliaryData' ? aux.metadata : undefined;
+    const meta1694 = metadata!.get(1694n) as Map<unknown, unknown>;
+    expect(meta1694.get('txHash')).toBe(HOSTED_GA_TX_HASH);
+    const dataHash = meta1694.get('dataHash') as string;
+    const uri = (meta1694.get('uri') as string[]).join('');
+    expect(uri).toBe(`https://preprod.dreptalk.com/addendum/${dataHash}.jsonld`);
+
+    // The hosted document is served from DRepTalk itself.
+    const doc = await request.get(`/addendum/${dataHash}.jsonld`);
+    expect(doc.status()).toBe(200);
+    expect(await doc.text()).toContain('The budget is reduced');
+  });
 });

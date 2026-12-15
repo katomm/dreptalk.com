@@ -39,7 +39,7 @@ const unverifiedHref = `/t/${slug}/?tab=addendums&bucket=unverified`;
   <div class="ga-addendums__intro">
     <h2 class="ga-addendums__heading">Governance Action Addendums</h2>
     <p class="ga-addendums__sub">
-      CIP-0185 allows proposers to publish cryptographic clarifications, corrections, narrowing statements, commitments, or withdrawal notices after submission without altering the on-chain action itself. Newly anchored transactions appear after 10 block confirmations.
+      Addendums let the authors clarify, correct or narrow a governance action after it was submitted, signed with their wallet. The action on chain stays unchanged. New addendums appear a few minutes after their transaction is confirmed.
     </p>
   </div>
 
@@ -81,7 +81,7 @@ const unverifiedHref = `/t/${slug}/?tab=addendums&bucket=unverified`;
     <div class="card ga-addendums__empty">
       {bucket === 'verified' && timeline.unverifiedCount > 0 ? (
         <p style="margin:0;color:var(--muted);">
-          No verified CIP-0185 addendums have been published yet.{' '}
+          No verified addendums have been published yet.{' '}
           <a href={unverifiedHref}>
             View {timeline.unverifiedCount} unverified {timeline.unverifiedCount === 1 ? 'submission' : 'submissions'}
           </a>
@@ -92,7 +92,7 @@ const unverifiedHref = `/t/${slug}/?tab=addendums&bucket=unverified`;
         </p>
       ) : (
         <p style="margin:0;color:var(--muted);">
-          No CIP-0185 addendums have been anchored on chain for this governance action yet.
+          No addendums have been published for this governance action yet.
         </p>
       )}
     </div>
@@ -110,7 +110,7 @@ const unverifiedHref = `/t/${slug}/?tab=addendums&bucket=unverified`;
     open={timeline.items.length === 0 && isSignedIn}
   >
     <summary class="ga-addendums__publish-summary">
-      Publish an addendum (CIP-0185)
+      Publish an addendum
     </summary>
     <div class="ga-addendums__publish-body">
       <PublishAddendum

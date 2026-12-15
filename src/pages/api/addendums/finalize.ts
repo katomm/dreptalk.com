@@ -1,7 +1,8 @@
 // POST /api/addendums/finalize
 // Verifies the CIP-0008 author witness against the canonical bodyHash and
-// either returns the signed JSON-LD for self-hosting ('external') or pins it
-// to Pinata IPFS ('pinata', gated to verified authors / fallback stake keys).
+// either returns the signed JSON-LD for self-hosting ('external'), stores it
+// on DRepTalk ('dreptalk') or pins it to Pinata IPFS ('pinata'). Both hosted
+// modes are gated to verified authors / fallback stake keys.
 import type { APIRoute } from 'astro';
 import {
   ADDENDUM_RATE_POLICIES,

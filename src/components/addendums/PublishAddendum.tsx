@@ -28,6 +28,7 @@ import { bytesToHex, hexToBytes } from '@/lib/crypto/hex.js';
 import { resolveAnchorUrl } from '@/lib/governance/anchorUrl.js';
 import { REFERENCE_LABEL_MAX, REFERENCE_URI_MAX } from '@/lib/governance/infoActionLimits.js';
 import { pinRefusalMessage } from '@/lib/governance/pinErrorMessage.js';
+import { fetchWithTimeout } from '@/lib/http/fetchWithTimeout.js';
 import type { WalletApi } from '@/lib/governance/walletUtxos.js';
 import { assertWalletNetwork } from '@/lib/wallet/networkGuard.js';
 import { rememberWallet, useCardanoWallets } from '@/lib/wallet/useCardanoWallets.js';
@@ -51,7 +52,6 @@ interface BindingDraft {
 
 interface ReferenceDraft {
   id: string;
-  type: 'Other' | 'GovernanceMetadata';
   label: string;
   uri: string;
 }
@@ -66,33 +66,59 @@ type WalletSignDataApi = Omit<WalletApi, 'signData'> & {
   };
 };
 
+/** Where the signed document lives: on DRepTalk (default), on IPFS, or behind the author's own link. */
+type HostMode = 'dreptalk' | 'pinata' | 'external';
+
+type DraftPayload = {
+  gaId: string;
+  updateType: AddendumUpdateType;
+  sequenceNumber: number;
+  supersedes?: number;
+  updateContext: string;
+  bindingStatements?: Array<{ field: string; originalText?: string; revisedText: string; rationale?: string }>;
+  references?: Array<{ '@type': 'Other'; label: string; uri: string }>;
+  comment?: string;
+};
+
 interface PreparedExternalDoc {
   dataHash: string;
   docJson: string;
   fileName: string;
   txHash: string;
   index: number;
-  signerMatch: string;
 }
 
 type PublishStep =
   | { kind: 'draft' }
+  | { kind: 'preview'; payload: DraftPayload; html: string | null }
   | { kind: 'external-anchor'; doc: PreparedExternalDoc }
-  | { kind: 'done'; txHash: string; dataHash: string; uri: string };
+  | { kind: 'done'; txHash: string };
 
 const UPDATE_TYPE_HELP: Record<AddendumUpdateType, string> = {
-  Clarification:
-    'Author-endorsed when all original authors sign · Resolves ambiguous wording without altering core intent.',
-  Correction:
-    'Author-endorsed when all original authors sign · Fixes an error, typo, or broken link in the original action.',
-  Narrowing:
-    'Author-endorsed when all original authors sign · Constrains scope, budget, or timeline to address feedback.',
-  Commitment:
-    'Author-endorsed when all original authors sign · Records a binding milestone, deliverable, or operational pledge.',
-  Withdrawal:
-    'Author-endorsed when all original authors sign · Formally disavows the governance action and advises DReps to vote No.',
-  Update:
-    'Informational only · Shares general progress or community context without altering binding scope.',
+  Clarification: 'Explains unclear wording without changing what the action asks for.',
+  Correction: 'Fixes a mistake, typo or broken link in the original action.',
+  Narrowing: 'Reduces the scope, budget or timeline, for example in response to feedback.',
+  Commitment: 'Promises a milestone, deliverable or way of working.',
+  Withdrawal: 'Withdraws support for the action and asks DReps to vote No.',
+  Update: 'Shares progress or context. Changes nothing about the action.',
+};
+
+const HOST_COPY: Record<HostMode, { busy: string; summary: string; cta: string }> = {
+  dreptalk: {
+    busy: 'Checking the signature and storing on DRepTalk...',
+    summary: 'DRepTalk hosts the addendum.',
+    cta: 'Sign and publish',
+  },
+  pinata: {
+    busy: 'Checking the signature and storing on IPFS...',
+    summary: 'DRepTalk stores the addendum on IPFS.',
+    cta: 'Sign and publish',
+  },
+  external: {
+    busy: 'Checking the signature...',
+    summary: 'You host the signed file yourself and paste its link after signing.',
+    cta: 'Sign',
+  },
 };
 
 const fieldsetStyle: CSSProperties = {
@@ -118,12 +144,17 @@ const rowGap: CSSProperties = {
   gap: '0.75rem',
 };
 
+const checkLabelStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'flex-start',
+  gap: '0.45rem',
+  fontSize: '0.875rem',
+};
+
+const helpStyle: CSSProperties = { ...mutedStyle, display: 'block', marginTop: '0.25rem' };
+
 function makeRowId(): string {
   return Math.random().toString(36).slice(2, 10);
-}
-
-function shortHash(hash: string): string {
-  return hash.length > 20 ? `${hash.slice(0, 10)}...${hash.slice(-10)}` : hash;
 }
 
 function readableError(err: unknown): string {
@@ -147,9 +178,7 @@ async function signBodyHashWithWallet(
 ): Promise<{ keyHex: string; signatureHex: string }> {
   if (signingKeyMode === 'drep') {
     if (!api.cip95?.getPubDRepKey) {
-      throw new Error(
-        'Selected wallet does not support CIP-95 DRep signing. Choose stake key mode or another wallet.',
-      );
+      throw new Error('This wallet cannot sign with a DRep key. Sign with the stake key or use another wallet.');
     }
     const pubKeyHex = await api.cip95.getPubDRepKey();
     const drepKeyHash = blake2b224(hexToBytes(pubKeyHex));
@@ -170,64 +199,59 @@ async function signBodyHashWithWallet(
   const rewards = await api.getRewardAddresses();
   const rewardAddrHex = rewards[0];
   if (!rewardAddrHex) {
-    throw new Error(
-      'Wallet has no stake reward address for signing. Try DRep key (CIP-95) mode instead.',
-    );
+    throw new Error('This wallet has no stake address to sign with. Try the DRep key under Advanced.');
   }
   const res = await api.signData(rewardAddrHex, bodyHashHex);
   return { keyHex: res.key, signatureHex: res.signature };
 }
 
-function StepIndicator({
-  stepKind,
-  hostMode,
-}: {
-  stepKind: PublishStep['kind'];
-  hostMode: 'pinata' | 'external';
-}) {
-  const labels =
-    hostMode === 'external'
-      ? ['1. Draft & sign', '2. Host JSON-LD & anchor', '3. Anchored on-chain']
-      : ['1. Draft & sign', '2. Pin & anchor on-chain', '3. Anchored on-chain'];
-  const activeIdx = stepKind === 'draft' ? 0 : stepKind === 'external-anchor' ? 1 : 2;
+/** Renders the addendum text the way the action page will, through the shared preview endpoint. */
+async function renderPreviewHtml(md: string): Promise<string | null> {
+  try {
+    const res = await fetchWithTimeout('/api/preview', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ parts: { body: md } }),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { html: string | { body?: string } };
+    return typeof data.html === 'string' ? data.html : (data.html.body ?? null);
+  } catch {
+    return null;
+  }
+}
 
+function AuthorshipNote({ ctx }: { ctx: AddendumPublishContext }) {
+  if (ctx.authorSetStatus === 'verified' && ctx.originalAuthors.length > 0) {
+    const names = ctx.originalAuthors.map((a) => a.name ?? 'an unnamed author').join(', ');
+    return (
+      <p style={{ margin: 0 }}>
+        Signed by the original authors ({names}), your addendum is shown as verified. Sign with the
+        same wallet key that signed the proposal.
+      </p>
+    );
+  }
+  if (ctx.fallbackEligible) {
+    return (
+      <p style={{ margin: 0 }}>
+        The proposal names no signing authors. Signed with the wallet that receives the deposit back,
+        your addendum is shown as coming from the proposer.
+      </p>
+    );
+  }
+  if (ctx.authorSetStatus === 'pending') {
+    return (
+      <p style={{ margin: 0 }}>
+        We are still checking who signed the original proposal. If you are one of its authors, your
+        addendum is verified automatically once that check is done.
+      </p>
+    );
+  }
   return (
-    <ol
-      aria-label="Publishing progress"
-      style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(3, 1fr)',
-        gap: '0.375rem',
-        listStyle: 'none',
-        padding: 0,
-        margin: 0,
-      }}
-    >
-      {labels.map((label, idx) => {
-        const current = idx === activeIdx;
-        const completed = idx < activeIdx;
-        return (
-          <li
-            key={label}
-            aria-current={current ? 'step' : undefined}
-            style={{
-              padding: '0.4rem 0.6rem',
-              borderRadius: '0.375rem',
-              fontSize: '0.78rem',
-              fontWeight: current || completed ? 700 : 500,
-              border: `1px solid ${current ? 'var(--accent)' : 'var(--border)'}`,
-              background: current
-                ? 'color-mix(in srgb, var(--accent) 12%, transparent)'
-                : 'var(--bg)',
-              color: current ? 'var(--accent)' : completed ? 'var(--fg)' : 'var(--muted)',
-              textAlign: 'center',
-            }}
-          >
-            {completed ? `✓ ${label}` : label}
-          </li>
-        );
-      })}
-    </ol>
+    <p style={{ margin: 0 }}>
+      We could not find the authors of this action. Your addendum would be shown as unverified, and
+      DRepTalk cannot host it for you. You can still publish it with your own link under Advanced.
+    </p>
   );
 }
 
@@ -259,15 +283,17 @@ export default function PublishAddendum({
   const [comment, setComment] = useState('');
   const [authorName, setAuthorName] = useState('');
   const [signingKeyMode, setSigningKeyMode] = useState<'stake' | 'drep'>('stake');
-  const [hostMode, setHostMode] = useState<'pinata' | 'external'>(
-    initialContext?.pinningAvailable === false ? 'external' : 'pinata',
-  );
+  const [chosenHostMode, setHostMode] = useState<HostMode>('dreptalk');
   const [externalUri, setExternalUri] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [contextInvalid, setContextInvalid] = useState(false);
   const [step, setStep] = useState<PublishStep>({ kind: 'draft' });
   const [busyLabel, setBusyLabel] = useState<string | null>(null);
   const [copiedJson, setCopiedJson] = useState(false);
+
+  // Without a key DRepTalk can verify, hosting would be refused, so the own link is the only way.
+  const canHost = ctx?.hostingEligible ?? true;
+  const hostMode: HostMode = canHost ? chosenHostMode : 'external';
 
   // Auto-open the enclosing #publish-addendum <details> when navigated via hash.
   useEffect(() => {
@@ -283,17 +309,16 @@ export default function PublishAddendum({
     let active = true;
     setCtxLoading(true);
     fetch(`/api/addendums/context?gaId=${encodeURIComponent(gaId)}`)
-      .then(async res => {
-        if (!res.ok) throw new Error(`Context request failed (${res.status})`);
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`Could not load this action (${res.status})`);
         return (await res.json()) as AddendumPublishContext;
       })
-      .then(data => {
+      .then((data) => {
         if (!active) return;
         setCtx(data);
         setSequenceNumber(String(data.nextSequenceNumber));
-        if (!data.pinningAvailable) setHostMode('external');
       })
-      .catch(err => {
+      .catch((err) => {
         if (!active) return;
         setCtxError(readableError(err));
       })
@@ -307,7 +332,7 @@ export default function PublishAddendum({
 
   const expectedNetworkId = network === 'mainnet' ? 1 : 0;
   const chosenWallet = useMemo(
-    () => wallets.find(w => w.key === selected) ?? null,
+    () => wallets.find((w) => w.key === selected) ?? null,
     [wallets, selected],
   );
 
@@ -316,8 +341,7 @@ export default function PublishAddendum({
       <div className="callout callout--info" style={{ marginTop: '0.75rem' }}>
         <div className="callout__body">
           <p style={{ margin: '0 0 0.5rem' }}>
-            Sign in with your Cardano wallet to draft, CIP-0008 sign, and anchor a CIP-0185 addendum
-            for this governance action.
+            Sign in with your Cardano wallet to publish an addendum for this governance action.
           </p>
           <a className="btn btn-primary" href={loginHref}>
             Sign in to publish an addendum
@@ -329,29 +353,37 @@ export default function PublishAddendum({
 
   function addBindingRow() {
     if (bindings.length >= ADDENDUM_BINDING_STATEMENTS_MAX) return;
-    setBindings(prev => [
+    setBindings((prev) => [
       ...prev,
       { id: makeRowId(), field: '', originalText: '', revisedText: '', rationale: '' },
     ]);
   }
 
+  function updateBinding(id: string, patch: Partial<BindingDraft>) {
+    setBindings((prev) => prev.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+  }
+
+  function updateReference(id: string, patch: Partial<ReferenceDraft>) {
+    setReferences((prev) => prev.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+  }
+
   function removeBindingRow(id: string) {
-    setBindings(prev => prev.filter(row => row.id !== id));
+    setBindings((prev) => prev.filter((row) => row.id !== id));
   }
 
   function addReferenceRow() {
     if (references.length >= ADDENDUM_REFERENCES_MAX) return;
-    setReferences(prev => [...prev, { id: makeRowId(), type: 'Other', label: '', uri: '' }]);
+    setReferences((prev) => [...prev, { id: makeRowId(), label: '', uri: '' }]);
   }
 
   function removeReferenceRow(id: string) {
-    setReferences(prev => prev.filter(row => row.id !== id));
+    setReferences((prev) => prev.filter((row) => row.id !== id));
   }
 
-  function buildRequestPayload() {
+  function buildRequestPayload(): DraftPayload {
     const seqNum = Number(sequenceNumber.trim());
     if (!Number.isInteger(seqNum) || seqNum < 1) {
-      throw new Error('Sequence number must be a positive integer.');
+      throw new Error('The addendum number under Advanced must be a whole number of 1 or more.');
     }
 
     const trimmedSupersedes = supersedes.trim();
@@ -362,22 +394,22 @@ export default function PublishAddendum({
         (supersedesNum ?? 0) < 1 ||
         (supersedesNum ?? 0) >= seqNum)
     ) {
-      throw new Error('Supersedes must be a positive integer less than sequence number.');
+      throw new Error('The replaced addendum number must be lower than this addendum\'s number.');
     }
 
     if (!updateContext.trim()) {
       setContextInvalid(true);
-      throw new Error('Update context is required.');
+      throw new Error('Describe what changes before you continue.');
     }
     setContextInvalid(false);
 
     const cleanedBindings = bindings
       .filter(
-        b => b.field.trim() || b.revisedText.trim() || b.originalText.trim() || b.rationale.trim(),
+        (b) => b.field.trim() || b.revisedText.trim() || b.originalText.trim() || b.rationale.trim(),
       )
-      .map(b => {
+      .map((b) => {
         if (!b.field.trim() || !b.revisedText.trim()) {
-          throw new Error('Each binding statement requires both a field name and revised text.');
+          throw new Error('Each exact change needs the part of the proposal and the new wording.');
         }
         return {
           field: b.field.trim(),
@@ -388,19 +420,13 @@ export default function PublishAddendum({
       });
 
     const cleanedRefs = references
-      .filter(r => r.label.trim() || r.uri.trim())
-      .map(r => {
+      .filter((r) => r.label.trim() || r.uri.trim())
+      .map((r) => {
         const uri = r.uri.trim();
         if (!r.label.trim() || !uri || resolveAnchorUrl(uri) === null) {
-          throw new Error(
-            'Each reference requires a label and a valid https://, http://, or ipfs:// URI.',
-          );
+          throw new Error('Each link needs a title and a URL starting with https://, http:// or ipfs://.');
         }
-        return {
-          '@type': r.type,
-          label: r.label.trim(),
-          uri,
-        };
+        return { '@type': 'Other' as const, label: r.label.trim(), uri };
       });
 
     return {
@@ -417,7 +443,7 @@ export default function PublishAddendum({
 
   async function enableChosenWallet(): Promise<WalletSignDataApi> {
     if (!chosenWallet) {
-      throw new Error('Connect a Cardano wallet extension before signing.');
+      throw new Error('Connect a Cardano wallet first.');
     }
     const enableOpts = signingKeyMode === 'drep' ? { extensions: [{ cip: 95 }] } : undefined;
     const api = (await chosenWallet.raw.enable(enableOpts)) as unknown as WalletSignDataApi;
@@ -425,20 +451,45 @@ export default function PublishAddendum({
     return api;
   }
 
-  async function handleSignAndPrepare(e: FormEvent) {
+  async function handlePreview(e: FormEvent) {
     e.preventDefault();
     setErrorMsg(null);
-
-    let payload: ReturnType<typeof buildRequestPayload>;
+    let payload: DraftPayload;
     try {
       payload = buildRequestPayload();
     } catch (err) {
       setErrorMsg(readableError(err));
       return;
     }
+    setBusyLabel('Preparing the preview...');
+    const html = await renderPreviewHtml(payload.updateContext);
+    setBusyLabel(null);
+    setStep({ kind: 'preview', payload, html });
+  }
+
+  async function submitAnchor(
+    walletApi: WalletSignDataApi,
+    anchor: { txHash: string; index: number; dataHash: string; uri: string },
+  ) {
+    setBusyLabel('Approve the transaction in your wallet (2 of 2)...');
+    const { submitAddendumAnchor } = await import('@/lib/addendums/anchorTx.js');
+    const submitted = await submitAddendumAnchor({
+      walletApi: walletApi as unknown as WalletApi,
+      network,
+      origin: window.location.origin,
+      ...anchor,
+    });
+    if (chosenWallet) rememberWallet(chosenWallet.key);
+    setStep({ kind: 'done', txHash: submitted.txHash });
+  }
+
+  async function handlePublish() {
+    if (step.kind !== 'preview') return;
+    const payload = step.payload;
+    setErrorMsg(null);
 
     try {
-      setBusyLabel('Computing canonical CIP-0100 bodyHash...');
+      setBusyLabel('Preparing your addendum...');
       const prepRes = await fetch('/api/addendums/prepare', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -449,10 +500,10 @@ export default function PublishAddendum({
         error?: string;
       };
       if (!prepRes.ok || !prepJson.bodyHash) {
-        throw new Error(prepJson.error ?? `Prepare failed (${prepRes.status})`);
+        throw new Error(prepJson.error ?? `Preparing failed (${prepRes.status})`);
       }
 
-      setBusyLabel('Waiting for wallet CIP-0008 witness signature...');
+      setBusyLabel('Sign the addendum in your wallet (1 of 2)...');
       const walletApi = await enableChosenWallet();
       const witness = await signBodyHashWithWallet(
         walletApi,
@@ -461,11 +512,7 @@ export default function PublishAddendum({
         expectedNetworkId,
       );
 
-      setBusyLabel(
-        hostMode === 'pinata'
-          ? 'Verifying signature & pinning to IPFS...'
-          : 'Verifying signature & building JSON-LD...',
-      );
+      setBusyLabel(HOST_COPY[hostMode].busy);
       const finRes = await fetch('/api/addendums/finalize', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -480,14 +527,13 @@ export default function PublishAddendum({
         }),
       });
       const finJson = (await finRes.json().catch(() => ({}))) as {
-        hostMode?: 'pinata' | 'external';
+        hostMode?: HostMode;
         anchorUrl?: string;
         dataHash?: string;
         docJson?: string;
         fileName?: string;
         txHash?: string;
         index?: number;
-        signerMatch?: string;
         error?: string;
         message?: string;
         detail?: string;
@@ -500,15 +546,13 @@ export default function PublishAddendum({
           setHostMode('external');
           throw new Error(
             finJson.message ??
-              'Hosted Pinata IPFS is limited to verified authors. Switched to Bring your own URI.',
+              'DRepTalk hosts addendums only for the original authors. Publish it with your own link instead.',
           );
         }
-        throw new Error(
-          finJson.detail ??
-            finJson.message ??
-            finJson.error ??
-            `Finalize failed (${finRes.status})`,
-        );
+        if (finJson.error === 'invalid_witness') {
+          throw new Error('The wallet signature could not be verified. Please try again.');
+        }
+        throw new Error(finJson.message ?? finJson.error ?? `Publishing failed (${finRes.status})`);
       }
 
       if (finJson.hostMode === 'external') {
@@ -519,7 +563,7 @@ export default function PublishAddendum({
           !finJson.txHash ||
           finJson.index === undefined
         ) {
-          throw new Error('Server response missing external hosting payload.');
+          throw new Error('The server response was incomplete. Please try again.');
         }
         setStep({
           kind: 'external-anchor',
@@ -529,7 +573,6 @@ export default function PublishAddendum({
             fileName: finJson.fileName,
             txHash: finJson.txHash,
             index: finJson.index,
-            signerMatch: finJson.signerMatch ?? 'unverified',
           },
         });
         return;
@@ -541,25 +584,12 @@ export default function PublishAddendum({
         !finJson.txHash ||
         finJson.index === undefined
       ) {
-        throw new Error('Server response missing pinned anchor URL.');
+        throw new Error('The server response was incomplete. Please try again.');
       }
 
-      setBusyLabel('Confirm the label 1694 anchor transaction in your wallet...');
-      const { submitAddendumAnchor } = await import('@/lib/addendums/anchorTx.js');
-      const submitted = await submitAddendumAnchor({
-        walletApi: walletApi as unknown as WalletApi,
-        network,
-        origin: window.location.origin,
+      await submitAnchor(walletApi, {
         txHash: finJson.txHash,
         index: finJson.index,
-        dataHash: finJson.dataHash,
-        uri: finJson.anchorUrl,
-      });
-
-      if (chosenWallet) rememberWallet(chosenWallet.key);
-      setStep({
-        kind: 'done',
-        txHash: submitted.txHash,
         dataHash: finJson.dataHash,
         uri: finJson.anchorUrl,
       });
@@ -577,34 +607,14 @@ export default function PublishAddendum({
 
     const uri = externalUri.trim();
     if (!uri || resolveAnchorUrl(uri) === null) {
-      setErrorMsg(
-        'Enter a valid https://, http://, or ipfs:// URI pointing to your uploaded JSON-LD file.',
-      );
+      setErrorMsg('Enter the link to your uploaded file, starting with https://, http:// or ipfs://.');
       return;
     }
 
     const doc = step.doc;
     try {
-      setBusyLabel('Confirm the label 1694 anchor transaction in your wallet...');
       const walletApi = await enableChosenWallet();
-      const { submitAddendumAnchor } = await import('@/lib/addendums/anchorTx.js');
-      const submitted = await submitAddendumAnchor({
-        walletApi: walletApi as unknown as WalletApi,
-        network,
-        origin: window.location.origin,
-        txHash: doc.txHash,
-        index: doc.index,
-        dataHash: doc.dataHash,
-        uri,
-      });
-
-      if (chosenWallet) rememberWallet(chosenWallet.key);
-      setStep({
-        kind: 'done',
-        txHash: submitted.txHash,
-        dataHash: doc.dataHash,
-        uri,
-      });
+      await submitAnchor(walletApi, { txHash: doc.txHash, index: doc.index, dataHash: doc.dataHash, uri });
     } catch (err) {
       setErrorMsg(readableError(err));
     } finally {
@@ -628,7 +638,7 @@ export default function PublishAddendum({
       setCopiedJson(true);
       setTimeout(() => setCopiedJson(false), 2000);
     } catch {
-      setErrorMsg('Could not access clipboard. Use Download signed JSON-LD instead.');
+      setErrorMsg('Could not copy to the clipboard. Use Download instead.');
     }
   }
 
@@ -642,48 +652,10 @@ export default function PublishAddendum({
 
   return (
     <div style={rowGap}>
-      <StepIndicator stepKind={step.kind} hostMode={hostMode} />
-
-      {ctxLoading && <p style={mutedStyle}>Loading governance action authorship context...</p>}
+      {ctxLoading && <p style={mutedStyle}>Loading...</p>}
       {ctxError && (
         <div className="callout callout--warning" role="alert">
           <div className="callout__body">{ctxError}</div>
-        </div>
-      )}
-
-      {ctx && (
-        <div className="callout callout--info" role="note">
-          <div className="callout__body" style={{ fontSize: '0.85rem' }}>
-            <p style={{ margin: '0 0 0.25rem', fontWeight: 600 }}>
-              Target: <code>{govActionId}</code> ({ctx.actionType} · {ctx.actionStatus})
-            </p>
-            {ctx.authorSetStatus === 'verified' && ctx.originalAuthors.length > 0 ? (
-              <p style={{ margin: 0 }}>
-                Original metadata has {ctx.originalAuthors.length} verified author key(s):{' '}
-                {ctx.originalAuthors
-                  .map(a => `${a.name ?? 'Unnamed'} (${a.pubKeyHex.slice(0, 8)}...)`)
-                  .join(', ')}
-                .
-              </p>
-            ) : ctx.fallbackEligible ? (
-              <p style={{ margin: 0 }}>
-                Original proposal has no verified author signatures. Signing with the deposit return
-                key (<code>{ctx.depositReturnKeyHashHex?.slice(0, 10)}...</code>) will mark this
-                addendum as a deposit-account update.
-              </p>
-            ) : ctx.authorSetStatus === 'pending' ? (
-              <p style={{ margin: 0 }}>
-                Original proposal author signatures have not been synced yet. Updates signed with
-                the original author keys will verify automatically once synced.
-              </p>
-            ) : (
-              <p style={{ margin: 0 }}>
-                No matching verified author set or key-based deposit return account is known.
-                Updates signed by other keys will carry an Unverified warning and use a self-hosted
-                URI.
-              </p>
-            )}
-          </div>
         </div>
       )}
 
@@ -696,12 +668,13 @@ export default function PublishAddendum({
         {step.kind === 'done' && (
           <div className="callout callout--success">
             <div className="callout__body" style={{ fontSize: '0.875rem' }}>
-              <p style={{ margin: '0 0 0.4rem', fontWeight: 700 }}>
-                Addendum anchor submitted on-chain
+              <p style={{ margin: '0 0 0.4rem', fontWeight: 700 }}>Addendum published</p>
+              <p style={{ margin: '0 0 0.3rem' }}>
+                It shows up on this page a few minutes after the transaction is confirmed.
               </p>
               <p
                 style={{
-                  margin: '0 0 0.3rem',
+                  margin: '0 0 0.65rem',
                   display: 'flex',
                   flexWrap: 'wrap',
                   alignItems: 'center',
@@ -709,24 +682,10 @@ export default function PublishAddendum({
                   overflowWrap: 'anywhere',
                 }}
               >
-                <span>Transaction:</span>
-                <a
-                  href={txExplorerUrl(network, step.txHash)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <code>{step.txHash}</code>
+                <a href={txExplorerUrl(network, step.txHash)} target="_blank" rel="noopener noreferrer">
+                  View transaction
                 </a>
-                <CopyButton value={step.txHash} label="Copy anchor transaction hash" />
-              </p>
-              <p style={{ margin: '0 0 0.3rem', overflowWrap: 'anywhere' }}>
-                Anchored URI: <code>{step.uri}</code> · Hash:{' '}
-                <code title={step.dataHash}>{shortHash(step.dataHash)}</code>{' '}
-                <CopyButton value={step.dataHash} label="Copy document hash" />
-              </p>
-              <p style={{ margin: '0 0 0.65rem', color: 'var(--muted)' }}>
-                The addendum timeline updates automatically once the transaction reaches 10 block
-                confirmations.
+                <CopyButton value={step.txHash} label="Copy transaction hash" />
               </p>
               <button type="button" className="btn btn-secondary" onClick={resetToDraft}>
                 Publish another addendum
@@ -742,58 +701,23 @@ export default function PublishAddendum({
         </div>
       )}
 
-      {step.kind === 'external-anchor' ? (
+      {step.kind === 'external-anchor' && (
         <form onSubmit={handleAnchorExternal} style={rowGap} noValidate>
           <div className="callout callout--info">
             <div className="callout__body" style={{ fontSize: '0.875rem' }}>
-              <p style={{ margin: '0 0 0.45rem', fontWeight: 700 }}>
-                Step 2 of 2: Host your signed JSON-LD and paste its URI
+              <p style={{ margin: '0 0 0.45rem', fontWeight: 700 }}>Upload the signed file, then paste its link</p>
+              <p style={{ margin: '0 0 0.75rem' }}>
+                Upload this file unchanged to any public place, such as IPFS or your own website. Any
+                edit to the file breaks the signature.
               </p>
-              <ol
-                style={{
-                  margin: '0 0 0.75rem',
-                  paddingLeft: '1.2rem',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.25rem',
-                }}
-              >
-                <li>Download or copy the exact unmodified signed JSON-LD below.</li>
-                <li>
-                  Upload it to IPFS (e.g. Pinata, Blockfrost, nft.storage) or a public HTTPS host.
-                </li>
-                <li>
-                  Paste the resulting <code>ipfs://</code> or <code>https://</code> URI below to
-                  record label <code>1694</code> on-chain (transaction fee only, no deposit).
-                </li>
-              </ol>
-
-              <div
-                style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}
-              >
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
                 <button
                   type="button"
                   className="btn btn-secondary"
                   disabled={busy}
                   onClick={() => downloadPreparedDoc(step.doc)}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
                 >
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={2}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                    <polyline points="7 10 12 15 17 10" />
-                    <line x1="12" y1="15" x2="12" y2="3" />
-                  </svg>
-                  Download signed JSON-LD
+                  Download file
                 </button>
                 <button
                   type="button"
@@ -801,36 +725,15 @@ export default function PublishAddendum({
                   disabled={busy}
                   onClick={() => void copyPreparedDoc(step.doc)}
                 >
-                  {copiedJson ? 'Copied JSON-LD' : 'Copy JSON-LD'}
+                  {copiedJson ? 'Copied' : 'Copy contents'}
                 </button>
-              </div>
-
-              <div
-                style={{
-                  marginTop: '0.65rem',
-                  paddingTop: '0.55rem',
-                  borderTop: '1px solid var(--border)',
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  gap: '0.45rem 1rem',
-                  fontSize: '0.8rem',
-                  color: 'var(--muted)',
-                }}
-              >
-                <span>
-                  File: <code title={step.doc.fileName}>{shortHash(step.doc.dataHash)}.jsonld</code>
-                </span>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-                  blake2b-256: <code title={step.doc.dataHash}>{shortHash(step.doc.dataHash)}</code>
-                  <CopyButton value={step.doc.dataHash} label="Copy document hash" />
-                </span>
               </div>
             </div>
           </div>
 
           <div>
             <label htmlFor={`${formId}-ext-uri`} style={labelStyle}>
-              Hosted document URI (ipfs:// or https://)
+              Link to the uploaded file
             </label>
             <input
               id={`${formId}-ext-uri`}
@@ -838,101 +741,139 @@ export default function PublishAddendum({
               required
               disabled={busy}
               value={externalUri}
-              onChange={e => setExternalUri(e.target.value)}
-              placeholder="ipfs://bafy... or https://example.org/addendum.jsonld"
+              onChange={(e) => setExternalUri(e.target.value)}
+              placeholder="https://... or ipfs://..."
               style={inputStyle}
             />
           </div>
 
           <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
             <button type="submit" className="btn btn-primary" disabled={busy}>
-              {busy ? 'Confirm in wallet...' : 'Anchor on-chain (label 1694)'}
+              {busy ? 'Confirm in wallet...' : 'Publish'}
             </button>
             <button type="button" style={linkButtonStyle} disabled={busy} onClick={resetToDraft}>
               Back to edit
             </button>
           </div>
         </form>
-      ) : step.kind === 'draft' ? (
-        <form onSubmit={handleSignAndPrepare} style={rowGap} noValidate>
+      )}
+
+      {step.kind === 'preview' && (
+        <div style={rowGap}>
           <p style={{ ...mutedStyle, margin: 0 }}>
-            How it works: Draft your update, sign its canonical hash with your wallet (CIP-0008),
-            and anchor the pointer on-chain under metadata label <code>1694</code>. Publishing an
-            addendum only costs a standard transaction fee (no governance deposit).
+            This is how your addendum will appear. Check it before you publish, it cannot be edited
+            afterwards. You can only publish a new addendum that replaces it.
+          </p>
+          <article className="card" aria-label="Addendum preview" style={{ padding: '1rem 1.25rem' }}>
+            <p style={{ margin: '0 0 0.5rem', fontWeight: 700 }}>
+              {step.payload.updateType} #{step.payload.sequenceNumber}
+              {step.payload.supersedes !== undefined && (
+                <span style={{ fontWeight: 400, color: 'var(--muted)' }}>
+                  {' '}
+                  (replaces #{step.payload.supersedes})
+                </span>
+              )}
+            </p>
+            {step.html ? (
+              // biome-ignore lint/security/noDangerouslySetInnerHtml: step.html is server-sanitized markdown (renderMarkdown in src/lib/markdown.ts, via /api/preview)
+              <div className="prose" dangerouslySetInnerHTML={{ __html: step.html }} />
+            ) : (
+              <p style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{step.payload.updateContext}</p>
+            )}
+            {step.payload.bindingStatements && (
+              <div style={{ marginTop: '0.75rem' }}>
+                <p style={{ margin: '0 0 0.35rem', fontWeight: 600 }}>Exact changes</p>
+                <ul style={{ margin: 0, paddingLeft: '1.2rem' }}>
+                  {step.payload.bindingStatements.map((b) => (
+                    <li key={`${b.field}-${b.revisedText}`}>
+                      <strong>{b.field}:</strong> {b.revisedText}
+                      {b.originalText && <span style={{ color: 'var(--muted)' }}> (was: {b.originalText})</span>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {step.payload.references && (
+              <div style={{ marginTop: '0.75rem' }}>
+                <p style={{ margin: '0 0 0.35rem', fontWeight: 600 }}>Links</p>
+                <ul style={{ margin: 0, paddingLeft: '1.2rem' }}>
+                  {step.payload.references.map((r) => (
+                    <li key={r.uri}>
+                      {r.label} <span style={{ color: 'var(--muted)' }}>({r.uri})</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {(authorName.trim() || step.payload.comment) && (
+              <p style={{ margin: '0.75rem 0 0', color: 'var(--muted)' }}>
+                {authorName.trim() && <>Signed as {authorName.trim()}. </>}
+                {step.payload.comment && <>Note: {step.payload.comment}</>}
+              </p>
+            )}
+          </article>
+          <p style={{ ...mutedStyle, margin: 0 }}>
+            {HOST_COPY[hostMode].summary} Your wallet asks twice: once to sign the addendum and once to approve
+            the transaction, which costs only the network fee.
+          </p>
+          <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={busy || wallets.length === 0}
+              onClick={() => void handlePublish()}
+            >
+              {busy ? 'Confirm in wallet...' : HOST_COPY[hostMode].cta}
+            </button>
+            <button type="button" style={linkButtonStyle} disabled={busy} onClick={resetToDraft}>
+              Back to edit
+            </button>
+          </div>
+        </div>
+      )}
+
+      {step.kind === 'draft' && (
+        <form onSubmit={handlePreview} style={rowGap} noValidate>
+          <p style={{ ...mutedStyle, margin: 0 }}>
+            An addendum lets the authors clarify, correct or narrow this governance action after it
+            was submitted. The action on chain stays unchanged, and publishing costs only the network
+            fee.
           </p>
 
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(11rem, 1fr))',
-              gap: '0.75rem',
-            }}
-          >
-            <div>
-              <label htmlFor={`${formId}-type`} style={labelStyle}>
-                Update type
-              </label>
-              <select
-                id={`${formId}-type`}
-                value={updateType}
-                onChange={e => setUpdateType(e.target.value as AddendumUpdateType)}
-                disabled={busy}
-                style={inputStyle}
-              >
-                {CIP185_UPDATE_TYPES.map(t => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </select>
-              <span style={{ ...mutedStyle, display: 'block', marginTop: '0.25rem' }}>
-                {UPDATE_TYPE_HELP[updateType]}
-              </span>
+          {ctx && (
+            <div className="callout callout--info" role="note">
+              <div className="callout__body" style={{ fontSize: '0.85rem' }}>
+                <AuthorshipNote ctx={ctx} />
+              </div>
             </div>
-            <div>
-              <label htmlFor={`${formId}-seq`} style={labelStyle}>
-                Sequence number
-              </label>
-              <input
-                id={`${formId}-seq`}
-                type="number"
-                min={1}
-                required
-                value={sequenceNumber}
-                onChange={e => setSequenceNumber(e.target.value)}
-                disabled={busy}
-                style={inputStyle}
-              />
-              <span style={{ ...mutedStyle, display: 'block', marginTop: '0.25rem' }}>
-                Auto-incremented ordering number for this action&apos;s addendum timeline.
-              </span>
-            </div>
-            <div>
-              <label htmlFor={`${formId}-sup`} style={labelStyle}>
-                Supersedes sequence # (optional)
-              </label>
-              <input
-                id={`${formId}-sup`}
-                type="number"
-                min={1}
-                value={supersedes}
-                onChange={e => setSupersedes(e.target.value)}
-                disabled={busy}
-                placeholder="e.g. 1"
-                style={inputStyle}
-              />
-              <span style={{ ...mutedStyle, display: 'block', marginTop: '0.25rem' }}>
-                Marks an earlier addendum sequence as replaced (requires author-complete match).
-              </span>
-            </div>
+          )}
+
+          <div>
+            <label htmlFor={`${formId}-type`} style={labelStyle}>
+              Type of addendum
+            </label>
+            <select
+              id={`${formId}-type`}
+              value={updateType}
+              onChange={(e) => setUpdateType(e.target.value as AddendumUpdateType)}
+              disabled={busy}
+              style={inputStyle}
+            >
+              {CIP185_UPDATE_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+            <span style={helpStyle}>{UPDATE_TYPE_HELP[updateType]}</span>
           </div>
 
           <div>
             <MarkdownEditor
               idPrefix={`${formId}-ctx`}
-              label="Update context (Markdown, required)"
+              label="What changes, and why"
               value={updateContext}
-              onChange={v => {
+              onChange={(v) => {
                 setUpdateContext(v);
                 if (v.trim()) setContextInvalid(false);
               }}
@@ -942,7 +883,7 @@ export default function PublishAddendum({
               required
               disabled={busy}
               minRows={5}
-              placeholder="Explain what is being clarified, corrected, narrowed, committed, or withdrawn..."
+              placeholder="Explain what you clarify, correct, narrow, commit to or withdraw..."
             />
             {contextInvalid && (
               <p
@@ -953,13 +894,16 @@ export default function PublishAddendum({
                   color: 'var(--danger, #c62828)',
                 }}
               >
-                Update context is required.
+                Describe what changes.
               </p>
             )}
           </div>
 
           <fieldset style={fieldsetStyle}>
-            <legend style={legendStyle}>Binding statements (optional)</legend>
+            <legend style={legendStyle}>Exact changes to the proposal (optional)</legend>
+            <span style={{ ...mutedStyle, marginTop: '-0.25rem' }}>
+              Quote the old and the new wording, for example of the budget or the timeline.
+            </span>
             {bindings.map((row, idx) => (
               <div
                 key={row.id}
@@ -972,10 +916,8 @@ export default function PublishAddendum({
                   gap: '0.5rem',
                 }}
               >
-                <div
-                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
-                >
-                  <span style={mutedStyle}>Statement #{idx + 1}</span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={mutedStyle}>Change {idx + 1}</span>
                   <button
                     type="button"
                     style={linkButtonStyle}
@@ -987,76 +929,56 @@ export default function PublishAddendum({
                 </div>
                 <div>
                   <label htmlFor={`${formId}-bs-field-${row.id}`} style={labelStyle}>
-                    Target field (e.g. abstract, specification.budget)
+                    Part of the proposal (e.g. budget)
                   </label>
                   <input
                     id={`${formId}-bs-field-${row.id}`}
                     type="text"
                     maxLength={ADDENDUM_BINDING_FIELD_MAX}
                     value={row.field}
-                    onChange={e =>
-                      setBindings(prev =>
-                        prev.map(x => (x.id === row.id ? { ...x, field: e.target.value } : x)),
-                      )
-                    }
+                    onChange={(e) => updateBinding(row.id, { field: e.target.value })}
                     disabled={busy}
                     style={inputStyle}
                   />
                 </div>
                 <div>
                   <label htmlFor={`${formId}-bs-orig-${row.id}`} style={labelStyle}>
-                    Original text (optional)
+                    Old wording (optional)
                   </label>
                   <textarea
                     id={`${formId}-bs-orig-${row.id}`}
                     rows={2}
                     maxLength={ADDENDUM_BINDING_TEXT_MAX}
                     value={row.originalText}
-                    onChange={e =>
-                      setBindings(prev =>
-                        prev.map(x =>
-                          x.id === row.id ? { ...x, originalText: e.target.value } : x,
-                        ),
-                      )
-                    }
+                    onChange={(e) => updateBinding(row.id, { originalText: e.target.value })}
                     disabled={busy}
                     style={textAreaStyle}
                   />
                 </div>
                 <div>
                   <label htmlFor={`${formId}-bs-rev-${row.id}`} style={labelStyle}>
-                    Revised text
+                    New wording
                   </label>
                   <textarea
                     id={`${formId}-bs-rev-${row.id}`}
                     rows={2}
                     maxLength={ADDENDUM_BINDING_TEXT_MAX}
                     value={row.revisedText}
-                    onChange={e =>
-                      setBindings(prev =>
-                        prev.map(x =>
-                          x.id === row.id ? { ...x, revisedText: e.target.value } : x,
-                        ),
-                      )
-                    }
+                    onChange={(e) => updateBinding(row.id, { revisedText: e.target.value })}
                     disabled={busy}
                     style={textAreaStyle}
                   />
                 </div>
                 <div>
                   <label htmlFor={`${formId}-bs-rat-${row.id}`} style={labelStyle}>
-                    Rationale (optional)
+                    Reason (optional)
                   </label>
                   <textarea
                     id={`${formId}-bs-rat-${row.id}`}
                     rows={2}
                     maxLength={ADDENDUM_BINDING_RATIONALE_MAX}
                     value={row.rationale}
-                    onChange={e =>
-                      setBindings(prev =>
-                        prev.map(x => (x.id === row.id ? { ...x, rationale: e.target.value } : x)),
-                      )
-                    }
+                    onChange={(e) => updateBinding(row.id, { rationale: e.target.value })}
                     disabled={busy}
                     style={textAreaStyle}
                   />
@@ -1070,80 +992,49 @@ export default function PublishAddendum({
                 disabled={busy || bindings.length >= ADDENDUM_BINDING_STATEMENTS_MAX}
                 onClick={addBindingRow}
               >
-                Add binding statement
+                Add a change
               </button>
             </div>
           </fieldset>
 
           <fieldset style={fieldsetStyle}>
-            <legend style={legendStyle}>References (optional)</legend>
-            {references.map(row => (
+            <legend style={legendStyle}>Links (optional)</legend>
+            {references.map((row) => (
               <div
                 key={row.id}
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'auto 1fr 1.5fr auto',
+                  gridTemplateColumns: 'minmax(8rem, 1fr) minmax(10rem, 1.5fr) auto',
                   gap: '0.5rem',
                   alignItems: 'end',
                 }}
               >
                 <div>
-                  <label htmlFor={`${formId}-ref-type-${row.id}`} style={labelStyle}>
-                    Type
-                  </label>
-                  <select
-                    id={`${formId}-ref-type-${row.id}`}
-                    value={row.type}
-                    onChange={e =>
-                      setReferences(prev =>
-                        prev.map(x =>
-                          x.id === row.id
-                            ? { ...x, type: e.target.value as 'Other' | 'GovernanceMetadata' }
-                            : x,
-                        ),
-                      )
-                    }
-                    disabled={busy}
-                    style={inputStyle}
-                  >
-                    <option value="Other">Other</option>
-                    <option value="GovernanceMetadata">GovernanceMetadata</option>
-                  </select>
-                </div>
-                <div>
                   <label htmlFor={`${formId}-ref-lbl-${row.id}`} style={labelStyle}>
-                    Label
+                    Title
                   </label>
                   <input
                     id={`${formId}-ref-lbl-${row.id}`}
                     type="text"
                     maxLength={REFERENCE_LABEL_MAX}
                     value={row.label}
-                    onChange={e =>
-                      setReferences(prev =>
-                        prev.map(x => (x.id === row.id ? { ...x, label: e.target.value } : x)),
-                      )
-                    }
+                    onChange={(e) => updateReference(row.id, { label: e.target.value })}
                     disabled={busy}
                     style={inputStyle}
                   />
                 </div>
                 <div>
                   <label htmlFor={`${formId}-ref-uri-${row.id}`} style={labelStyle}>
-                    URI
+                    URL
                   </label>
                   <input
                     id={`${formId}-ref-uri-${row.id}`}
                     type="url"
                     maxLength={REFERENCE_URI_MAX}
                     value={row.uri}
-                    onChange={e =>
-                      setReferences(prev =>
-                        prev.map(x => (x.id === row.id ? { ...x, uri: e.target.value } : x)),
-                      )
-                    }
+                    onChange={(e) => updateReference(row.id, { uri: e.target.value })}
                     disabled={busy}
-                    placeholder="https://... or ipfs://..."
+                    placeholder="https://..."
                     style={inputStyle}
                   />
                 </div>
@@ -1164,137 +1055,156 @@ export default function PublishAddendum({
                 disabled={busy || references.length >= ADDENDUM_REFERENCES_MAX}
                 onClick={addReferenceRow}
               >
-                Add reference
+                Add a link
               </button>
             </div>
           </fieldset>
 
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(14rem, 1fr))',
-              gap: '0.75rem',
-            }}
-          >
-            <div>
-              <label htmlFor={`${formId}-name`} style={labelStyle}>
-                Signer display name (optional)
-              </label>
-              <input
-                id={`${formId}-name`}
-                type="text"
-                maxLength={ADDENDUM_AUTHOR_NAME_MAX}
-                value={authorName}
-                onChange={e => setAuthorName(e.target.value)}
-                disabled={busy}
-                placeholder="e.g. Author or organization name"
-                style={inputStyle}
-              />
-            </div>
-            <div>
-              <label htmlFor={`${formId}-comment`} style={labelStyle}>
-                CIP-0100 comment (optional)
-              </label>
-              <input
-                id={`${formId}-comment`}
-                type="text"
-                maxLength={ADDENDUM_COMMENT_MAX}
-                value={comment}
-                onChange={e => setComment(e.target.value)}
-                disabled={busy}
-                placeholder="Short optional note covered by signature"
-                style={inputStyle}
-              />
-            </div>
+          <div>
+            <label htmlFor={`${formId}-name`} style={labelStyle}>
+              Your name (optional)
+            </label>
+            <input
+              id={`${formId}-name`}
+              type="text"
+              maxLength={ADDENDUM_AUTHOR_NAME_MAX}
+              value={authorName}
+              onChange={(e) => setAuthorName(e.target.value)}
+              disabled={busy}
+              placeholder="Shown next to your signature"
+              style={inputStyle}
+            />
           </div>
 
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(14rem, 1fr))',
-              gap: '0.75rem',
-            }}
-          >
-            <fieldset style={fieldsetStyle}>
-              <legend style={legendStyle}>Signing key (CIP-0008)</legend>
-              <label
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                  fontSize: '0.875rem',
-                }}
-              >
-                <input
-                  type="radio"
-                  name={`${formId}-signmode`}
-                  value="stake"
-                  checked={signingKeyMode === 'stake'}
-                  onChange={() => setSigningKeyMode('stake')}
-                  disabled={busy}
-                />
-                Stake reward address key (standard CIP-108 / deposit key)
-              </label>
-              <label
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                  fontSize: '0.875rem',
-                }}
-              >
-                <input
-                  type="radio"
-                  name={`${formId}-signmode`}
-                  value="drep"
-                  checked={signingKeyMode === 'drep'}
-                  onChange={() => setSigningKeyMode('drep')}
-                  disabled={busy}
-                />
-                DRep credential key (CIP-95)
-              </label>
-            </fieldset>
+          {canHost && ctx?.pinningAvailable !== false && hostMode !== 'external' && (
+            <label style={checkLabelStyle}>
+              <input
+                type="checkbox"
+                checked={hostMode === 'pinata'}
+                onChange={(e) => setHostMode(e.target.checked ? 'pinata' : 'dreptalk')}
+                disabled={busy}
+              />
+              <span>
+                Store on IPFS instead of DRepTalk
+                <span style={helpStyle}>
+                  IPFS keeps the addendum available independently of DRepTalk.
+                </span>
+              </span>
+            </label>
+          )}
 
-            <fieldset style={fieldsetStyle}>
-              <legend style={legendStyle}>Document hosting</legend>
-              <label
+          <details>
+            <summary style={{ cursor: 'pointer', fontSize: '0.875rem' }}>Advanced</summary>
+            <div style={{ ...rowGap, marginTop: '0.75rem' }}>
+              <div
                 style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                  fontSize: '0.875rem',
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(11rem, 1fr))',
+                  gap: '0.75rem',
                 }}
               >
+                <div>
+                  <label htmlFor={`${formId}-seq`} style={labelStyle}>
+                    Addendum number
+                  </label>
+                  <input
+                    id={`${formId}-seq`}
+                    type="number"
+                    min={1}
+                    required
+                    value={sequenceNumber}
+                    onChange={(e) => setSequenceNumber(e.target.value)}
+                    disabled={busy}
+                    style={inputStyle}
+                  />
+                  <span style={helpStyle}>Counts up for each addendum to this action.</span>
+                </div>
+                <div>
+                  <label htmlFor={`${formId}-sup`} style={labelStyle}>
+                    Replaces addendum number (optional)
+                  </label>
+                  <input
+                    id={`${formId}-sup`}
+                    type="number"
+                    min={1}
+                    value={supersedes}
+                    onChange={(e) => setSupersedes(e.target.value)}
+                    disabled={busy}
+                    placeholder="e.g. 1"
+                    style={inputStyle}
+                  />
+                  <span style={helpStyle}>Only takes effect when all original authors sign.</span>
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor={`${formId}-comment`} style={labelStyle}>
+                  Short note (optional)
+                </label>
                 <input
-                  type="radio"
-                  name={`${formId}-hostmode`}
-                  value="pinata"
-                  checked={hostMode === 'pinata'}
-                  onChange={() => setHostMode('pinata')}
-                  disabled={busy || ctx?.pinningAvailable === false}
+                  id={`${formId}-comment`}
+                  type="text"
+                  maxLength={ADDENDUM_COMMENT_MAX}
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                  disabled={busy}
+                  style={inputStyle}
                 />
-                Host on DRepTalk IPFS (Pinata; authors &amp; fallback deposit key only)
-              </label>
-              <label
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                  fontSize: '0.875rem',
-                }}
-              >
+              </div>
+
+              <fieldset style={fieldsetStyle}>
+                <legend style={legendStyle}>Sign with</legend>
+                <label style={checkLabelStyle}>
+                  <input
+                    type="radio"
+                    name={`${formId}-signmode`}
+                    value="stake"
+                    checked={signingKeyMode === 'stake'}
+                    onChange={() => setSigningKeyMode('stake')}
+                    disabled={busy}
+                  />
+                  The wallet&apos;s stake key (usual for proposals)
+                </label>
+                <label style={checkLabelStyle}>
+                  <input
+                    type="radio"
+                    name={`${formId}-signmode`}
+                    value="drep"
+                    checked={signingKeyMode === 'drep'}
+                    onChange={() => setSigningKeyMode('drep')}
+                    disabled={busy}
+                  />
+                  The wallet&apos;s DRep key
+                </label>
+              </fieldset>
+
+              <label style={checkLabelStyle}>
                 <input
-                  type="radio"
-                  name={`${formId}-hostmode`}
-                  value="external"
+                  type="checkbox"
                   checked={hostMode === 'external'}
-                  onChange={() => setHostMode('external')}
-                  disabled={busy}
+                  onChange={(e) => setHostMode(e.target.checked ? 'external' : 'dreptalk')}
+                  disabled={busy || !canHost}
                 />
-                Bring your own URI (download signed JSON-LD &amp; paste URI)
+                <span>
+                  Host it myself
+                  <span style={helpStyle}>
+                    You download the signed file, upload it anywhere public and paste its link.
+                  </span>
+                </span>
               </label>
-            </fieldset>
-          </div>
+
+              <details>
+                <summary style={{ cursor: 'pointer', fontSize: '0.8rem', color: 'var(--muted)' }}>
+                  Technical details
+                </summary>
+                <p style={{ ...mutedStyle, margin: '0.5rem 0 0', overflowWrap: 'anywhere' }}>
+                  The addendum is a CIP-0185 document for <code>{govActionId}</code>, signed with
+                  CIP-0008 over its canonical body hash and anchored on chain under transaction
+                  metadata label 1694.
+                </p>
+              </details>
+            </div>
+          </details>
 
           {wallets.length > 0 ? (
             <WalletPicker
@@ -1302,30 +1212,21 @@ export default function PublishAddendum({
               selected={selected}
               onSelect={setSelected}
               disabled={busy}
-              label="Signing & fee-paying wallet"
+              label="Wallet"
             />
           ) : (
             <p style={mutedStyle}>
-              No Cardano wallet extension detected yet. Install a CIP-30 wallet (e.g. Lace, Eternl)
-              to sign and submit.
+              No Cardano wallet found. Install a browser wallet such as Lace or Eternl to publish.
             </p>
           )}
 
           <div>
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={busy || wallets.length === 0}
-            >
-              {busy
-                ? 'Signing in wallet...'
-                : hostMode === 'pinata'
-                  ? 'Sign, pin to IPFS & anchor on-chain'
-                  : 'Sign & generate downloadable JSON-LD'}
+            <button type="submit" className="btn btn-primary" disabled={busy}>
+              Preview addendum
             </button>
           </div>
         </form>
-      ) : null}
+      )}
     </div>
   );
 }

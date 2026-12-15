@@ -6,6 +6,7 @@ import { encodeBech32 } from '../crypto/bech32.js';
 import { blake2b224, blake2b256 } from '../crypto/blake.js';
 import { bytesToHex } from '../crypto/hex.js';
 import { buildTestCose } from '../governance/__fixtures__/buildTestCose.js';
+import { fetchAnchorDoc } from '../governance/metadata.js';
 import { canonicalizeCip100Body } from './canonical.js';
 import { upsertAuthorSet } from './db.js';
 import { encodeGovActionId } from './govActionId.js';
@@ -279,6 +280,45 @@ describe('CIP-0185 publishHandler (Workers D1)', () => {
     expect((pinRes2.json as { reused?: boolean }).reused).toBe(true);
     expect(uploader).toHaveBeenCalledTimes(1);
     expect(pinGateSpy2).toHaveBeenCalledTimes(1);
+
+    // 4. Hosting on DRepTalk: refused for a non-author, served from our own site for the author.
+    const blockedHost = await handleAddendumFinalize({
+      body: {
+        ...draftBody,
+        hostMode: 'dreptalk',
+        author: { keyHex: nonAuthSig.coseKeyHex, signatureHex: nonAuthSig.coseSign1Hex },
+      },
+      db: env.DB,
+      network: 'preprod',
+      expectedNetworkId: 0,
+      nowMs: NOW_MS,
+      fetcher,
+    });
+    expect(blockedHost.status).toBe(403);
+
+    const hosted = await handleAddendumFinalize({
+      body: {
+        ...draftBody,
+        hostMode: 'dreptalk',
+        author: { name: 'Alice', keyHex: authSig.coseKeyHex, signatureHex: authSig.coseSign1Hex },
+      },
+      db: env.DB,
+      network: 'preprod',
+      expectedNetworkId: 0,
+      nowMs: NOW_MS,
+      fetcher,
+    });
+    expect(hosted.status).toBe(200);
+    const hostedJson = hosted.json as { hostMode: string; anchorUrl: string; dataHash: string };
+    expect(hostedJson.hostMode).toBe('dreptalk');
+    expect(hostedJson.anchorUrl).toBe(`https://preprod.dreptalk.com/addendum/${hostedJson.dataHash}.jsonld`);
+    // The sync reads the hosted document straight from D1 and it passes the strict hash check.
+    const readBack = await fetchAnchorDoc(hostedJson.anchorUrl, hostedJson.dataHash, {
+      db: env.DB,
+      fetchImpl: fetcher,
+      strictHash: true,
+    });
+    expect(readBack.status).toBe('ok');
   });
 
   it('allows deposit return key fallback pinning when O is empty and rejects invalid witnesses', async () => {

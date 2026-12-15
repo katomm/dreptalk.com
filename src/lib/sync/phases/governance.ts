@@ -248,6 +248,7 @@ export const governancePhases: readonly SyncPhaseDef<GovernanceSyncContext>[] = 
         now: Math.floor(ctx.now / 1000),
         gateway: ctx.gateway,
         budget: allowance(ctx.meter, ADDENDUMS_QUERY_SHARE),
+        cleanupHostedDocs: ctx.heavy,
       });
       if (res.healthy) ctx.state.addendumsHealthy = true;
       console.log(

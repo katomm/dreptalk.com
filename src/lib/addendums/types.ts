@@ -220,5 +220,7 @@ export interface AddendumPublishContext {
   depositReturnAddress: string | null;
   depositReturnKeyHashHex: string | null;
   fallbackEligible: boolean;
+  /** Whether DRepTalk would host a document signed by the right key (authors, deposit key, or still unknown). */
+  hostingEligible: boolean;
   pinningAvailable: boolean;
 }

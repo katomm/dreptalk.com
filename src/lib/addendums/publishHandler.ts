@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { CardanoNetwork } from '../config/network.js';
+import { type CardanoNetwork, resolveNetwork } from '../config/network.js';
 import { blake2b224 } from '../crypto/blake.js';
 import { bytesToHex, hexToBytes } from '../crypto/hex.js';
 import { putGovActionMetadata, serveGovActionMetadata } from '../db/govActionMetadata.js';
@@ -27,6 +27,7 @@ import {
   CIP185_UPDATE_TYPES,
 } from './constants.js';
 import { getAddendumsForAction, getAuthorSetForAction, getGovernanceActionSummary } from './db.js';
+import { addendumDocPath, putAddendumDoc } from './docs.js';
 import { encodeGovActionId, parseActionKey, rewardKeyHashFromStakeAddress } from './govActionId.js';
 import { resolveActionAuthorSet } from './sync.js';
 import type {
@@ -75,7 +76,7 @@ const baseBodySchema = z.object({
 });
 
 const finalizeSchema = baseBodySchema.extend({
-  hostMode: z.enum(['pinata', 'external']),
+  hostMode: z.enum(['dreptalk', 'pinata', 'external']),
   author: z.object({
     name: z.string().max(ADDENDUM_AUTHOR_NAME_MAX).optional(),
     keyHex: z
@@ -278,6 +279,9 @@ export async function handleAddendumContext(input: {
     depositReturnAddress: action.returnAddress,
     depositReturnKeyHashHex,
     fallbackEligible,
+    // Mirrors the finalize gate: verified authors, the deposit key fallback,
+    // or authors not resolved yet (finalize resolves them on demand).
+    hostingEligible: originalAuthors.length > 0 || fallbackEligible || authorSetStatus === 'pending',
     pinningAvailable: input.hasPinataJwt,
   };
 
@@ -336,6 +340,8 @@ export type PinGateChecker = () => Promise<
  * account, and either:
  * - returns `{ hostMode: 'external', dataHash, docJson, fileName }` without
  *   pinning or spending Pinata budget, or
+ * - stores the document on DRepTalk ('dreptalk', the default) and returns its
+ *   URL under /addendum/, gated like Pinata to authors or the deposit key, or
  * - enforces the Pinata authorship/deposit-account spam guard, invokes
  *   `pinGate()`, pins the exact bytes to IPFS, and records `kind: 'cip185'` in
  *   `gov_action_metadata`.
@@ -402,8 +408,8 @@ export async function handleAddendumFinalize(input: {
 
     const nowSec = Math.floor(input.nowMs / 1000);
     let authorSet = await getAuthorSetForAction(input.db, cleaned.gaId);
-    if (!authorSet && parsed.data.hostMode === 'pinata') {
-      // Cache miss on interactive Pinata pin: inspect original authors read-only
+    if (!authorSet && parsed.data.hostMode !== 'external') {
+      // Cache miss on interactive hosting: inspect original authors read-only
       // (only persisting if 'verified', never burning sync retry attempts).
       authorSet = await resolveActionAuthorSet(action, {
         db: input.db,
@@ -453,16 +459,37 @@ export async function handleAddendumFinalize(input: {
       };
     }
 
-    // Hosted Pinata pinning spam guard: restrict DRepTalk's shared Pinata
-    // account to original proposal authors (or the deposit return key when O is
-    // empty/unknown). Other signers can still publish via hostMode='external'.
+    // Hosting spam guard: DRepTalk hosts documents (on its own site or its
+    // shared Pinata account) only for original proposal authors, or the deposit
+    // return key when O is empty or unknown. Other signers can still publish
+    // with their own link (hostMode='external').
     if (signerMatch === 'unverified') {
       return {
         status: 403,
         json: {
           error: 'pin_requires_author',
           message:
-            'Hosted Pinata IPFS pinning is limited to verified proposal authors (or the deposit return account when original authors are absent/unavailable). Use "Bring your own URI" to self-host and anchor this signed document.',
+            'DRepTalk hosts addendums only for the original authors of this governance action. You can still publish it with your own link under Advanced.',
+        },
+      };
+    }
+
+    if (parsed.data.hostMode === 'dreptalk') {
+      await putAddendumDoc(input.db, {
+        hash: dataHash,
+        gaId: cleaned.gaId,
+        body: docJson,
+        createdBy: signerKeyHash,
+        now: nowSec,
+      });
+      return {
+        status: 200,
+        json: {
+          hostMode: 'dreptalk',
+          anchorUrl: `${resolveNetwork(input.network).siteOrigin}${addendumDocPath(dataHash)}`,
+          dataHash,
+          txHash: cleaned.txHash,
+          index: cleaned.index,
         },
       };
     }

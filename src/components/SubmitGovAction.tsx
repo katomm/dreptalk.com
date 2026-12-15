@@ -1612,7 +1612,7 @@ export default function SubmitGovAction({ network, displayName, openDrafts = [],
                       href={`/t/${pollState.slug}/?tab=addendums#publish-addendum`}
                       style={{ color: 'var(--accent)', fontWeight: 600 }}
                     >
-                      Publish a signed CIP-0185 addendum
+                      Publish an addendum
                     </a>
                     .
                   </p>
@@ -1630,8 +1630,8 @@ export default function SubmitGovAction({ network, displayName, openDrafts = [],
             )}
             {addendumsAvailable(network) && pollState.kind !== 'synced' && (
               <p style={{ margin: '0.5rem 0 0', color: 'var(--muted)', fontSize: '0.8125rem' }}>
-                Once your proposal appears on DRepTalk, you can clarify, correct, or narrow details anytime via signed
-                CIP-0185 addendums from its Addendums tab.
+                Once your proposal appears on DRepTalk, you can clarify, correct, or narrow details anytime with an
+                addendum from its Addendums tab.
               </p>
             )}
           </div>
@@ -1865,7 +1865,7 @@ export default function SubmitGovAction({ network, displayName, openDrafts = [],
               Signs the metadata with your wallet&apos;s reward key. The document then shows &quot;Signed with wallet
               key&quot;. The name below is self-declared, not independently verified.
               {addendumsAvailable(network) &&
-                ' Signing also enables publishing verified CIP-0185 addendums for this action after submission.'}
+                ' Signing also lets you publish verified addendums for this action later.'}
             </span>
           </span>
         </label>
