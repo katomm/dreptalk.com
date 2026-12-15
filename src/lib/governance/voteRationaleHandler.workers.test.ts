@@ -39,3 +39,33 @@ describe('handleVoteRationale', () => {
     expect(bad.status).toBe(400);
   });
 });
+
+describe('handleVoteRationale for a committee vote', () => {
+  const ccHotKeyHash = 'ab'.repeat(28);
+
+  it('hosts a CIP-136 document under the same content address scheme', async () => {
+    const res = await handleVoteRationale({
+      body: { ccHotKeyHash, gaId, cip136: { summary: 'Constitutional.', rationaleStatement: 'Fits TREASURY-01a.' } },
+      db: env.DB,
+      origin: 'https://dreptalk.com',
+      now: 1_700_000_000_000,
+    });
+    expect(res.status).toBe(200);
+    const { url, hash } = res.json as { url: string; hash: string };
+    expect(url).toBe(`https://dreptalk.com/vote-rationale/${hash}.json`);
+    const stored = await getVoteRationaleBody(env.DB, hash);
+    expect(JSON.parse(stored!).body).toEqual({ summary: 'Constitutional.', rationaleStatement: 'Fits TREASURY-01a.' });
+    const row = await env.DB.prepare('SELECT drep_id FROM vote_rationale WHERE hash = ?').bind(hash).first<{ drep_id: string }>();
+    expect(row?.drep_id).toBe(`cc_hot:${ccHotKeyHash}`);
+  });
+
+  it('rejects a document without its compulsory fields', async () => {
+    const res = await handleVoteRationale({
+      body: { ccHotKeyHash, gaId, cip136: { summary: '', rationaleStatement: 'x' } },
+      db: env.DB,
+      origin: 'https://dreptalk.com',
+      now: 1_700_000_000_000,
+    });
+    expect(res).toEqual({ status: 400, json: { error: 'A summary is required.' } });
+  });
+});

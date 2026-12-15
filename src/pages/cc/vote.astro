@@ -1,0 +1,92 @@
+---
+export const prerender = false;
+
+// Committee voting: a member of the Constitutional Committee votes on an open
+// governance action from DRepTalk. See CcVotePanel for the flow. No sign-in is
+// needed, the vote is only valid with the seat's hot key signature.
+import Layout from '@/layouts/Layout.astro';
+import CcVotePanel from '@/components/cc/CcVotePanel.tsx';
+import { requestDb } from '@/lib/db/requestDb.js';
+import { runtimeEnv, currentNetwork } from '@/lib/api/response';
+import { createKoiosClient } from '@/lib/koios/client';
+import { ccSeatsForVoting, listCcVotableActions, loadCcSeatNamer, type CcSeat } from '@/lib/governance/ccVoteLoad.js';
+
+const db = requestDb();
+const env = runtimeEnv(Astro.locals);
+const { koiosBaseUrl, network } = currentNetwork();
+const koios = createKoiosClient({ baseUrl: koiosBaseUrl, token: (env.KOIOS_API_KEY as string | undefined) || undefined });
+
+let seats: CcSeat[] = [];
+let seatsFailed = false;
+const [members, namer, actions] = await Promise.all([
+  koios.committeeInfo().catch(() => {
+    seatsFailed = true;
+    return [];
+  }),
+  db ? loadCcSeatNamer(db) : Promise.resolve(() => null),
+  db ? listCcVotableActions(db) : Promise.resolve([]),
+]);
+seats = ccSeatsForVoting(members, namer);
+
+const initialAction = Astro.url.searchParams.get('action');
+const initialSeat = Astro.url.searchParams.get('seat');
+Astro.response.headers.set('Cache-Control', 'no-store');
+---
+{/* The share card is the one of the help guide that walks through this page:
+    same subject, the committee illustration, and a finite card that is
+    already rendered and cached. */}
+<Layout
+  ogImage="/og/help/voting-as-a-cc-member.png"
+  title="Vote as a Constitutional Committee member - DRepTalk"
+  description="Constitutional Committee members cast their vote and publish a CIP-136 rationale from DRepTalk. The hot key signs offline, the wallet only pays the fee."
+>
+  <nav style="font-size:0.875rem;color:var(--muted);margin-bottom:1rem;">
+    <a href="/">DRepTalk</a>
+    <span style="margin:0 0.375rem;">/</span>
+    <a href="/cc/">Constitutional Committee</a>
+  </nav>
+  <header class="ccv-head">
+    <h1>Vote as a committee member</h1>
+    <p>
+      For members of the Constitutional Committee. Pick your seat and the action, publish your rationale, then sign
+      the vote with your hot key on your own machine. Your wallet only pays the network fee.{' '}
+      <a href="/help/voting-as-a-cc-member/">How committee voting works</a>
+    </p>
+  </header>
+
+  {seatsFailed ? (
+    <div class="callout callout--error" role="alert">
+      <div class="callout__body">The current committee could not be loaded. Please reload the page in a moment.</div>
+    </div>
+  ) : (
+    <CcVotePanel client:load seats={seats} actions={actions} network={network} initialAction={initialAction} initialSeat={initialSeat} />
+  )}
+</Layout>
+
+<style>
+  .ccv-head { max-width: 44rem; margin-bottom: 1.5rem; }
+  .ccv-head h1 { margin: 0 0 0.5rem; }
+  .ccv-head p { margin: 0; color: var(--muted); }
+  :global(.ccv) { max-width: 44rem; display: flex; flex-direction: column; gap: 1.25rem; }
+  :global(.ccv-step) { border: 1px solid var(--border); border-radius: 0.6rem; padding: 1rem 1.1rem; margin: 0; min-width: 0; }
+  :global(.ccv-step legend), :global(.ccv-step h3) { font-weight: 700; font-size: 1rem; padding: 0 0.3rem; margin: 0; }
+  :global(.ccv-step h3) { padding: 0; margin-bottom: 0.5rem; }
+  :global(.ccv-step[disabled]) { opacity: 0.75; }
+  :global(.ccv-option) { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.45rem 0; cursor: pointer; }
+  :global(.ccv-sub) { display: block; font-size: 0.8125rem; color: var(--muted); font-family: var(--font-mono, ui-monospace, monospace); }
+  :global(.ccv-script) { margin-top: 0.5rem; font-size: 0.875rem; }
+  :global(.ccv-script summary) { cursor: pointer; color: var(--muted); }
+  :global(.ccv-votes) { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.9rem; }
+  :global(.ccv-vote) { display: inline-flex; gap: 0.4rem; align-items: center; border: 1px solid var(--border); border-radius: 999px; padding: 0.4rem 0.9rem; cursor: pointer; font-weight: 600; }
+  :global(.ccv-vote.is-on) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  :global(.ccv-check) { display: flex; gap: 0.5rem; align-items: center; font-weight: 600; }
+  :global(.ccv-more) { margin-top: 0.9rem; }
+  :global(.ccv-more summary) { cursor: pointer; font-weight: 600; margin-bottom: 0.6rem; }
+  :global(.ccv-article) { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 0.4rem; margin-bottom: 0.4rem; }
+  :global(.ccv-copy) { display: flex; gap: 0.4rem; align-items: flex-start; }
+  :global(.ccv-copy code) { overflow-wrap: anywhere; white-space: pre-wrap; }
+  :global(.ccv-ok) { color: var(--success, #1a7f37); font-weight: 600; margin: 0.6rem 0; }
+  @media (max-width: 600px) {
+    :global(.ccv-article) { grid-template-columns: 1fr; }
+  }
+</style>
