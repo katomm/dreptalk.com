@@ -349,3 +349,23 @@ INSERT INTO ga_addendums (
     '[{"code":"non-author-witness","message":"Update claims to be an author update, but includes a signer not in the original proposal authors."}]',
     strftime('%s','now'), strftime('%s','now')
   );
+-- Two synthetic constitution versions for the viewer test, in the two
+-- spellings the real on-chain versions use (ATX for the older, setext for the
+-- one in force). The real text is not part of this repository.
+DELETE FROM constitution_versions;
+INSERT INTO constitution_versions (action_id, enacted_epoch, anchor_url, anchor_hash, script_hash, body, fetched_at) VALUES
+  ('gov_action1e2eoldconstitutionqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq', 100, 'ipfs://bafkreie2eold', 'aa' || hex(zeroblob(31)), NULL,
+   '# SAMPLE CONSTITUTION' || char(10) || char(10) || '## PREAMBLE' || char(10) || char(10) || 'The older wording.' || char(10), 1),
+  ('gov_action1e2ecurrentconstitutionqqqqqqqqqqqqqqqqqqqqqqqqqqqqq', 200, 'ipfs://bafkreie2ecurrent', 'bb' || hex(zeroblob(31)), 'fa24fb305126805cf2164c161d852a0e7330cf988f1fe558cf7d4a64',
+   '**SAMPLE CONSTITUTION**' || char(10) || '=======================' || char(10) || char(10) ||
+   '**PREAMBLE**' || char(10) || '------------' || char(10) || char(10) || 'We, the community, write this.' || char(10) || char(10) ||
+   '**DEFINED TERMS**' || char(10) || '-----------------' || char(10) || char(10) ||
+   '1.  Active Voting Stake. The total amount of lovelace delegated to active DReps.' || char(10) || char(10) ||
+   '**ARTICLE III. CONSTITUTIONAL COMMITTEE**' || char(10) || '-----------------------------------------' || char(10) || char(10) ||
+   '### **Section 3 Election Process**' || char(10) || char(10) ||
+   '1.  The CC shall be in a state of confidence or of no confidence.' || char(10) || char(10) ||
+   '**APPENDIX I. GUARDRAILS**' || char(10) || '--------------------------' || char(10) || char(10) ||
+   '### **2.1. Critical Protocol Parameters**' || char(10) || char(10) ||
+   '##### **GUARDRAILS**' || char(10) || char(10) ||
+   'PARAM-03a (y) A parameter that is critical to the operation of the' || char(10) || 'blockchain requires an SPO vote.' || char(10) || char(10) ||
+   'PARAM-04a (x) At least 90 days should normally pass.' || char(10), 1);

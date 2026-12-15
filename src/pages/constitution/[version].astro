@@ -1,0 +1,39 @@
+---
+export const prerender = false;
+
+// An earlier enacted version of the constitution, addressed by the epoch that
+// enacted it. The version in force redirects to /constitution/.
+import Layout from '@/layouts/Layout.astro';
+import ConstitutionView from '@/components/constitution/ConstitutionView.astro';
+import NotFound from '@/components/NotFound.astro';
+import { requestDb } from '@/lib/db/requestDb.js';
+import { getConstitutionVersion, listConstitutionVersions } from '@/lib/db/constitution.js';
+import { constitutionPath, parseVersionSegment } from '@/lib/constitution/paths.js';
+import { currentNetwork } from '@/lib/api/response';
+
+const epoch = parseVersionSegment(Astro.params.version);
+const db = requestDb();
+const versions = db && epoch != null ? await listConstitutionVersions(db) : [];
+if (epoch != null && versions[0]?.enactedEpoch === epoch) {
+  return Astro.redirect(constitutionPath(null), 301);
+}
+const version = db && epoch != null && versions.some((v) => v.enactedEpoch === epoch) ? await getConstitutionVersion(db, epoch) : null;
+if (!version) {
+  Astro.response.status = 404;
+  Astro.response.headers.set('Cache-Control', 'no-store');
+} else {
+  Astro.response.headers.set('Cache-Control', 'public, s-maxage=3600');
+}
+---
+{version ? (
+  <Layout
+    wide
+    noindex={true}
+    title={`Cardano Constitution, version of epoch ${version.enactedEpoch} - DRepTalk`}
+    description={`The Cardano constitution as enacted in epoch ${version.enactedEpoch}, replaced since. Verified against its on-chain anchor.`}
+  >
+    <ConstitutionView version={version} versions={versions} current={false} network={currentNetwork().network} />
+  </Layout>
+) : (
+  <NotFound noun="Constitution version" />
+)}

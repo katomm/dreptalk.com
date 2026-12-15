@@ -605,6 +605,51 @@ export async function fetchAnchorDoc(
   return { status: best?.status ?? 'fetch-failed', doc: null };
 }
 
+/** A plain text anchor (a constitution, unlike the JSON-LD metadata documents). */
+export type AnchorTextResult =
+  | { status: 'ok'; text: string }
+  | { status: Exclude<AnchorStatus, 'ok'>; text: null };
+
+/**
+ * Fetches a plain text anchor document through the same candidates, timeout,
+ * content-type check and size cap as fetchAnchorDoc, and accepts it only when
+ * the raw bytes hash to the on-chain blake2b-256. There is no reformatting
+ * tolerance: that exists for JSON whitespace only. Bytes that are not valid
+ * UTF-8 are 'parse-failed'. Self-hosted anchors are not supported here, no
+ * text document of ours is ever anchored on chain.
+ */
+export async function fetchAnchorText(
+  anchorUrl: string,
+  anchorHash: string,
+  deps: AnchorFetchDeps = {},
+): Promise<AnchorTextResult> {
+  if (selfHostedRef(anchorUrl)) return { status: 'unsupported-url', text: null };
+  const fetchImpl = deps.fetchImpl ?? fetch;
+  const timeoutMs = deps.timeoutMs ?? ANCHOR_FETCH_TIMEOUT_MS;
+  const candidates = anchorFetchCandidates(anchorUrl, deps.gateway);
+  if (candidates.length === 0) return { status: 'unsupported-url', text: null };
+
+  let best: FetchMiss | null = null;
+  for (const candidate of candidates) {
+    const attempt = await fetchAnchorBytes(candidate, fetchImpl, timeoutMs);
+    if ('bytes' in attempt) return verifyAnchorText(attempt.bytes, anchorHash);
+    if (attempt.status === 'too-large') return { status: 'too-large', text: null };
+    if (!best || attempt.rank > best.rank) best = attempt;
+  }
+  return { status: best?.status ?? 'fetch-failed', text: null };
+}
+
+/** Raw-byte hash check plus strict UTF-8 decoding. Pure, exported for tests. */
+export function verifyAnchorText(bytes: Uint8Array, anchorHash: string): AnchorTextResult {
+  const want = anchorHash.trim().toLowerCase();
+  if (bytesToHex(blake2b256(bytes)).toLowerCase() !== want) return { status: 'hash-mismatch', text: null };
+  try {
+    return { status: 'ok', text: new TextDecoder('utf-8', { fatal: true }).decode(bytes) };
+  } catch {
+    return { status: 'parse-failed', text: null };
+  }
+}
+
 /**
  * One GET against one anchor candidate, with the timeout, content-type check
  * and size cap applied. Returns the raw bytes on success (verification is the
