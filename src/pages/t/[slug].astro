@@ -113,6 +113,10 @@ import { originForNetwork, threadManifestUrl } from '@/lib/cip100/origin.js';
 import { getCategory, PROPOSAL_DRAFTS_CATEGORY_SLUG } from '../../../config/categories.js';
 import { getDraftLinkedActions, getDraftTopicRef } from '@/lib/db/draftLinks.js';
 import DraftSidebar from '@/components/DraftSidebar.astro';
+import TemperatureCard, { type TemperatureViewer } from '@/components/drafts/TemperatureCard.tsx';
+import { isOwnDraft, loadTemperatureTally, temperatureIdentities } from '@/lib/forum/draftTemperature.js';
+import type { TemperatureTally } from '@/lib/forum/draftTemperatureTally.js';
+import { drepPath as drepProfilePath } from '@/lib/dreps/profile.js';
 import { parsePage, pageToOffset, cacheControlFor, formatRelativeTime, truncateId, excerptFromHtml, SITE_ORIGIN } from '@/lib/forum/view.js';
 import { parseGaTab } from '@/lib/governance/tab.js';
 import { ogCardVersion } from '@/lib/og/version.js';
@@ -970,6 +974,31 @@ const ccVoteHref =
   govAction && ccCanVoteOn(govAction.type, govAction.status)
     ? `/cc/vote/?action=${encodeURIComponent(govAction.id)}`
     : null;
+// Temperature check of a Proposal Draft: the tally, the names of the DReps that
+// answered, and whether this viewer may answer and how. A linked draft is
+// locked, answers close and the card stays with live weights.
+let temperature: { tally: TemperatureTally; names: Record<string, { name: string; href: string; inactive?: boolean }>; viewer: TemperatureViewer } | null = null;
+if (isDraftTopic && db && topic) {
+  const [tally, identities] = await Promise.all([loadTemperatureTally(db, topic.id), temperatureIdentities(db, user)]);
+  // Names come from the same dreps read as the weights, no second lookup.
+  const names: Record<string, { name: string; href: string; inactive?: boolean }> = {};
+  for (const [id, d] of tally.drepInfo) {
+    names[id] = { name: d.name?.trim() || `${id.slice(0, 12)}…`, href: drepProfilePath({ drepId: id, slug: d.slug }), ...(d.active ? {} : { inactive: true }) };
+  }
+  const own = tally.rows.find((r) => identities.some((i) => i.role === r.voterRole && i.voterId === r.voterId));
+  const blocked: TemperatureViewer['blocked'] = topic.locked
+    ? 'closed'
+    : !user
+      ? 'signed-out'
+      : (await isOwnDraft(db, topic.author_id, user.id, identities))
+        ? 'author'
+        : identities.length === 0
+          ? 'no-role'
+          : null;
+  const { rows: _rows, drepInfo: _info, ...plain } = tally;
+  temperature = { tally: plain, names, viewer: { blocked, stance: own?.stance ?? null } };
+}
+
 ---
 
 {notFound ? (
@@ -1319,7 +1348,11 @@ const ccVoteHref =
             related={relatedTopics}
             categorySlug={topic.category_slug}
             now={now}
-          />
+          >
+            {temperature && (
+              <TemperatureCard client:visible topicId={topic.id} initial={temperature.tally} names={temperature.names} viewer={temperature.viewer} />
+            )}
+          </DraftSidebar>
           <ThreadMap variant="card" />
         </div>
       )}
@@ -1394,6 +1427,12 @@ const ccVoteHref =
       display: contents;
     }
     .thread-layout--draft :global(.draft-card--status) {
+      order: -1;
+    }
+    /* The temperature check follows the status card above the posts. Its
+       island wrapper renders as display: contents, so the card itself is the
+       grid item, and equal order keeps it after the status card. */
+    .thread-layout--draft :global(.tc) {
       order: -1;
     }
   }
