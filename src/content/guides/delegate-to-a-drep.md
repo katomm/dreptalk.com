@@ -4,7 +4,7 @@ description: "How ada holders delegate Cardano voting power to a DRep in their w
 cardLabel: "Delegating to a DRep"
 category: "Start here"
 order: 2
-updated: 2026-12-02
+updated: 2026-12-15
 ---
 
 Every ada holder on Cardano has voting power in the governance system. If you
@@ -137,8 +137,10 @@ of DRep voting power: it supports motions of no confidence and counts against
 other actions that need DRep approval. Use this if you want your stake to
 reflect a consistent no-confidence stance without delegating to a specific DRep.
 
-Both options are selected from the same delegation flow in your wallet, in
-place of a specific DRep.
+You can pick either one in your wallet, in place of a specific DRep, or on
+DRepTalk: the [always abstain](/dreps/always-abstain/) and
+[always no confidence](/dreps/always-no-confidence/) pages each have a
+Delegate button that runs the same wallet flow as a DRep profile.
 
 ## Switching or changing later
 

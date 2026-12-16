@@ -12,7 +12,7 @@
 // non-custodial wallet flow: the server never sees a key; the wallet signs and
 // submits the vote_deleg certificate.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import DelegateDialog, { type Target } from '@/components/DelegateDialog.js';
+import DelegateDialog, { type DrepTarget as Target } from '@/components/DelegateDialog.js';
 import type { TrackingViewer } from '@/lib/delegation/trackingOffer.js';
 import type { CardanoNetwork } from '@/lib/config/network.js';
 import { drepPath } from '@/lib/dreps/profile.js';

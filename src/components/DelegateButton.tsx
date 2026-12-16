@@ -1,9 +1,10 @@
-// React island: the "Delegate voting power" call to action on a DRep profile.
+// React island: the "Delegate voting power" call to action on a DRep profile
+// and on the pages of the two predefined options.
 // Renders a single primary button that opens the shared DelegateDialog with the
 // profile's DRep as the target. The heavy tx bundle stays lazy (loaded inside
 // the dialog at submit time), so the profile page ships only this small island.
 import { useState } from 'react';
-import DelegateDialog, { type Target, type DelegateSource } from '@/components/DelegateDialog.js';
+import DelegateDialog, { isOptionTarget, targetCopy, type Target, type DelegateSource } from '@/components/DelegateDialog.js';
 import type { CardanoNetwork } from '@/lib/config/network.js';
 import type { TrackingViewer } from '@/lib/delegation/trackingOffer.js';
 
@@ -19,13 +20,16 @@ interface Props {
 
 export default function DelegateButton({ target, network = 'preprod', viewer, source }: Props) {
   const [open, setOpen] = useState(false);
+  const ariaLabel = isOptionTarget(target)
+    ? `Delegate voting power to ${targetCopy(target).name.toLowerCase()}`
+    : 'Delegate voting power to this DRep';
 
   return (
     <>
       <button
         type="button"
         className="btn btn-primary"
-        aria-label="Delegate voting power to this DRep"
+        aria-label={ariaLabel}
         onClick={() => setOpen(true)}
       >
         Delegate

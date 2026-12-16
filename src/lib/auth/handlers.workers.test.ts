@@ -358,6 +358,45 @@ describe('handleVerify: delegator login tracks and resolves', () => {
     expect(row?.expected_drep_id).toBeNull();
   });
 
+  it('records an expected delegation to always abstain under its Koios id', async () => {
+    const fixturePayload = stakeVector.payloadUtf8;
+    const koios = {
+      ...koiosRejectAll(),
+      accountInfo: async () => ({
+        stake_address: 's',
+        status: 'registered',
+        delegated_pool: null,
+        delegated_drep: VALID_DREP,
+        total_balance: '1',
+      }),
+      accountInfoBatch: async () => [],
+    };
+    const result = await handleVerify(
+      {
+        body: {
+          payload: fixturePayload,
+          signatureHex: stakeVector.signatureHex,
+          keyHex: stakeVector.keyHex,
+          role: 'delegator',
+          expectedDrepId: 'drep_always_abstain',
+          expectedTx: 'b'.repeat(64),
+        },
+        sessionKv: env.SESSIONS,
+        db: env.DB,
+        koios: koios as never,
+        network: 'preprod',
+      },
+      { consumeNonce: makeSingleUseNonceOverride(fixturePayload) },
+    );
+    expect(result.status).toBe(200);
+    const userId = (result.json as { user: { id: string } }).user.id;
+    const row = await env.DB.prepare('SELECT expected_drep_id, expected_tx FROM delegator_follows WHERE user_id = ?')
+      .bind(userId)
+      .first();
+    expect(row?.expected_drep_id).toBe('drep_always_abstain');
+    expect(row?.expected_tx).toBe('b'.repeat(64));
+  });
+
   it('ignores an expected delegation that is not a valid DRep id', async () => {
     const fixturePayload = stakeVector.payloadUtf8;
     const koios = {

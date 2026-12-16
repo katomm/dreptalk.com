@@ -10,6 +10,7 @@ import { METADATA_LABEL, type Metadatum } from 'cip-179';
 import { toTxMetadatum } from 'cip-179/evolution';
 import { dreptalkCip20Metadatum, DREPTALK_CIP20_LABEL } from '../cardano/tx.js';
 import { hexToBytes } from '../crypto/hex.js';
+import type { DelegationTarget } from '../dreps/defaultOptions.js';
 import { GOV_ACTION_KEY_RE } from './prevAction.js';
 import type { CardanoNetwork } from '../config/network.js';
 import {
@@ -272,16 +273,25 @@ export function stakeCredentialFromRewardAddress(rewardAddressHex: string): {
 }
 
 /**
- * Builds the DRep vote-delegation target from a DRep credential hash (hex) and
- * whether it is script-controlled. The 28-byte hash is the same credential the
- * dreps table stores (Koios `hex`); script-ness comes from `has_script`.
+ * Builds the vote-delegation target. A registered DRep comes from its 28-byte
+ * credential hash (hex, the same value the dreps table stores as Koios `hex`)
+ * plus whether it is script-controlled (`has_script`). The two predefined
+ * options carry no credential, they are the ledger's own DRep variants.
  * Pure; exported for unit tests.
  */
-export function buildDrepTarget(opts: { credentialHex: string; isScript: boolean }): DRep.DRep {
-  const bytes = hexToBytes(opts.credentialHex);
-  return opts.isScript
-    ? DRep.fromScriptHash(ScriptHash.fromBytes(bytes))
-    : DRep.fromKeyHash(KeyHash.fromBytes(bytes));
+export function buildDrepTarget(target: DelegationTarget): DRep.DRep {
+  switch (target.kind) {
+    case 'abstain':
+      return DRep.alwaysAbstain();
+    case 'no_confidence':
+      return DRep.alwaysNoConfidence();
+    case 'drep': {
+      const bytes = hexToBytes(target.credentialHex);
+      return target.isScript
+        ? DRep.fromScriptHash(ScriptHash.fromBytes(bytes))
+        : DRep.fromKeyHash(KeyHash.fromBytes(bytes));
+    }
+  }
 }
 
 /**
@@ -582,17 +592,16 @@ export interface DelegateVotesOpts {
   network: CardanoNetwork;
   /** First reward address (hex) from the connected wallet's getRewardAddresses(). */
   rewardAddressHex: string;
-  /** Target DRep credential hash (hex, 28 bytes) from the dreps table. */
-  drepCredentialHex: string;
-  /** Whether the target DRep is script-controlled (dreps.has_script). */
-  drepIsScript: boolean;
+  /** A registered DRep (credential from the dreps table) or a predefined option. */
+  target: DelegationTarget;
   /** window.location.origin, used as the base for the /api/koios proxy. */
   origin: string;
 }
 
 /**
  * Builds, signs, and submits a Conway vote_deleg certificate that delegates the
- * connected wallet's voting power to the target DRep.
+ * connected wallet's voting power to the target DRep, or to always abstain or
+ * always no confidence.
  *
  * Non-custodial: the wallet signs and submits; the server is never involved in
  * key operations. A CIP-20 attribution tag (label 674) is attached. Requires a
@@ -606,7 +615,7 @@ export async function delegateVotesToDRep(opts: DelegateVotesOpts): Promise<{ tx
   if (isScript) {
     throw new Error('This wallet uses a script-controlled stake credential, which is not supported for delegation.');
   }
-  const drep = buildDrepTarget({ credentialHex: opts.drepCredentialHex, isScript: opts.drepIsScript });
+  const drep = buildDrepTarget(opts.target);
 
   const client = makeClient(opts.network, opts.origin, opts.walletApi);
   const availableUtxos = await collectWalletUtxos(opts.network, opts.origin, opts.walletApi);

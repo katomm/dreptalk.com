@@ -48,6 +48,7 @@ import CopyButton from '@/components/CopyButton.astro';
 import ShareButton from '@/components/ShareButton.astro';
 import DelegateButton from '@/components/DelegateButton.tsx';
 import { loadTrackingViewer } from '@/lib/delegation/viewer';
+import { defaultOptionByDrepId, defaultOptionHref } from '@/lib/dreps/defaultOptions.js';
 import {
   cacheControlForSynced, formatAda, formatAdaCompact, formatRelativeTime, truncateId, truncateIdMiddle, excerptFromHtml, SITE_ORIGIN,
 } from '@/lib/forum/view.js';
@@ -64,6 +65,14 @@ const tabParam = Astro.url.searchParams.get('tab') ?? '';
 const activeTab: ProfileTab = (PROFILE_TABS as readonly string[]).includes(tabParam)
   ? (tabParam as ProfileTab)
   : 'all';
+
+// The two predefined options have their own page under a readable slug. Their
+// raw ids still resolve to a dreps row, which would render as a broken person
+// profile, so they redirect before the lookup.
+const defaultOption = drepId ? defaultOptionByDrepId(drepId) : null;
+if (defaultOption) {
+  return Astro.redirect(defaultOptionHref(defaultOption.option), 301);
+}
 
 const drep = drepId && db ? await getDrepByIdOrSlug(db, drepId) : null;
 

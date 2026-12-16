@@ -1,5 +1,6 @@
 import type { DelegatorFollowRow } from '@/lib/db/delegatorFollows.js';
 import { expectationLive } from './expectation.js';
+import { defaultOptionByDrepId } from '../dreps/defaultOptions.js';
 
 export type DelegationView =
   | { kind: 'no-follow' }
@@ -38,6 +39,10 @@ export function resolveAwaiting(
 ): { drepId: string; txHash: string | null } | null {
   if (!follow?.expected_drep_id || !expectationLive(follow.expected_at, now)) return null;
   if (view.kind === 'drep' && view.drepId === follow.expected_drep_id) return null;
+  // A predefined option is confirmed once the resolved type matches it. The
+  // follow row keeps no drep_id for these, so the type is what to compare.
+  const option = defaultOptionByDrepId(follow.expected_drep_id);
+  if (option && view.kind === option.option) return null;
   return { drepId: follow.expected_drep_id, txHash: follow.expected_tx };
 }
 

@@ -10,6 +10,7 @@ import NotFound from '@/components/NotFound.astro';
 import VoteStatement from '@/components/VoteStatement.astro';
 import { currentNetwork } from '@/lib/api/response';
 import { getDrepByIdOrSlug } from '@/lib/db/dreps.js';
+import { defaultOptionByDrepId, defaultOptionHref } from '@/lib/dreps/defaultOptions.js';
 import { getTopicBySlug } from '@/lib/db/forum.js';
 import { getGovernanceActionByTopicId } from '@/lib/db/governance.js';
 import { getVoteStatement } from '@/lib/db/voteRationale.js';
@@ -24,6 +25,11 @@ import { getPrimaryHandle } from '@/lib/db/drepHandles.js';
 
 const db = requestDb();
 const { drepId, action } = Astro.params;
+
+// The predefined options cast no votes and earn no badges. Their raw ids go
+// to the option's own page, like the profile route does.
+const defaultOption = drepId ? defaultOptionByDrepId(drepId) : null;
+if (defaultOption) return Astro.redirect(defaultOptionHref(defaultOption.option), 301);
 
 const drep = drepId && db ? await getDrepByIdOrSlug(db, drepId) : null;
 

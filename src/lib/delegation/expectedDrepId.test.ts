@@ -27,6 +27,17 @@ describe('normalizeExpectedDrepId', () => {
     expect(normalizeExpectedDrepId(SCRIPT_CIP129)).toBe(SCRIPT_CIP129);
   });
 
+  it('keeps the two predefined options in the spelling Koios reports', () => {
+    expect(normalizeExpectedDrepId('drep_always_abstain')).toBe('drep_always_abstain');
+    expect(normalizeExpectedDrepId('drep_always_no_confidence')).toBe('drep_always_no_confidence');
+  });
+
+  it('rejects other spellings of the predefined options', () => {
+    expect(normalizeExpectedDrepId('abstain')).toBeNull();
+    expect(normalizeExpectedDrepId('always-abstain')).toBeNull();
+    expect(normalizeExpectedDrepId('DREP_ALWAYS_ABSTAIN')).toBeNull();
+  });
+
   it('rejects anything that is not a DRep id', () => {
     expect(normalizeExpectedDrepId('drep1notreal')).toBeNull();
     expect(normalizeExpectedDrepId('')).toBeNull();
