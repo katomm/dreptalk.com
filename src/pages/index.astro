@@ -450,7 +450,7 @@ const heroFeatures = [
             {ghostSlots.map((s, i) => {
               const g = hero.ghosts[i];
               return (
-                <span class="ghost" style={`left:${s.x * 100}%; top:${s.y * 100}%; --enter-delay:${300 + i * 60}ms`}>
+                <span class="ghost" style={`--gx:${s.x * 100}; --gy:${s.y * 100}; --enter-delay:${300 + i * 60}ms`}>
                   <Avatar seed={g.descriptor.identiconSeed ?? g.descriptor.authorId} imageHash={g.descriptor.imageHash} imageSrc={g.descriptor.imageSrc} size={AVATAR_SIZE.compact} />
                 </span>
               );
@@ -635,6 +635,20 @@ const heroFeatures = [
        overlays them instead of being painted under the announcement banner. */
     position: relative;
     z-index: 1;
+    /* The ghost halo overflows the scene box on purpose. Clipping only the x axis
+       keeps that from ever making the page scroll sideways, while the header
+       dropdown can still hang below the hero. The clip margin matches the page
+       gutter, so ghosts may use it but never pass the viewport edge. */
+    overflow-x: clip;
+    overflow-clip-margin: 24px;
+  }
+  /* Between the single-column breakpoint and roughly 1280px the hero column is so
+     close to the viewport edge that the full halo would run past it, so the ghosts
+     move in toward the active ring there. */
+  @media (min-width: 901px) and (max-width: 1279px) {
+    .hero-scene {
+      --ghost-spread: 0.85;
+    }
   }
   .hero__title {
     font-size: clamp(2.2rem, 5vw, 3.5rem);
@@ -995,8 +1009,13 @@ const heroFeatures = [
     inset: 0;
     pointer-events: none;
   }
+  /* Ghost positions come in as --gx/--gy (percent of the scene) and are scaled
+     around the scene center by --ghost-spread, so a narrow layout can pull the
+     outer halo in without recomputing the ring. */
   .ghost {
     position: absolute;
+    left: calc(50% + (var(--gx, 50) - 50) * var(--ghost-spread, 1) * 1%);
+    top: calc(50% + (var(--gy, 50) - 50) * var(--ghost-spread, 1) * 1%);
     transform: translate(-50%, -50%);
     opacity: 0.55;
     filter: grayscale(0.25);
