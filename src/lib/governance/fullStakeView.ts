@@ -174,6 +174,21 @@ export function ratificationYesPct(input: RatificationInput): number | null {
   return parts ? pct4(parts.yes, parts.counted) : null;
 }
 
+/**
+ * The explicit no share on the ratification scale: active no power over the same
+ * denominator ratificationYesPct uses. Stake that never voted is in the denominator
+ * but not in the share. Null whenever ratificationYesPct would be.
+ */
+export function ratificationNoPct(input: RatificationInput & { noPower: number | string | null }): number | null {
+  const parts = ratificationParts(input);
+  if (!parts || input.noPower === null) return null;
+  try {
+    return pct4(BigInt(input.noPower), parts.counted);
+  } catch {
+    return null;
+  }
+}
+
 interface RatificationInput {
   actionType: string;
   body: 'DRep' | 'SPO';
