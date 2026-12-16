@@ -11,13 +11,23 @@ import { ccFinalVotesByMember } from '@/lib/koios/corrections.js';
 import type { CommitteeMemberTerm } from '@/lib/koios/committeeTimeline.js';
 import { activeCommitteeSizeAtBoundary, committeeBoundaryForAction } from '@/lib/koios/committeeTimeline.js';
 import { epochStartUnix, type NetworkConfig } from '@/lib/config/network.js';
-import type { TrendBodyInput } from '@/lib/governance/voteTrend.js';
+import type { TrendBodyInput, TrendVote } from '@/lib/governance/voteTrend.js';
+import { ratificationNoPct } from '@/lib/governance/fullStakeView.js';
+
+/** The tally buckets the explicit no share is derived from. Optional: without them
+    the no share falls back to the ratio of the voters' own powers. */
+type TallyBuckets = Partial<
+  Pick<
+    GovernanceAction,
+    'type' | 'drepYesPower' | 'drepNoPower' | 'drepNoSidePower' | 'spoYesPower' | 'spoNoPower' | 'spoNoSidePower'
+  >
+>;
 
 export interface TrendAssemblyInputs {
   action: Pick<
     GovernanceAction,
     'status' | 'submittedEpoch' | 'expiryEpoch' | 'decidedEpoch' | 'ratifiedEpoch' | 'drepYesPct' | 'spoYesPct' | 'ccYesPct'
-  >;
+  > & TallyBuckets;
   trendRows: TrendVoteRow[];
   ccVotes: CcVote[];
   committee: { members: CommitteeMemberTerm[]; hotToCold: Map<string, string> };
@@ -34,8 +44,6 @@ export interface TrendAssemblyResult {
   window: { start: number; end: number };
   /** Where the line stops: min(window.end, now). Equals window.end for terminal actions. */
   lineEnd: number;
-  /** Final CC yes-vote count, for a caller's own "N of M" label. */
-  ccYesCount: number;
   ccSize: number;
   /** thresholdPct is left null and finalLabel left '' here; callers layer both on top. */
   inputs: TrendBodyInput[];
@@ -80,6 +88,34 @@ export function classificationEndEpoch(row: {
 }
 
 /**
+ * The explicit no share of one stake body, on the same scale as its stored yes pct
+ * (see ratificationNoPct): votes cast against the action, never silence. Without
+ * usable buckets it falls back to yesPct scaled by the voters' no/yes power ratio,
+ * which is the same quantity whenever both sides were captured in one snapshot.
+ */
+export function explicitNoPct(
+  action: TallyBuckets & Pick<GovernanceAction, 'drepYesPct' | 'spoYesPct'>,
+  body: 'DRep' | 'SPO',
+  yesVotes: TrendVote[],
+  noVotes: TrendVote[],
+): number | null {
+  const drep = body === 'DRep';
+  const fromBuckets = ratificationNoPct({
+    actionType: action.type ?? '',
+    body,
+    yesPower: (drep ? action.drepYesPower : action.spoYesPower) ?? null,
+    noPower: (drep ? action.drepNoPower : action.spoNoPower) ?? null,
+    noSidePower: (drep ? action.drepNoSidePower : action.spoNoSidePower) ?? null,
+  });
+  if (fromBuckets != null) return fromBuckets;
+  const yesPct = drep ? action.drepYesPct : action.spoYesPct;
+  const yesSum = yesVotes.reduce((sum, v) => sum + v.weight, 0);
+  const noSum = noVotes.reduce((sum, v) => sum + v.weight, 0);
+  if (yesPct == null || yesPct <= 0 || yesSum <= 0) return null;
+  return (yesPct * noSum) / yesSum;
+}
+
+/**
  * Builds the voting window and per-body TrendBodyInput[] shared by every voting-trend
  * chart. DRep/SPO are power-weighted yes votes (voted_power); CC is the committee-
  * timeline-deduped final vote per active member, weighted 1 each.
@@ -106,10 +142,14 @@ export function assembleTrendInputs(a: TrendAssemblyInputs): TrendAssemblyResult
   // empty on the right instead. Terminal actions are unaffected (end is already past).
   const lineEnd = a.nowSec != null ? Math.max(start + 1, Math.min(end, a.nowSec)) : end;
 
-  // DRep + SPO yes votes weighted by voted_power.
-  const yesByRole = (role: string) =>
-    trendRows.filter((r) => r.voter_role === role && r.vote === 'Yes' && r.voted_power != null)
+  // DRep + SPO votes weighted by voted_power.
+  const votesByRole = (role: string, vote: 'Yes' | 'No') =>
+    trendRows.filter((r) => r.voter_role === role && r.vote === vote && r.voted_power != null)
       .map((r) => ({ blockTime: r.block_time, weight: r.voted_power as number }));
+  const drepYes = votesByRole('DRep', 'Yes');
+  const drepNo = votesByRole('DRep', 'No');
+  const spoYes = votesByRole('SPO', 'Yes');
+  const spoNo = votesByRole('SPO', 'No');
 
   // CC yes votes: dedup to one final vote per active member, weight 1 each.
   // The committee is the one that judges the action (committeeBoundaryForAction):
@@ -117,13 +157,24 @@ export function assembleTrendInputs(a: TrendAssemblyInputs): TrendAssemblyResult
   const ccBoundary = committeeBoundaryForAction(action, a.currentEpoch ?? null);
   const ccFinal = ccBoundary != null ? ccFinalVotesByMember(ccVotes, committee.members, committee.hotToCold, ccBoundary) : [];
   const ccYes = ccFinal.filter((m) => m.vote === 'Yes').map((m) => ({ blockTime: m.blockTime, weight: 1 }));
+  const ccNo = ccFinal.filter((m) => m.vote === 'No').map((m) => ({ blockTime: m.blockTime, weight: 1 }));
+  const ccAbstain = ccFinal.filter((m) => m.vote === 'Abstain').length;
   const ccSize = ccBoundary != null ? activeCommitteeSizeAtBoundary(committee.members, ccBoundary) : 0;
+  // CC: the ledger counts seats, abstainers leave the denominator, so an explicit no
+  // is one seat of the members who did not abstain.
+  const ccCounted = ccSize - ccAbstain;
+  const ccNoPct = ccCounted > 0 ? (100 * ccNo.length) / ccCounted : null;
 
+  const stakeBody = (key: 'DRep' | 'SPO', yesVotes: TrendVote[], noVotes: TrendVote[]): TrendBodyInput => ({
+    key, yesVotes, noVotes, thresholdPct: null, finalLabel: '',
+    finalPct: key === 'DRep' ? action.drepYesPct : action.spoYesPct,
+    noFinalPct: explicitNoPct(action, key, yesVotes, noVotes),
+  });
   const inputs: TrendBodyInput[] = [
-    { key: 'DRep', yesVotes: yesByRole('DRep'), finalPct: action.drepYesPct, thresholdPct: null, finalLabel: '' },
-    { key: 'SPO', yesVotes: yesByRole('SPO'), finalPct: action.spoYesPct, thresholdPct: null, finalLabel: '' },
-    { key: 'CC', yesVotes: ccYes, finalPct: action.ccYesPct, thresholdPct: null, finalLabel: '' },
+    stakeBody('DRep', drepYes, drepNo),
+    stakeBody('SPO', spoYes, spoNo),
+    { key: 'CC', yesVotes: ccYes, finalPct: action.ccYesPct, thresholdPct: null, finalLabel: '', noVotes: ccNo, noFinalPct: ccNoPct },
   ];
 
-  return { window: { start, end }, lineEnd, ccYesCount: ccYes.length, ccSize, inputs };
+  return { window: { start, end }, lineEnd, ccSize, inputs };
 }

@@ -107,7 +107,7 @@ describe('assembleTrendInputs', () => {
     });
 
     expect(result.ccSize).toBe(2);
-    expect(result.ccYesCount).toBe(1);
+    expect(result.inputs.find((b) => b.key === 'CC')!.yesVotes).toHaveLength(1);
 
     const drep = result.inputs.find((b) => b.key === 'DRep')!;
     expect(drep.yesVotes).toHaveLength(2);
@@ -211,5 +211,37 @@ describe('classificationEndEpoch', () => {
 
   it('leaves an enacted action with a null decided epoch unchanged', () => {
     expect(classificationEndEpoch({ status: 'enacted', decidedEpoch: null, expiryEpoch: 605 })).toBe(605);
+  });
+});
+
+describe('explicit no share', () => {
+  const base = {
+    trendRows: [
+      voteRow({ voter_id: 'a', vote: 'Yes', voted_power: 30 }),
+      voteRow({ voter_id: 'b', vote: 'No', voted_power: 10 }),
+    ],
+    ccVotes: [],
+    committee: { members: [], hotToCold: new Map() },
+    cfg,
+  };
+
+  it('uses the tally buckets: active no over active yes plus the whole no side', () => {
+    const r = assembleTrendInputs({
+      ...base,
+      action: action({ type: 'TreasuryWithdrawals', drepYesPower: 20, drepNoPower: 10, drepNoSidePower: '80' }),
+    });
+    // 10 / (20 + 80): the 70 that never voted stays out of the no share.
+    expect(r.inputs[0].noFinalPct).toBeCloseTo(10);
+    expect(r.inputs[0].noVotes).toEqual([{ blockTime: epochStartUnix(11, cfg), weight: 10 }]);
+  });
+
+  it('falls back to the voters own power ratio without buckets', () => {
+    const r = assembleTrendInputs({ ...base, action: action({ drepYesPct: 60 }) });
+    expect(r.inputs[0].noFinalPct).toBeCloseTo(20);
+  });
+
+  it('gives no share when neither buckets nor yes weight exist', () => {
+    const r = assembleTrendInputs({ ...base, trendRows: [voteRow({ vote: 'No' })], action: action() });
+    expect(r.inputs[0].noFinalPct).toBeNull();
   });
 });

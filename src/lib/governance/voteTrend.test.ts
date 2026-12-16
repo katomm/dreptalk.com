@@ -335,7 +335,7 @@ describe('buildHoverBands', () => {
   it('samples every series with step-after semantics', () => {
     const bands = buildHoverBands([ramp()], { plot, domain: [0, 4 * DAY], step: DAY });
     // Day 1 sits between the 0 and 40 jumps, so the curve is still at 0.
-    expect(bands[1].samples).toEqual([{ key: 'DRep', pct: 0, dashed: false }]);
+    expect(bands[1].samples).toEqual([{ key: 'DRep', pct: 0, side: 'yes', dashed: false }]);
     expect(bands[2].samples[0].pct).toBe(40);
     expect(bands[4].samples[0].pct).toBe(80);
   });
@@ -369,5 +369,63 @@ describe('buildHoverBands', () => {
 
   it('returns no bands when there is nothing to read off', () => {
     expect(buildHoverBands([], { plot, domain: [0, 4 * DAY], step: DAY })).toEqual([]);
+  });
+});
+
+describe('no side', () => {
+  const window = { start: 1000, end: 2000 };
+  const body: TrendBodyInput = {
+    key: 'DRep',
+    yesVotes: [{ blockTime: 1200, weight: 10 }],
+    finalPct: 20,
+    noVotes: [
+      { blockTime: 1500, weight: 30 },
+      { blockTime: 1300, weight: 10 },
+    ],
+    noFinalPct: 40,
+    noLabel: '40%',
+    thresholdPct: 67,
+    finalLabel: '20%',
+  };
+
+  it('leaves no votes out unless asked for', () => {
+    expect(computeVoteTrendSeries([body], window).map((s) => s.side ?? 'yes')).toEqual(['yes']);
+  });
+
+  it('falls below zero to the explicit no share, in vote order', () => {
+    const [, no] = computeVoteTrendSeries([body], window, { withNo: true });
+    expect(no.side).toBe('no');
+    expect(no.thresholdPct).toBeNull();
+    expect(no.finalLabel).toBe('40%');
+    expect(no.points).toEqual([
+      { t: 1000, pct: 0 },
+      { t: 1300, pct: -10 },
+      { t: 1500, pct: -40 },
+      { t: 2000, pct: -40 },
+    ]);
+  });
+
+  it('draws a body with only no votes on the no side alone', () => {
+    const out = computeVoteTrendSeries([{ ...body, yesVotes: [], finalPct: 0 }], window, { withNo: true });
+    expect(out.map((s) => s.side)).toEqual(['no']);
+  });
+
+  it('extends the axis below zero by whole grid steps plus half a step and keeps the yes side height', () => {
+    const plain = buildTrendChart([series()], { height: 120, padTop: 10, padBottom: 10, domain: [0, 100] })!;
+    const no: TrendSeries = { ...series(), side: 'no', thresholdPct: null, points: [{ t: 0, pct: 0 }, { t: 100, pct: -30 }] };
+    const c = buildTrendChart([series(), no], { height: 120, padTop: 10, padBottom: 10, domain: [0, 100] })!;
+    expect(c.yTicks.map((t) => t.value)).toEqual([-50, -25, 0, 25, 50, 75, 100]);
+    // 0..100 keeps its 100 units, the -50 band plus half a step adds 62.5 more.
+    expect(c.plot.h).toBe(162.5);
+    expect(c.height).toBe(182.5);
+    const zero = (ch: typeof c) => ch.yTicks.find((t) => t.value === 0)!.y;
+    expect(zero(c)).toBe(zero(plain));
+    expect(c.series[1].side).toBe('no');
+  });
+
+  it('carries the side into the hover samples', () => {
+    const no: TrendSeries = { ...series(), side: 'no', points: [{ t: 0, pct: 0 }, { t: 50, pct: -12 }] };
+    const [band] = buildHoverBands([series(), no], { plot: { x: 0, y: 0, w: 100, h: 100 }, domain: [50, 100], step: 50 });
+    expect(band.samples.map((s) => [s.side, s.pct])).toEqual([['yes', 40], ['no', -12]]);
   });
 });

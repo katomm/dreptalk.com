@@ -9,9 +9,12 @@ export type TrendBodyKey = 'DRep' | 'SPO' | 'CC';
 export interface TrendPoint {
   /** Unix seconds. */
   t: number;
-  /** 0..100, the normalized cumulative yes-support at t. */
+  /** The normalized cumulative support at t: 0..100 for yes, 0..-100 for no. */
   pct: number;
 }
+
+/** Which side of the zero line a series is drawn on. */
+export type TrendSide = 'yes' | 'no';
 
 export interface TrendSeries {
   key: TrendBodyKey;
@@ -23,6 +26,8 @@ export interface TrendSeries {
   finalLabel: string;
   /** Draw dotted instead of solid. Used for a compared action's overlay. */
   dashed?: boolean;
+  /** 'no' series carry negative pcts and hang below the zero line. Defaults to 'yes'. */
+  side?: TrendSide;
 }
 
 export interface TrendChartOptions {
@@ -48,6 +53,7 @@ export interface TrendChartSeries {
   last: { x: number; y: number };
   finalLabel: string;
   dashed: boolean;
+  side: TrendSide;
 }
 
 export interface TrendChart {
@@ -70,12 +76,24 @@ export function buildTrendChart(series: TrendSeries[], opts: TrendChartOptions =
   if (series.length === 0) return null;
 
   const width = opts.width ?? 640;
-  const height = opts.height ?? 220;
   const padLeft = opts.padLeft ?? 8;
   const padRight = opts.padRight ?? 56;
   const padTop = opts.padTop ?? 16;
   const padBottom = opts.padBottom ?? 26;
-  const plot = { x: padLeft, y: padTop, w: width - padLeft - padRight, h: height - padTop - padBottom };
+
+  // The yes side is always 0..100. A no series adds a band below the zero line, as
+  // deep as the largest no share rounded up to a grid step plus half a step of air,
+  // so a curve that ends just above the lowest tick does not sit on the plot edge.
+  // The chart grows by that band instead of squeezing the yes side: the yes curves
+  // keep the same height whether or not anyone voted no.
+  const minPct = Math.min(0, ...series.flatMap((s) => s.points.map((p) => p.pct)));
+  const noDepth = minPct < 0 ? Math.min(100, Math.ceil(-minPct / 25) * 25) : 0;
+  const yMin = noDepth > 0 ? -(noDepth + 12.5) : 0;
+  const yesH = (opts.height ?? 220) - padTop - padBottom;
+  // Not rounded: the zero line has to sit at exactly the same y as on a yes-only chart.
+  const plotH = (yesH * (100 - yMin)) / 100;
+  const height = padTop + plotH + padBottom;
+  const plot = { x: padLeft, y: padTop, w: width - padLeft - padRight, h: plotH };
 
   // Time domain: explicit, else the extent across every series' points.
   const allT = series.flatMap((s) => s.points.map((p) => p.t));
@@ -84,8 +102,9 @@ export function buildTrendChart(series: TrendSeries[], opts: TrendChartOptions =
   const tMax = tMaxRaw > tMin ? tMaxRaw : tMin + 1; // guard a zero-width domain
 
   const xFor = (t: number): number => round2(plot.x + (plot.w * (t - tMin)) / (tMax - tMin));
-  // Inverted y so 100% sits at the top; fixed 0..100 scale.
-  const yFor = (pct: number): number => round2(plot.y + plot.h * (1 - Math.min(100, Math.max(0, pct)) / 100));
+  // Inverted y so 100% sits at the top; fixed 0..100 scale, extended down to yMin.
+  const yFor = (pct: number): number =>
+    round2(plot.y + (plot.h * (100 - Math.min(100, Math.max(yMin, pct)))) / (100 - yMin));
 
   const chartSeries: TrendChartSeries[] = series.map((s) => {
     const pts = s.points.map((p) => ({ x: xFor(p.t), y: yFor(p.pct) }));
@@ -102,10 +121,12 @@ export function buildTrendChart(series: TrendSeries[], opts: TrendChartOptions =
       last: pts[pts.length - 1],
       finalLabel: s.finalLabel,
       dashed: s.dashed === true,
+      side: s.side ?? 'yes',
     };
   });
 
-  const yTicks = [0, 25, 50, 75, 100].map((value) => ({ value, y: yFor(value) }));
+  const yTicks: { value: number; y: number }[] = [];
+  for (let value = -noDepth; value <= 100; value += 25) yTicks.push({ value, y: yFor(value) });
   const xTicks = [tMin, tMax].map((t) => ({ t, x: xFor(t) }));
   // Markers ride the same x scale as the series so a caller never re-derives it.
   // Clamped, because a marker at "now" can sit a hair past a closed window.
@@ -130,6 +151,16 @@ export interface TrendBodyInput {
   yesVotes: TrendVote[];
   /** Stored ratification pct for this body (0..100), or null when unknown. */
   finalPct: number | null;
+  /** Final explicit no votes, any order, weighted like yesVotes. */
+  noVotes?: TrendVote[];
+  /**
+   * The explicit no share on the same ratification scale as finalPct (0..100), or
+   * null when unknown. Stake that never voted is not in it, even where the ledger
+   * counts it against the action: that is a missing yes, not a vote cast.
+   */
+  noFinalPct?: number | null;
+  /** Legend value for the no side, e.g. "4.1%" or "2 of 7". */
+  noLabel?: string;
   thresholdPct: number | null;
   finalLabel: string;
   /** Marks this body as a compared action's overlay, drawn dotted. */
@@ -137,35 +168,68 @@ export interface TrendBodyInput {
 }
 
 /**
- * Turns per-body final yes votes into normalized step-series. Each vote adds its
- * weight; the running total is scaled so the curve ends at exactly the stored
- * final pct (per-voter weight enters only as a ratio, so power-drift never moves
- * the endpoint). A body with no yes weight or an unknown final pct is dropped.
+ * One normalized step-series: each vote adds its weight, and the running total is
+ * scaled so the curve ends at exactly finalPct (per-voter weight enters only as a
+ * ratio, so power drift never moves the endpoint). Null when there is no weight.
+ */
+function stepSeries(
+  votes: TrendVote[],
+  finalPct: number,
+  window: { start: number; end: number },
+  sign: 1 | -1,
+): TrendPoint[] | null {
+  // Lovelace is summed as a plain Number here deliberately: power only ever enters
+  // as the ratio finalPct * cum / total, and the endpoint is separately pinned to
+  // the stored finalPct, so float precision on the running sum never matters.
+  const total = votes.reduce((sum, v) => sum + v.weight, 0);
+  if (total <= 0) return null;
+
+  const sorted = [...votes].sort((a, c) => a.blockTime - c.blockTime);
+  const points: TrendPoint[] = [{ t: window.start, pct: 0 }];
+  let cum = 0;
+  for (const v of sorted) {
+    cum += v.weight;
+    // Clamp t into the window so a vote stamped a hair outside never escapes the plot.
+    const t = Math.min(Math.max(v.blockTime, window.start), window.end);
+    points.push({ t, pct: round2((sign * finalPct * cum) / total) });
+  }
+  points.push({ t: window.end, pct: round2(sign * finalPct) });
+  return points;
+}
+
+/**
+ * Turns per-body final votes into normalized step-series. Yes curves rise to the
+ * stored final pct. With withNo, each body's explicit no votes become a second
+ * series that falls below the zero line to noFinalPct, so a reader sees opposition
+ * build up as well, not only the support. A body with no usable weight, or an
+ * unknown final pct, gets no series on that side.
  */
 export function computeVoteTrendSeries(
   bodies: TrendBodyInput[],
   window: { start: number; end: number },
+  opts: { withNo?: boolean } = {},
 ): TrendSeries[] {
   const out: TrendSeries[] = [];
   for (const b of bodies) {
-    if (b.finalPct == null || b.yesVotes.length === 0) continue;
-    // Lovelace is summed as a plain Number here deliberately: power only ever enters
-    // as the ratio finalPct * cum / total, and the endpoint is separately pinned to
-    // the stored finalPct, so float precision on the running sum never matters.
-    const total = b.yesVotes.reduce((sum, v) => sum + v.weight, 0);
-    if (total <= 0) continue;
-
-    const sorted = [...b.yesVotes].sort((a, c) => a.blockTime - c.blockTime);
-    const points: TrendPoint[] = [{ t: window.start, pct: 0 }];
-    let cum = 0;
-    for (const v of sorted) {
-      cum += v.weight;
-      // Clamp t into the window so a vote stamped a hair outside never escapes the plot.
-      const t = Math.min(Math.max(v.blockTime, window.start), window.end);
-      points.push({ t, pct: round2((b.finalPct * cum) / total) });
+    if (b.finalPct != null) {
+      const points = stepSeries(b.yesVotes, b.finalPct, window, 1);
+      if (points) {
+        out.push({ key: b.key, points, thresholdPct: b.thresholdPct, finalLabel: b.finalLabel, dashed: b.dashed });
+      }
     }
-    points.push({ t: window.end, pct: round2(b.finalPct) });
-    out.push({ key: b.key, points, thresholdPct: b.thresholdPct, finalLabel: b.finalLabel, dashed: b.dashed });
+    if (opts.withNo && b.noFinalPct && b.noVotes) {
+      const points = stepSeries(b.noVotes, b.noFinalPct, window, -1);
+      if (points) {
+        out.push({
+          key: b.key,
+          points,
+          thresholdPct: null,
+          finalLabel: b.noLabel ?? '',
+          dashed: b.dashed,
+          side: 'no',
+        });
+      }
+    }
   }
   return out;
 }
@@ -280,7 +344,7 @@ export function buildCompareView(
     // the longer one the deadline is the plot's right edge anyway.
     deadline: !o.ownIsTerminal && cmpSpan > ownSpan ? ownSpan : null,
     relative: true,
-    droppedKeys: own.filter((s) => !keptKeys.has(s.key)).map((s) => s.key),
+    droppedKeys: [...new Set(own.filter((s) => !keptKeys.has(s.key)).map((s) => s.key))],
   };
 }
 
@@ -302,8 +366,9 @@ export function sampleSeriesAt(series: TrendSeries, t: number): number {
 
 export interface HoverSample {
   key: TrendBodyKey;
-  /** 0..100, the value every series has at this band's sample point. */
+  /** The value this series has at the band's sample point, negative for a no series. */
   pct: number;
+  side: TrendSide;
   /** True for a compared action's series, so the row can be marked as such. */
   dashed: boolean;
 }
@@ -370,7 +435,7 @@ export function buildHoverBands(series: TrendSeries[], opts: HoverBandOptions): 
       t,
       textX: anchor === 'end' ? lineX - READOUT_GAP : lineX + READOUT_GAP,
       anchor,
-      samples: series.map((s) => ({ key: s.key, pct: sampleSeriesAt(s, t), dashed: s.dashed === true })),
+      samples: series.map((s) => ({ key: s.key, pct: sampleSeriesAt(s, t), side: s.side ?? 'yes', dashed: s.dashed === true })),
     };
   });
 }

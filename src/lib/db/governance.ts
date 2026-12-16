@@ -339,13 +339,24 @@ function parseReferences(raw: string | null): AnchorReference[] | null {
  * bucketsDrifted), so every reader of a GovernanceAction gets either amounts from
  * the tally's own snapshot or none, and falls back to the percentage alone.
  */
+function driftedBodies(
+  a: Pick<
+    GovernanceAction,
+    'type' | 'drepYesPct' | 'drepYesPower' | 'drepNoSidePower' | 'spoYesPct' | 'spoYesPower' | 'spoNoSidePower'
+  >,
+): { drep: boolean; spo: boolean } {
+  return {
+    drep: bucketsDrifted({
+      actionType: a.type, body: 'DRep', storedPct: a.drepYesPct, yesPower: a.drepYesPower, noSidePower: a.drepNoSidePower,
+    }),
+    spo: bucketsDrifted({
+      actionType: a.type, body: 'SPO', storedPct: a.spoYesPct, yesPower: a.spoYesPower, noSidePower: a.spoNoSidePower,
+    }),
+  };
+}
+
 function withoutDriftedBuckets(a: GovernanceAction): GovernanceAction {
-  const drep = bucketsDrifted({
-    actionType: a.type, body: 'DRep', storedPct: a.drepYesPct, yesPower: a.drepYesPower, noSidePower: a.drepNoSidePower,
-  });
-  const spo = bucketsDrifted({
-    actionType: a.type, body: 'SPO', storedPct: a.spoYesPct, yesPower: a.spoYesPower, noSidePower: a.spoNoSidePower,
-  });
+  const { drep, spo } = driftedBodies(a);
   if (!drep && !spo) return a;
   return {
     ...a,
@@ -1364,6 +1375,13 @@ export interface CompareAction {
   drepYesPct: number | null;
   spoYesPct: number | null;
   ccYesPct: number | null;
+  /** Tally buckets for the explicit no share, null when they drifted from the pct. */
+  drepYesPower: number | null;
+  drepNoPower: number | null;
+  drepNoSidePower: string | null;
+  spoYesPower: number | null;
+  spoNoPower: number | null;
+  spoNoSidePower: string | null;
 }
 
 /**
@@ -1375,7 +1393,9 @@ export async function getCompareActionBySlug(db: D1Database, slug: string): Prom
   const r = await db
     .prepare(
       `SELECT g.id, g.title, g.type, g.status, g.submitted_epoch, g.expiry_epoch, g.decided_epoch, g.ratified_epoch,
-              g.drep_yes_pct, g.spo_yes_pct, g.cc_yes_pct, t.slug AS topic_slug
+              g.drep_yes_pct, g.spo_yes_pct, g.cc_yes_pct, t.slug AS topic_slug,
+              g.drep_yes_power, g.drep_no_power, g.drep_no_side_power,
+              g.spo_yes_power, g.spo_no_power, g.spo_no_side_power
        FROM governance_actions g
        JOIN topics t ON t.id = g.topic_id
        WHERE t.slug = ? AND t.deleted = 0
@@ -1395,8 +1415,20 @@ export async function getCompareActionBySlug(db: D1Database, slug: string): Prom
       spo_yes_pct: number | null;
       cc_yes_pct: number | null;
       topic_slug: string;
+      drep_yes_power: number | null;
+      drep_no_power: number | null;
+      drep_no_side_power: string | null;
+      spo_yes_power: number | null;
+      spo_no_power: number | null;
+      spo_no_side_power: string | null;
     }>();
   if (!r) return null;
+  // Same rule as withoutDriftedBuckets: amounts that contradict the frozen pct are dropped.
+  const drift = driftedBodies({
+    type: r.type,
+    drepYesPct: r.drep_yes_pct, drepYesPower: r.drep_yes_power, drepNoSidePower: r.drep_no_side_power,
+    spoYesPct: r.spo_yes_pct, spoYesPower: r.spo_yes_power, spoNoSidePower: r.spo_no_side_power,
+  });
   return {
     id: r.id,
     title: r.title,
@@ -1410,6 +1442,12 @@ export async function getCompareActionBySlug(db: D1Database, slug: string): Prom
     drepYesPct: r.drep_yes_pct,
     spoYesPct: r.spo_yes_pct,
     ccYesPct: r.cc_yes_pct,
+    drepYesPower: drift.drep ? null : r.drep_yes_power,
+    drepNoPower: drift.drep ? null : r.drep_no_power,
+    drepNoSidePower: drift.drep ? null : r.drep_no_side_power,
+    spoYesPower: drift.spo ? null : r.spo_yes_power,
+    spoNoPower: drift.spo ? null : r.spo_no_power,
+    spoNoSidePower: drift.spo ? null : r.spo_no_side_power,
   };
 }
 
