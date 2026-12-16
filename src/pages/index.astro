@@ -337,6 +337,17 @@ const heroDaysLeft =
   heroComposition && heroAction?.action.expiryEpoch != null
     ? epochDaysLeft(epochStartMs(heroAction.action.expiryEpoch, currentNetwork()), heroAction.action.status, now)
     : null;
+// One line of tally text, e.g. "DReps · 12.3% Yes · needs 67%".
+const heroTallyCaption = heroComposition
+  ? [
+      `${heroComposition.role === 'SPO' ? 'SPOs' : 'DReps'}`,
+      `${fmtPctFine(heroComposition.bar.yes)} Yes`,
+      heroThresholdPct != null ? `needs ${Math.round(heroThresholdPct)}%` : null,
+      heroNoThreshold ? 'no threshold' : null,
+    ]
+      .filter(Boolean)
+      .join(' \u00b7 ')
+  : '';
 // The tally bar fills in one step per arriving vote, so it finishes together with
 // the last vote dot reaching the card.
 const REVEAL_TRAVEL_MS = 520;
@@ -477,11 +488,7 @@ const heroFeatures = [
               >
                 <CompositionBar bar={heroComposition.bar} height={7} thresholdPct={heroThresholdPct} compactMarker />
                 <span class="gov-card__tally-cap">
-                  <span>
-                    {heroComposition.role === 'SPO' ? 'SPOs' : 'DReps'} &middot; {fmtPctFine(heroComposition.bar.yes)} Yes
-                    {heroThresholdPct != null && <> &middot; needs {Math.round(heroThresholdPct)}%</>}
-                    {heroNoThreshold && <> &middot; no threshold</>}
-                  </span>
+                  <span>{heroTallyCaption}</span>
                   {heroDaysLeft != null && (
                     <span class="gov-card__days">~{heroDaysLeft} {heroDaysLeft === 1 ? 'day' : 'days'} left</span>
                   )}
