@@ -1132,14 +1132,49 @@ export async function setDrepSlugs(
   return entries.length;
 }
 
-/** The set of content hashes still referenced by a dreps row (GC keep set). */
+const HOSTED_AVATAR_HASH = /\/api\/avatar\/([0-9a-f]{64})/;
+
+/**
+ * The set of content hashes still referenced by a dreps row (GC keep set). Besides
+ * the stored hash this includes the hash inside a self-hosted image URL: on-chain
+ * metadata links /api/avatar/<hash> directly, and the stored hash can differ from
+ * it (the retired avatar refit moved rows to a smaller copy), so that object must
+ * stay for every client that follows the on-chain link.
+ */
 export async function listReferencedImageHashes(db: D1Database): Promise<Set<string>> {
   const rows = (
     await db
-      .prepare('SELECT DISTINCT image_content_hash AS h FROM dreps WHERE image_content_hash IS NOT NULL')
-      .all<{ h: string }>()
+      .prepare(
+        `SELECT image_content_hash AS v FROM dreps WHERE image_content_hash IS NOT NULL
+         UNION SELECT image_url FROM dreps WHERE image_url LIKE '%/api/avatar/%'
+         UNION SELECT image_stored_url FROM dreps WHERE image_stored_url LIKE '%/api/avatar/%'`,
+      )
+      .all<{ v: string }>()
   ).results ?? [];
-  return new Set(rows.map((r) => r.h));
+  const hashes = new Set<string>();
+  for (const { v } of rows) {
+    const hash = HOSTED_AVATAR_HASH.exec(v)?.[1] ?? v;
+    hashes.add(hash);
+  }
+  return hashes;
+}
+
+/**
+ * The stored avatar hash of a DRep whose on-chain image URL is /api/avatar/<urlHash>,
+ * when it differs from urlHash. Lets the avatar route redirect a link whose original
+ * object is gone to the copy DRepTalk itself shows. Only runs on an R2 miss.
+ */
+export async function findStoredHashForAvatarUrl(db: D1Database, urlHash: string): Promise<string | null> {
+  const row = await db
+    .prepare(
+      `SELECT image_content_hash AS h FROM dreps
+       WHERE instr(image_url, ?) > 0 AND image_content_hash IS NOT NULL AND image_content_hash <> ?
+       LIMIT 1`,
+    )
+    // instr, not LIKE: D1 rejects LIKE patterns as long as a 64-char hash.
+    .bind(`/api/avatar/${urlHash}`, urlHash)
+    .first<{ h: string }>();
+  return row?.h ?? null;
 }
 
 export interface DrepPowerRow {
