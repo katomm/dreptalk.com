@@ -40,13 +40,31 @@ function objectResponse(obj: R2ObjectBody): Response {
   return imageResponse(obj.body, { contentType: contentTypeOf(obj), size: obj.size, etag: obj.httpEtag });
 }
 
-/** Serves one stored avatar; any invalid input or miss is a 404, never a 500. */
-export async function serveAvatar(bucket: R2Bucket | undefined, hash: string | undefined): Promise<Response> {
+/**
+ * Serves one stored avatar; any invalid input or miss is a 404, never a 500.
+ * On a miss, `findMoved` may name the hash a DRep row now stores for a link to
+ * this one (on-chain metadata still pointing at a replaced object). When that
+ * object exists the request is redirected to it. The redirect is not edge-cached
+ * and only browser-cached for a day, so it follows a later change of the row.
+ */
+export async function serveAvatar(
+  bucket: R2Bucket | undefined,
+  hash: string | undefined,
+  findMoved?: (hash: string) => Promise<string | null>,
+): Promise<Response> {
   if (!bucket || !hash || !HASH_RE.test(hash)) return notFound();
 
   const obj = await bucket.get(AVATAR_KEY_PREFIX + hash);
-  if (!obj) return notFound();
-  return objectResponse(obj);
+  if (obj) return objectResponse(obj);
+
+  const moved = findMoved ? await findMoved(hash).catch(() => null) : null;
+  if (moved && HASH_RE.test(moved) && (await bucket.head(AVATAR_KEY_PREFIX + moved))) {
+    return new Response(null, {
+      status: 302,
+      headers: { location: `/api/avatar/${moved}`, 'cache-control': 'public, max-age=86400' },
+    });
+  }
+  return notFound();
 }
 
 /**

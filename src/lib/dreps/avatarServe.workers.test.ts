@@ -37,6 +37,30 @@ describe('serveAvatar', () => {
   it('404s when the bucket binding is missing', async () => {
     expect((await serveAvatar(undefined, HASH)).status).toBe(404);
   });
+
+  it('redirects a missing hash to the copy a DRep row now stores', async () => {
+    const moved = '9'.repeat(64);
+    await bucket().put(AVATAR_KEY_PREFIX + moved, BYTES, { httpMetadata: { contentType: 'image/webp' } });
+
+    const res = await serveAvatar(bucket(), 'a'.repeat(64), async () => moved);
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe(`/api/avatar/${moved}`);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=86400');
+  });
+
+  it('404s when the moved copy is missing too or the lookup fails', async () => {
+    expect((await serveAvatar(bucket(), 'b'.repeat(64), async () => 'c'.repeat(64))).status).toBe(404);
+    expect((await serveAvatar(bucket(), 'b'.repeat(64), async () => null)).status).toBe(404);
+    expect((await serveAvatar(bucket(), 'b'.repeat(64), () => Promise.reject(new Error('d1')))).status).toBe(404);
+  });
+
+  it('serves a present object without asking for a moved copy', async () => {
+    await bucket().put(AVATAR_KEY_PREFIX + HASH, BYTES, { httpMetadata: { contentType: 'image/webp' } });
+    let asked = false;
+    const res = await serveAvatar(bucket(), HASH, async () => { asked = true; return null; });
+    expect(res.status).toBe(200);
+    expect(asked).toBe(false);
+  });
 });
 
 describe('serveAvatarThumb', () => {

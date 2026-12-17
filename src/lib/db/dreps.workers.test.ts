@@ -3,7 +3,7 @@
 // real miniflare D1 binding with all migrations applied.
 import { describe, it, expect } from 'vitest';
 import { env } from 'cloudflare:test';
-import { getDrepById, getDrepsByIds, listIndexableDrepIds, listDreps, upsertDrep, deactivateDreps, listDrepsForConcentration, listDrepsNeedingAvatar, setDrepImageStored, markDrepImageFetchFailed, clearOrphanedImageStore, listReferencedImageHashes } from './dreps.js';
+import { getDrepById, getDrepsByIds, listIndexableDrepIds, listDreps, upsertDrep, deactivateDreps, listDrepsForConcentration, listDrepsNeedingAvatar, setDrepImageStored, markDrepImageFetchFailed, clearOrphanedImageStore, listReferencedImageHashes, findStoredHashForAvatarUrl } from './dreps.js';
 import { createTopic } from './forum.js';
 import { bindCountingDb } from './__tests__/bindCountingDb.js';
 import { SPECIAL_DREP_IDS } from '../dreps/special.js';
@@ -368,6 +368,30 @@ describe('avatar store queries', () => {
     expect(set.has('2'.repeat(64))).toBe(true);
     // DISTINCT dedupes the shared hash and the null row contributes nothing.
     expect(set.size).toBe(1);
+  });
+
+  it('listReferencedImageHashes keeps the hash of a self-hosted image URL that differs from the stored hash', async () => {
+    const urlHash = '3'.repeat(64);
+    const url = `https://dreptalk.com/api/avatar/${urlHash}`;
+    await upsertDrep(db(), { ...BASE_ARGS, drepId: 'av-moved', imageUrl: url, imageContentHash: '4'.repeat(64), imageStoredUrl: url });
+
+    const set = await listReferencedImageHashes(db());
+    expect(set.has(urlHash)).toBe(true);
+    expect(set.has('4'.repeat(64))).toBe(true);
+    // A foreign image URL contributes nothing but its stored hash.
+    expect([...set].every((h) => /^[0-9a-f]{64}$/.test(h))).toBe(true);
+  });
+
+  it('findStoredHashForAvatarUrl maps a self-hosted URL hash to the stored copy', async () => {
+    const urlHash = '5'.repeat(64);
+    const url = `https://dreptalk.com/api/avatar/${urlHash}`;
+    await upsertDrep(db(), { ...BASE_ARGS, drepId: 'av-map', imageUrl: url, imageContentHash: '6'.repeat(64), imageStoredUrl: url });
+    await upsertDrep(db(), { ...BASE_ARGS, drepId: 'av-same', imageUrl: `https://dreptalk.com/api/avatar/${'7'.repeat(64)}`, imageContentHash: '7'.repeat(64), imageStoredUrl: null });
+
+    expect(await findStoredHashForAvatarUrl(db(), urlHash)).toBe('6'.repeat(64));
+    // Same hash in URL and row: nothing moved.
+    expect(await findStoredHashForAvatarUrl(db(), '7'.repeat(64))).toBeNull();
+    expect(await findStoredHashForAvatarUrl(db(), '8'.repeat(64))).toBeNull();
   });
 });
 

@@ -7,6 +7,7 @@ import type { APIRoute } from 'astro';
 import { runtimeEnv } from '@/lib/api/response';
 import { serveAvatar } from '@/lib/dreps/avatarServe';
 import { withEdgeCache } from '@/lib/http/edgeCache';
+import { findStoredHashForAvatarUrl } from '@/lib/db/dreps';
 
 export const prerender = false;
 
@@ -15,5 +16,8 @@ export const prerender = false;
 // round-trip, which shows up in the avatar's LCP tail on profile pages.
 export const GET: APIRoute = async ({ params, locals, request }) => {
   const env = runtimeEnv(locals as App.Locals);
-  return withEdgeCache(request, () => serveAvatar(env.AVATARS as R2Bucket | undefined, params.hash));
+  const db = env.DB as D1Database | undefined;
+  return withEdgeCache(request, () =>
+    serveAvatar(env.AVATARS as R2Bucket | undefined, params.hash, db ? (h) => findStoredHashForAvatarUrl(db, h) : undefined),
+  );
 };
