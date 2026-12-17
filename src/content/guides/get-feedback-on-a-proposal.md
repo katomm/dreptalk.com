@@ -94,8 +94,8 @@ answer while the draft is open. You do not answer on your own draft.
   pool stake.
 - **Who answered** lists every DRep with their answer and power.
 
-It is a signal, not a vote. Voting power moves between now and the vote, and
-on chain only the thresholds decide. Only active DReps carry weight, a DRep
+Answers here do not count on chain. Voting power moves between now and the
+vote, and on chain only the thresholds decide. Only active DReps carry weight, a DRep
 that has gone inactive still shows up with no weight. Once the draft is
 connected to its governance action, answers close. The card stays, and its
 weights keep following today's voting power. If the link is removed again,
