@@ -39,6 +39,10 @@ import CoProposerMandates from '@/components/CoProposerMandates.astro';
 import ProposerIdentity from '@/components/ProposerIdentity.astro';
 import { addendumsAvailable } from '@/lib/addendums/gate';
 import { requireGrantManager } from '@/lib/auth/coProposerManage';
+import { createKoiosClient } from '@/lib/koios/client';
+import { ccHomeTile, ccSeatsForVoting, listCcVotableActions, loadCcSeatNamer, seatForCredential } from '@/lib/governance/ccVoteLoad.js';
+import { ccProfilePath } from '@/lib/governance/ccNames.js';
+import { getUserById } from '@/lib/db/users';
 import { MAX_GRANTS_PER_ACTION } from '@/lib/auth/coProposerLimits';
 import DraftInvites from '@/components/DraftInvites.tsx';
 import { loadInviterInviteViews, loadNewcomerInviteCard } from '@/lib/db/draftInviteHome';
@@ -138,6 +142,25 @@ const otherRolesLabel = otherRoles.length > 0 ? roleLabels(otherRoles).join(', '
 // Non-writers (delegators sign in as 'member') cannot post, flag or vote, so the
 // read-only surfaces are framed for following rather than participating.
 const canWrite = isWriter(user.roles);
+
+// A committee member's seat: found through the account's credential (the cold
+// id, or the hot id) in the current committee. It feeds the voting tile, the
+// profile tile and the greeting, since a seat has no name of its own in the
+// account row. Any failure leaves the page as it was, without the tiles.
+let ccSeat: ReturnType<typeof seatForCredential> = null;
+let ccTile: ReturnType<typeof ccHomeTile> = null;
+if (db && user.roles.includes('cc')) {
+  try {
+    const { koiosBaseUrl } = currentNetwork();
+    const koios = createKoiosClient({ baseUrl: koiosBaseUrl, token: (env.KOIOS_API_KEY as string | undefined) || undefined });
+    const [members, namer, ccActions, row] = await Promise.all([koios.committeeInfo(), loadCcSeatNamer(db), listCcVotableActions(db), getUserById(db, user.id)]);
+    ccSeat = seatForCredential(ccSeatsForVoting(members, namer), members, row?.cc_cred ?? null);
+    ccTile = ccHomeTile(ccSeat, ccActions);
+  } catch {
+    // Koios or D1 unavailable: the rest of the home page still renders.
+  }
+}
+const welcomeName = ccSeat?.name ?? account.displayName;
 // Delegation tracking belongs to delegator sign-ins. A co-proposer account has
 // no tracking row (the grant does not create one), so its note would only
 // advise signing in again to no effect.
@@ -203,6 +226,31 @@ const discussionsCard: HomeCard = {
 const featureDiscussions = Boolean(drep && powerSeries.length >= 2);
 
 const cards: HomeCard[] = [
+  // The committee voting tile first for a committee member, like the voting
+  // dashboard for a DRep.
+  ...(ccTile
+    ? [
+        {
+          title: 'Committee voting',
+          href: ccTile.href,
+          icon: icons.vote,
+          desc: 'Vote on open actions with your seat, the hot key signs on your own machine.',
+          stat: ccTile.stat,
+          badge: ccTile.badge,
+          newUntil: '2027-01-31',
+        },
+        ...(ccSeat?.coldHex
+          ? [
+              {
+                title: 'Your committee profile',
+                href: ccProfilePath(ccSeat.coldHex),
+                icon: icons.profile,
+                desc: 'Your seat, its votes and rationales as everyone sees them.',
+              },
+            ]
+          : []),
+      ]
+    : []),
   ...(drepId
     ? [
         {
@@ -340,7 +388,7 @@ const cards: HomeCard[] = [
   <header class="home-head">
     <Avatar seed={account.identiconSeed ?? account.authorId} imageHash={account.imageHash ?? null} imageSrc={account.imageSrc} size={64} />
     <div class="home-head__text">
-      <h1 class="home-head__title">Welcome, {account.displayName}</h1>
+      <h1 class="home-head__title">Welcome, {welcomeName}</h1>
       <p class="home-head__sub">
         {proposerHome
           ? `Signed in as proposer${proposerHome.actions.length > 0 ? ` of ${plural(proposerHome.actions.length, 'governance action')}` : ''}${otherRolesLabel ? `, also ${otherRolesLabel}` : ''}.`

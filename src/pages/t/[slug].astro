@@ -2,6 +2,7 @@
 export const prerender = false;
 
 import Layout from '@/layouts/Layout.astro';
+import { ccCanVoteOn } from '@/lib/governance/ccVoteLoad.js';
 import JsonLd from '@/components/JsonLd.astro';
 import NotFound from '@/components/NotFound.astro';
 import AuthorIdentity from '@/components/AuthorIdentity.astro';
@@ -963,6 +964,12 @@ const ogVersion = topic
     ])
   : undefined;
 const ogImage = topic ? `/og/t/${topic.slug}.png?v=${ogVersion}` : undefined;
+// Committee members vote from /cc/vote/. Only while the action is open and of
+// a type the committee votes on.
+const ccVoteHref =
+  govAction && ccCanVoteOn(govAction.type, govAction.status)
+    ? `/cc/vote/?action=${encodeURIComponent(govAction.id)}`
+    : null;
 ---
 
 {notFound ? (
@@ -1108,6 +1115,7 @@ const ogImage = topic ? `/og/t/${topic.slug}.png?v=${ogVersion}` : undefined;
                 ccUncounted={ccUncounted}
                 ccProfileKeys={ccProfileKeys}
                 ccTotal={ccTotal}
+                ccVoteHref={ccVoteHref}
                 concentration={voteConcentration}
                 concentrationThresholdPct={concThresholdPct}
                 drepChanges={drepChanges}

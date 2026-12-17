@@ -25,6 +25,8 @@ export interface Scenario {
   utxos?: ScenarioUtxo[];
   /** Fields merged over the captured preprod epoch_params row. */
   protocolParams?: Record<string, unknown>;
+  /** committee_info members. Left out, committee_info is not answered. */
+  committee?: Array<Record<string, unknown>>;
   /** proposal_list rows by return address (stake address). An address left out has proposed nothing. */
   proposals?: Record<string, ScenarioProposal[]>;
 }
@@ -133,6 +135,9 @@ function proposalRows(returnAddress: string): Record<string, unknown>[] {
 // flows. Returns undefined for an endpoint without an answer.
 function answer(method: string, endpoint: string, query: URLSearchParams, body: Record<string, unknown>): unknown {
   if (method === 'GET' && endpoint === 'epoch_params') return [{ ...BASE_PARAMS, ...scenario.protocolParams }];
+  if (method === 'GET' && endpoint === 'committee_info' && scenario.committee) {
+    return [{ proposal_id: null, proposal_tx_hash: null, proposal_index: null, quorum_numerator: 2, quorum_denominator: 3, members: scenario.committee }];
+  }
   // The proposer login asks which actions a stake address returns deposits
   // to. Any other proposal_list query has no rows on this fixture chain.
   if (method === 'GET' && endpoint === 'proposal_list') {

@@ -55,6 +55,8 @@ interface Props {
   voteHistory: Map<string, SupersededVote[]>;
   now: number;
   ccRows: CcPositionRow[];
+  /** Where a committee member votes on this action, null when the committee can not vote now. */
+  ccVoteHref?: string | null;
   /** Ballots of committee credentials the action's boundary does not count, shown for the record. */
   ccUncounted: CcUncountedRow[];
   /** Cold keys that have a committee member profile page. */
@@ -76,7 +78,7 @@ interface Props {
   voteReplies?: VoteRepliesView | null;
 }
 
-const { voters, dreps, spoVoters, pools, spoTotal, total, page, pageSize, role, sort, sortInUrl, slug, rationales, notCounted, voteHistory, now, ccRows, ccUncounted, ccProfileKeys, ccTotal, concentration, concentrationThresholdPct, drepChanges, spoChanges, drepChangeLine, passList = null, voteReplies = null } = Astro.props;
+const { voters, dreps, spoVoters, pools, spoTotal, total, page, pageSize, role, sort, sortInUrl, slug, rationales, notCounted, voteHistory, now, ccRows, ccUncounted, ccProfileKeys, ccTotal, concentration, concentrationThresholdPct, drepChanges, spoChanges, drepChangeLine, passList = null, voteReplies = null, ccVoteHref = null } = Astro.props;
 
 // One-decimal percent for the concentration strip, matching the hub's fmtShare.
 const fmtConcPct = (pct: number): string => `${pct.toFixed(1)}%`;
@@ -417,6 +419,9 @@ const ccLists: { counted: boolean; rows: CcListRow[] }[] = [
           </p>
         );
       })()}
+      {ccVoteHref && (
+        <p class="ga-positions__count"><a href={ccVoteHref}>Committee member? Vote on this action</a></p>
+      )}
       {ccLists.map(({ counted, rows }) => rows.length > 0 && (
         <>
           {!counted && (
