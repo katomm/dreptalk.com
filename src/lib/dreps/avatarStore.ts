@@ -18,6 +18,7 @@ import {
 } from '../db/dreps.js';
 import { AVATAR_THUMB_EDGE } from '../identity/avatarUrl.js';
 import { listReferencedGroupImageHashes } from '../groups/imageRefs.js';
+import { listDrepMetadataImageHashes } from '../db/drepMetadata.js';
 
 // Hard ceiling on the bytes we are willing to keep in R2 for one avatar (512 KB).
 // An image over this is only storable as a downscaled WebP; without a downscaler
@@ -371,7 +372,8 @@ export interface AvatarGcDeps {
 
 /**
  * Deletes avatars/<hash>, og-avatars/<hash>.png and avatar-thumbs/<hash>
- * objects that neither a dreps row nor a DRep group references anymore, once
+ * objects that neither a dreps row, a hosted DRep metadata document nor a DRep
+ * group references anymore, once
  * they are older than the grace period. Group images share the bucket and are
  * referenced only by URL, so they count as in use too. All prefixes are keyed
  * by the same content hash, so an avatar and its renditions go at the same
@@ -379,11 +381,13 @@ export interface AvatarGcDeps {
  */
 export async function gcDrepAvatars(deps: AvatarGcDeps): Promise<{ scanned: number; deleted: number }> {
   const deleteLimit = deps.deleteLimit ?? 200;
-  const [referenced, groupImages] = await Promise.all([
+  const [referenced, groupImages, docImages] = await Promise.all([
     listReferencedImageHashes(deps.db),
     listReferencedGroupImageHashes(deps.db),
+    listDrepMetadataImageHashes(deps.db),
   ]);
   for (const h of groupImages) referenced.add(h);
+  for (const h of docImages) referenced.add(h);
   if (deps.extraReferenced) for (const h of deps.extraReferenced) referenced.add(h);
 
   // Collect deletable keys first (each page is scanned fully so `scanned` is

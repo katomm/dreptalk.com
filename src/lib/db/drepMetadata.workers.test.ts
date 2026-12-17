@@ -100,6 +100,25 @@ describe('gcDrepMetadata', () => {
     expect(await getDrepMetadataByHash(db(), recentHash)).not.toBeNull();
   });
 
+  it('keeps every document of a DRep that has a dreps row, even after it retired', async () => {
+    const retiredId = 'gc-retired-drep';
+    await db()
+      .prepare(
+        `INSERT INTO dreps (drep_id, hex, has_script, status, active, last_synced_at, created_at)
+         VALUES (?, 'ab', 0, 'retired', 0, 1, 1)`,
+      )
+      .bind(retiredId)
+      .run();
+    await putDrepMetadata(db(), { drepId: retiredId, body: '{"v":1}', hash: '6'.repeat(64), name: 'old', createdAt: 100 });
+    await putDrepMetadata(db(), { drepId: retiredId, body: '{"v":2}', hash: '7'.repeat(64), name: 'last', createdAt: 100 });
+
+    const result = await gcDrepMetadata(db(), { registeredIds: new Set(), keepHashes: new Set(), olderThanSec: 500_000 });
+
+    expect(result.deleted).toBe(0);
+    expect(await getDrepMetadataByHash(db(), '6'.repeat(64))).not.toBeNull();
+    expect(await getDrepMetadataByHash(db(), '7'.repeat(64))).not.toBeNull();
+  });
+
   it('deletes only the junk row of an unregistered drep id, keeping its referenced-hash row', async () => {
     const id = 'gc-mixed-unregistered';
     const keptHash = '3'.repeat(64);
