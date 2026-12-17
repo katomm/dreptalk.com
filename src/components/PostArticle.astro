@@ -185,8 +185,12 @@ const changedVoteHref = author.drepId ? positionsVoterAnchor(author.drepId) : '?
 
 <style>
   .post-fold { position: relative; }
-  /* Sits at the bottom, next to its label, so keyboard focus scrolls the visible toggle into view. */
-  .post-fold__cb { position: absolute; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  /* Pinned at the fold line, the height of the folded body. A click on the
+     label focuses the box and the browser scrolls it into view: at the bottom
+     of the post that threw the reader to the end of a long draft. At the fold
+     it stays next to the toggle while folded and where the reader already is
+     once open, so the page does not move. */
+  .post-fold__cb { position: absolute; top: 26rem; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
   .post-fold__body {
     max-height: 26rem;
     overflow: hidden;
