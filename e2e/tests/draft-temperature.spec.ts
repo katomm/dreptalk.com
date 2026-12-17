@@ -14,7 +14,7 @@ test('a DRep answers the temperature check of a draft, changes and withdraws the
   await page.goto(DRAFT);
   const card = page.getByRole('region', { name: 'Temperature check' });
   await expect(card).toContainText('No answers yet.');
-  await expect(card).toContainText('A signal, not a vote.');
+  await expect(card).toContainText('Answers here do not count on chain.');
 
   const answer = card.getByRole('group', { name: 'Your answer' });
   await answer.getByRole('button', { name: 'Support' }).click();

@@ -4,7 +4,7 @@
 // on chain. DRep answers are weighted by voting power, which is what decides
 // most actions, and the card sets them against the active DRep stake so a
 // proposer sees how far the draft is from a threshold before paying the
-// deposit. A signal, not a vote: the card says so.
+// deposit. The card says that answers do not count on chain.
 import { useState } from 'react';
 import { formatAdaCompact } from '@/lib/forum/view.js';
 import { STANCES, type Stance, type TemperatureTally } from '@/lib/forum/draftTemperatureTally.js';
@@ -190,7 +190,7 @@ export default function TemperatureCard({ topicId, initial, names, viewer }: Pro
           {error}
         </p>
       )}
-      <p className="tc-note">A signal, not a vote. On chain the thresholds decide, counted on the voting power at that time.</p>
+      <p className="tc-note">Answers here do not count on chain. The thresholds decide there, counted on the voting power at that time.</p>
     </section>
   );
 }
