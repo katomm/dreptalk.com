@@ -77,6 +77,8 @@ const isLinked = linked.length > 0;
       <p class="draft-card__note">Replies here shape the proposal before it is submitted on-chain.</p>
     </section>
   )}
+  {/* Cards the page adds right under the status, such as the temperature check. */}
+  <slot />
 
   {inviteBadge && (
     <section class="sidebar-card draft-card" aria-label="Invite" data-draft-invite data-invite-id={inviteBadge.inviteId}>

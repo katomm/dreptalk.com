@@ -369,3 +369,11 @@ INSERT INTO constitution_versions (action_id, enacted_epoch, anchor_url, anchor_
    '##### **GUARDRAILS**' || char(10) || char(10) ||
    'PARAM-03a (y) A parameter that is critical to the operation of the' || char(10) || 'blockchain requires an SPO vote.' || char(10) || char(10) ||
    'PARAM-04a (x) At least 90 days should normally pass.' || char(10), 1);
+
+-- A Proposal Draft for the temperature check test, written by the system
+-- account so that every test wallet is someone else than the author.
+INSERT OR REPLACE INTO topics (id, category_slug, author_id, source, title, slug, pinned, locked, deleted, post_count, last_post_at, created_at) VALUES
+  ('e2e-temp-draft', 'proposal-drafts', 'gov-sync', 'user', 'E2E Temperature Check Draft', 'e2e-temperature-check-draft', 0, 0, 0, 1, strftime('%s','now')*1000 - 2*86400000, strftime('%s','now')*1000 - 2*86400000);
+INSERT OR REPLACE INTO posts (id, topic_id, author_id, body_md, body_html, created_at) VALUES
+  ('e2e7e470-0000-4000-8000-000000000001', 'e2e-temp-draft', 'gov-sync', 'A draft to take the temperature of.', '<p>A draft to take the temperature of.</p>', strftime('%s','now')*1000 - 2*86400000);
+DELETE FROM draft_temperature WHERE topic_id = 'e2e-temp-draft';

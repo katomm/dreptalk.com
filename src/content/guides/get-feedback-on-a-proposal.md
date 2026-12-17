@@ -4,7 +4,7 @@ description: "Share a draft governance action with DReps on DRepTalk, collect fe
 cardLabel: "Feedback on a proposal"
 category: "Understanding governance"
 order: 6
-updated: 2026-12-07
+updated: 2026-12-15
 faqs:
   - q: "Can I get feedback on a Cardano governance action before I submit it?"
     a: "Yes. Open a thread in Proposal Drafts, and anyone with a governance role can reply before anything is on-chain."
@@ -12,6 +12,8 @@ faqs:
     a: "Any signed-in DRep, SPO, Constitutional Committee member, proposer or co-proposer, and anyone holding a valid draft invite. Everyone can read drafts."
   - q: "I have no governance role. Can I still open a draft?"
     a: "Yes, if a DRep, SPO, Constitutional Committee member or proposer sends you a single-use invite link. After you redeem it with your own wallet you have 30 days to open one draft. An invite only means the inviter let this person open a draft. It says nothing about whether they support the proposal."
+  - q: "How do I see whether my proposal has a chance?"
+    a: "Every draft has a temperature check. DReps, SPOs and committee members answer Support, Neutral or Oppose, and the DRep answers are weighted by voting power and set against the active DRep stake."
   - q: "How do I connect my draft to the governance action?"
     a: "Put the draft thread's link into `body.references` of your action's metadata. DRepTalk connects both threads once the action is on-chain."
   - q: "What happens to the draft once it is connected?"
@@ -76,6 +78,28 @@ other draft.
   the draft is open for.
 - **Update the opening post** as the proposal changes, so a late reader sees
   the current version first.
+
+## Temperature check
+
+Every draft has a temperature check in its sidebar. It asks one question:
+would you support this on chain? DReps, SPOs and Constitutional Committee
+members answer Support, Neutral or Oppose, and can change or withdraw their
+answer while the draft is open. You do not answer on your own draft.
+
+- **DRep answers are weighted by voting power**, the current power of each DRep,
+  so the bar shows how the answering stake splits. A line below says how much
+  of the active DRep voting power has answered, which is the same base the
+  on-chain thresholds use.
+- **SPO and committee answers are counted**, not weighted. DRepTalk keeps no
+  pool stake.
+- **Who answered** lists every DRep with their answer and power.
+
+It is a signal, not a vote. Voting power moves between now and the vote, and
+on chain only the thresholds decide. Only active DReps carry weight, a DRep
+that has gone inactive still shows up with no weight. Once the draft is
+connected to its governance action, answers close. The card stays, and its
+weights keep following today's voting power. If the link is removed again,
+the draft and its temperature check reopen.
 
 ## Connect the draft to your governance action
 

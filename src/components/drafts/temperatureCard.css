@@ -1,0 +1,20 @@
+/* Temperature check card in the Proposal Draft sidebar. Plain CSS imported by
+   the island, so the card looks the same before and after hydration. */
+.tc { border: 1px solid var(--border); border-radius: 0.5rem; padding: 0.875rem 1rem; background: var(--surface); font-size: 0.875rem; }
+.tc-title { font-size: 0.95rem; margin: 0 0 0.25rem; }
+.tc-q { margin: 0 0 0.75rem; color: var(--muted); }
+.tc-empty { margin: 0 0 0.75rem; color: var(--muted); }
+.tc-bar { display: flex; height: 0.6rem; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--border) 60%, transparent); margin-bottom: 0.6rem; }
+.tc-bar span { display: block; height: 100%; }
+.tc-legend { list-style: none; margin: 0 0 0.5rem; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+.tc-dot { display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 50%; margin-right: 0.4rem; vertical-align: middle; }
+.tc-muted { color: var(--muted); }
+.tc-share, .tc-counts { margin: 0 0 0.5rem; font-size: 0.8125rem; }
+.tc-list { margin: 0 0 0.75rem; }
+.tc-list summary { cursor: pointer; font-weight: 600; }
+.tc-list ul { list-style: none; margin: 0.4rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+.tc-actions { border: 0; padding: 0; min-width: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0.5rem 0; }
+.tc-actions .btn { padding: 0.35rem 0.8rem; font-size: 0.8125rem; }
+.tc-withdraw { background: none; border: none; padding: 0; font: inherit; font-size: 0.75rem; color: var(--muted); text-decoration: underline; cursor: pointer; }
+.tc-error { color: var(--danger, #b00); margin: 0.4rem 0; }
+.tc-note { margin: 0.6rem 0 0; font-size: 0.75rem; color: var(--muted); line-height: 1.45; }
