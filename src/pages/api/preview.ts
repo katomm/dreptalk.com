@@ -5,6 +5,7 @@ import { checkRate } from '@/lib/rate.js';
 import { jsonResponse, runtimeEnv } from '@/lib/api/response';
 import { INFO_ABSTRACT_MAX, INFO_RATIONALE_MAX } from '@/lib/governance/infoActionLimits.js';
 import { CIP108_BODY_MAX } from '@/lib/governance/cip108Body.js';
+import { DRAFT_OPENING_BODY_MAX } from '@/lib/forum/postLimits.js';
 
 export const prerender = false;
 
@@ -97,7 +98,10 @@ export const POST: APIRoute = async ({ request, locals }) => {
     ? (body as { bodyMd: string }).bodyMd.trim()
     : '';
 
-  if (rawMd.length > 20000) {
+  // The route does not know which post is being written, so it allows the
+  // longest body any post may have: a Proposal Drafts opening post. With the
+  // plain forum cap here, a long draft could be posted but never previewed.
+  if (rawMd.length > DRAFT_OPENING_BODY_MAX) {
     return jsonResponse({ ok: false, error: 'body too long' }, 400);
   }
 

@@ -137,6 +137,7 @@ const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorProps>(fun
   const [showPreview, setShowPreview] = useState(false);
   const [previewHtml, setPreviewHtml] = useState('');
   const [loading, setLoading] = useState(false);
+  const [previewFailed, setPreviewFailed] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Aborts the in-flight preview request so a slower older response can never
@@ -272,6 +273,7 @@ const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorProps>(fun
     previewAbortRef.current?.abort();
     if (!md.trim()) {
       setPreviewHtml('');
+      setPreviewFailed(false);
       setLoading(false);
       return;
     }
@@ -291,11 +293,22 @@ const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorProps>(fun
       if (!ctrl.signal.aborted && res.ok) {
         const data = (await res.json()) as { html: string | { body?: string } };
         const html = typeof data.html === 'string' ? data.html : (data.html.body ?? '');
-        if (!ctrl.signal.aborted) setPreviewHtml(html);
+        if (!ctrl.signal.aborted) {
+          setPreviewHtml(html);
+          setPreviewFailed(false);
+        }
+      } else if (!ctrl.signal.aborted) {
+        // A refused preview must not read as an empty text: say it failed.
+        setPreviewHtml('');
+        setPreviewFailed(true);
       }
     } catch {
-      // Preview errors (including the AbortError on supersede) are silent; the
-      // user can still compose.
+      // The AbortError on supersede is expected and stays silent. Any other
+      // failure is shown, so the box does not claim there is nothing to show.
+      if (!ctrl.signal.aborted) {
+        setPreviewHtml('');
+        setPreviewFailed(true);
+      }
     } finally {
       if (!ctrl.signal.aborted) setLoading(false);
     }
@@ -343,7 +356,7 @@ const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorProps>(fun
 
       {showPreview ? (
         // biome-ignore lint/security/noDangerouslySetInnerHtml: previewHtml is server-sanitized markdown (renderMarkdown in src/lib/markdown.ts, via /api/preview)
-        <div dangerouslySetInnerHTML={{ __html: previewHtml || `<p style="color:var(--muted)">${loading ? 'Loading preview...' : 'Nothing to preview yet.'}</p>` }}
+        <div dangerouslySetInnerHTML={{ __html: previewHtml || `<p style="color:var(--muted)">${loading ? 'Loading preview...' : previewFailed ? 'The preview could not be loaded. Your text is not affected and can still be posted.' : 'Nothing to preview yet.'}</p>` }}
           className="prose"
           style={{ minHeight: '7rem', padding: '0.5rem 0.75rem', border: '1px solid var(--border)', borderRadius: '0.375rem', fontSize: '0.9375rem', lineHeight: '1.6', overflowWrap: 'break-word' }}
         />

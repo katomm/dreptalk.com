@@ -15,6 +15,7 @@ import {
   INFO_MOTIVATION_MAX,
   INFO_RATIONALE_MAX,
 } from '@/lib/governance/infoActionLimits.js';
+import { DRAFT_OPENING_BODY_MAX, POST_BODY_MAX } from '@/lib/forum/postLimits.js';
 
 let seq = 0;
 
@@ -41,9 +42,14 @@ describe('POST /api/preview, forum bodyMd path', () => {
     expect(json.html).not.toContain('target="_blank"');
   });
 
-  it('rejects a body over the forum cap', async () => {
-    const res = await call({ bodyMd: 'x'.repeat(20001) });
-    expect(res.status).toBe(400);
+  it('renders a Proposal Drafts opening post above the normal forum cap', async () => {
+    const res = await call({ bodyMd: 'x'.repeat(POST_BODY_MAX + 1) });
+    expect(res.status).toBe(200);
+  });
+
+  it('accepts a body at the draft opening cap and rejects one above it', async () => {
+    expect((await call({ bodyMd: 'x'.repeat(DRAFT_OPENING_BODY_MAX) })).status).toBe(200);
+    expect((await call({ bodyMd: 'x'.repeat(DRAFT_OPENING_BODY_MAX + 1) })).status).toBe(400);
   });
 
   // Valid JSON, but nothing to read a field off: a property access on it would
