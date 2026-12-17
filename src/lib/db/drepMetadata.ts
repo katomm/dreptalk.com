@@ -100,11 +100,12 @@ export async function getDrepMetadataBodyByHash(
 
 /**
  * Garbage-collects hosted DRep metadata that is no longer wanted: rows older
- * than the cutoff whose drep id is not currently registered AND whose hash is
- * not a current on-chain anchor. This removes junk written for self-generated
- * keys without ever deleting a real DRep's metadata (a real DRep is either a
- * registered id or has its hash referenced on-chain). Scans at most `limit`
- * old rows per call; repeated runs converge.
+ * than the cutoff whose drep id is not currently registered, was never synced
+ * as a DRep (no dreps row), AND whose hash is not a current on-chain anchor.
+ * This removes junk written for self-generated keys without ever deleting a real
+ * DRep's metadata. A retired DRep keeps its documents too: its past anchors stay
+ * on chain, and explorers still follow them. Scans at most `limit` old rows per
+ * call; repeated runs converge.
  *
  * Returns how many old rows were scanned and how many were deleted.
  */
@@ -122,7 +123,11 @@ export async function gcDrepMetadata(
   const rows =
     (
       await db
-        .prepare('SELECT drep_id, hash FROM drep_metadata WHERE created_at < ? LIMIT ?')
+        .prepare(
+          `SELECT drep_id, hash FROM drep_metadata
+            WHERE created_at < ? AND drep_id NOT IN (SELECT drep_id FROM dreps)
+            LIMIT ?`,
+        )
         .bind(args.olderThanSec, limit)
         .all<{ drep_id: string; hash: string }>()
     ).results ?? [];
@@ -143,4 +148,25 @@ export async function gcDrepMetadata(
   }
 
   return { scanned: rows.length, deleted: toDelete.length };
+}
+
+const HOSTED_AVATAR = /\/api\/avatar\/([0-9a-f]{64})/g;
+
+/**
+ * Content hashes of every hosted avatar a stored DRep metadata document links.
+ * The avatar cleanup counts these as in use: a superseded document can still be
+ * an on-chain anchor in the DRep's history, and its image link must keep working.
+ */
+export async function listDrepMetadataImageHashes(db: D1Database): Promise<Set<string>> {
+  const rows =
+    (
+      await db
+        .prepare(`SELECT body FROM drep_metadata WHERE body LIKE '%/api/avatar/%'`)
+        .all<{ body: string }>()
+    ).results ?? [];
+  const hashes = new Set<string>();
+  for (const { body } of rows) {
+    for (const m of body.matchAll(HOSTED_AVATAR)) hashes.add(m[1]);
+  }
+  return hashes;
 }

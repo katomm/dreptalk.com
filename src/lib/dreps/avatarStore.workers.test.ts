@@ -13,6 +13,7 @@ import {
   type ImageDownscaler,
 } from './avatarStore.js';
 import { upsertDrep, getDrepById, listDrepsNeedingAvatar, countGivenUpAvatars } from '../db/dreps.js';
+import { putDrepMetadata } from '../db/drepMetadata.js';
 import { bytesToHex } from '../crypto/hex.js';
 import { toArrayBuffer } from '../crypto/bytes.js';
 
@@ -386,6 +387,24 @@ describe('gcDrepAvatars', () => {
     expect(r.deleted).toBe(1);
     expect(await bucket().get(AVATAR_KEY_PREFIX + profileHash)).not.toBeNull();
     expect(await bucket().get(AVATAR_KEY_PREFIX + docHash)).not.toBeNull();
+    expect(await bucket().get(AVATAR_KEY_PREFIX + orphanHash)).toBeNull();
+  });
+
+  it('keeps images a hosted DRep metadata document links, including superseded ones', async () => {
+    const oldDocImage = 'e'.repeat(64);
+    const orphanHash = 'f'.repeat(64);
+    await putDrepMetadata(db(), {
+      drepId: 'gc-doc-drep',
+      body: JSON.stringify({ body: { image: { contentUrl: `https://dreptalk.com/api/avatar/${oldDocImage}` } } }),
+      hash: '1'.repeat(64),
+      name: 'Doc DRep',
+      createdAt: 100,
+    });
+    for (const h of [oldDocImage, orphanHash]) await bucket().put(AVATAR_KEY_PREFIX + h, PNG_BYTES);
+
+    const r = await gcDrepAvatars({ db: db(), bucket: bucket(), nowMs: Date.now() + 25 * 60 * 60 * 1000 });
+    expect(r.deleted).toBe(1);
+    expect(await bucket().get(AVATAR_KEY_PREFIX + oldDocImage)).not.toBeNull();
     expect(await bucket().get(AVATAR_KEY_PREFIX + orphanHash)).toBeNull();
   });
 
