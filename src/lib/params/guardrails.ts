@@ -89,7 +89,8 @@ function thresholdRails(subField: string, range: VtRange | null): Guardrail[] {
   return rails;
 }
 
-export const GUARDRAILS: Readonly<Record<string, readonly Guardrail[]>> = {
+// Retired parameters and the protocol version have no entry.
+export const GUARDRAILS: Readonly<Partial<Record<string, readonly Guardrail[]>>> = {
   // Economic parameters.
   txFeePerByte: [
     min('TFPB-01', r(30n), 'txFeePerByte must not be lower than 30 (0.000030 ada). This protects against low-cost denial of service attacks.'),
@@ -318,15 +319,16 @@ const ZERO: Rational = { n: 0n, d: 1n };
  * "Not zero" leaves the limits alone (every such parameter has a higher
  * minimum). noDecrease is set by a checkable or (~) "must not be decreased"
  * rule. Without a sub-field only the rules on the whole parameter apply.
+ * A parameter without rails has no limits.
  */
 export function effectiveLimits(
-  rails: readonly Guardrail[],
+  rails: readonly Guardrail[] | undefined,
   subField?: string | null,
 ): { min: Rational | null; max: Rational | null; noDecrease: boolean } {
   let lo: Rational | null = null;
   let hi: Rational | null = null;
   let noDecrease = false;
-  for (const g of rails) {
+  for (const g of rails ?? []) {
     if (g.subField !== null && g.subField !== (subField ?? null)) continue;
     if (g.kind === 'noDecrease' && g.binding !== 'x') noDecrease = true;
     if (g.binding !== 'y') continue;

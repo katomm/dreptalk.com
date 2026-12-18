@@ -19,7 +19,11 @@ export interface ArchiveEntry {
   group: ArchiveGroup;
   roles: readonly Role[];
   effect: EffectKind;
-  /** One plain sentence. Placeholders: {value} (formatted value) and {valueAda} (the value in ada). */
+  /**
+   * One plain sentence. Placeholders: {value} is the display-formatted value
+   * including its unit (e.g. "5%" or "44 lovelace"), {valueAda} is the value
+   * in ada. Templates never add a unit of their own.
+   */
   forYou: string;
   /** The protocol major version that removed the parameter, null while it is in use. */
   retiredSinceMajor: number | null;
@@ -148,7 +152,7 @@ const ROWS: readonly Row[] = [
   {
     slug: 'collateral-percentage', ledgerKey: 'collateralPercentage', koiosFields: ['collateral_percent'], group: 'Technical',
     roles: ['builder'], effect: 'sentence',
-    forYou: 'A script transaction must put up collateral of {value}% of its fee, which it loses only if a script fails.',
+    forYou: 'A script transaction must put up collateral of {value} of its fee, which it loses only if a script fails.',
   },
   {
     slug: 'cost-models', ledgerKey: 'costModels', koiosFields: ['cost_models'], group: 'Technical',

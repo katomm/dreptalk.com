@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { GUARDRAILS, effectiveLimits } from './guardrails.js';
 import { PARAM_REGISTRY } from '../governance/onchain.js';
 import { PARAM_DEFS } from '../governance/paramDefs.js';
+import { ARCHIVE } from './archive.js';
 
 describe('guardrails', () => {
   test('effective limits intersect the (y) rules', () => {
@@ -38,34 +39,40 @@ describe('guardrails', () => {
   });
 
   test('every threshold sub-field has a corridor', () => {
-    const fields = new Set(GUARDRAILS.dRepVotingThresholds.map((g) => g.subField));
+    const fields = new Set(GUARDRAILS.dRepVotingThresholds!.map((g) => g.subField));
     expect(fields.size).toBe(10);
     for (const f of fields) expect(effectiveLimits(GUARDRAILS.dRepVotingThresholds, f).max).not.toBeNull();
-    expect(new Set(GUARDRAILS.poolVotingThresholds.map((g) => g.subField)).size).toBe(5);
+    expect(new Set(GUARDRAILS.poolVotingThresholds!.map((g) => g.subField)).size).toBe(5);
   });
 
   test('cross-parameter rules stay text', () => {
-    expect(GUARDRAILS.treasuryCut.find((g) => g.id === 'TC-05')!.kind).toBe('text');
-    expect(GUARDRAILS.govActionLifetime.find((g) => g.id === 'GAL-05')!.kind).toBe('text');
-    expect(GUARDRAILS.dRepActivity.find((g) => g.id === 'DRA-04')!.kind).toBe('text');
-    expect(GUARDRAILS.maxBlockBodySize.find((g) => g.id === 'MBBS-04')!.kind).toBe('text');
+    expect(GUARDRAILS.treasuryCut!.find((g) => g.id === 'TC-05')!.kind).toBe('text');
+    expect(GUARDRAILS.govActionLifetime!.find((g) => g.id === 'GAL-05')!.kind).toBe('text');
+    expect(GUARDRAILS.dRepActivity!.find((g) => g.id === 'DRA-04')!.kind).toBe('text');
+    expect(GUARDRAILS.maxBlockBodySize!.find((g) => g.id === 'MBBS-04')!.kind).toBe('text');
     for (const rails of Object.values(GUARDRAILS)) {
-      for (const g of rails) expect(g.bound === null).toBe(g.kind === 'text' || g.kind === 'notZero' || g.kind === 'notNegative' || g.kind === 'noDecrease');
+      for (const g of rails ?? []) expect(g.bound === null).toBe(g.kind === 'text' || g.kind === 'notZero' || g.kind === 'notNegative' || g.kind === 'noDecrease');
     }
   });
 
   test('every guardrail is listed once and every current registry key has an entry', () => {
     for (const key of Object.keys(PARAM_REGISTRY)) expect(GUARDRAILS[key]).toBeDefined();
     for (const [key, rails] of Object.entries(GUARDRAILS)) {
-      const ids = rails.map((g) => `${key}|${g.id}|${g.subField}|${g.kind}`);
+      const ids = (rails ?? []).map((g) => `${key}|${g.id}|${g.subField}|${g.kind}`);
       expect(new Set(ids).size).toBe(ids.length);
     }
   });
 
   test('guardrail texts follow the writing rules', () => {
     for (const rails of Object.values(GUARDRAILS)) {
-      for (const g of rails) expect(g.text).not.toMatch(/[;\u2013\u2014\u2015\u201c\u201d\u2018\u2019]/);
+      for (const g of rails ?? []) expect(g.text).not.toMatch(/[;\u2013\u2014\u2015\u201c\u201d\u2018\u2019]/);
     }
+  });
+
+  test('effectiveLimits works for every archive entry', () => {
+    for (const e of ARCHIVE) expect(() => effectiveLimits(GUARDRAILS[e.ledgerKey])).not.toThrow();
+    expect(GUARDRAILS.protocolVersion).toBeUndefined();
+    expect(effectiveLimits(GUARDRAILS.minUTxOValue)).toEqual({ min: null, max: null, noDecrease: false });
   });
 
   test('paramDefs bounds come from the guardrails', () => {
