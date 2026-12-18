@@ -2,11 +2,13 @@
 export const prerender = false;
 import Layout from '@/layouts/Layout.astro';
 import ReviewCard from '@/components/review/ReviewCard.astro';
-import { loadEditions } from '@/lib/review/editions.js';
-import { resolveNetwork } from '@/lib/config/network';
+import { editionAnchor, loadEditions } from '@/lib/review/editions.js';
+import { epochStartMs, resolveNetwork } from '@/lib/config/network';
 import { cacheControlFor } from '@/lib/forum/view.js';
 import { ogCardVersion } from '@/lib/og/version.js';
 import ReviewSubscribe from '@/components/review/ReviewSubscribe.astro';
+import Breadcrumbs from '@/components/Breadcrumbs.astro';
+import PageOutline from '@/components/PageOutline.astro';
 
 const editions = await loadEditions();
 // Mainnet only, like the editions themselves: the card dates come from mainnet
@@ -19,40 +21,90 @@ const latest = editions[0];
 const ogImage = latest
   ? `/og/governance-review.png?v=${ogCardVersion([latest.data.title, editions.length, Math.min(...editions.map((e) => e.data.epochFrom)), latest.data.epochTo])}`
   : undefined;
+
+// Jump list for the side column: one link per edition, labelled with its
+// number and the month its window starts in. The cards carry the matching ids.
+const MONTH = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+const editionLinks = editions.map((e) => ({
+  slug: editionAnchor(e),
+  text: `No. ${e.data.edition} · ${MONTH.format(new Date(epochStartMs(e.data.epochFrom, cfg)))}`,
+}));
 ---
 
 <Layout
   title="Cardano Governance Review - DRepTalk"
   description="Dated reviews of Cardano governance, a few epochs at a time: what was decided, who moved it, and what the numbers say."
   ogImage={ogImage}
-  readingWidth
+  wide
 >
-  <nav class="rv-crumbs" aria-label="Breadcrumb">
-    <a href="/">DRepTalk</a><span aria-hidden="true">/</span><span>Governance Review</span>
-  </nav>
-  <h1>Governance Review</h1>
-  <p class="rv-intro">
-    The decisions, the voting behind them and the shifts in power shaping Cardano governance, a few epochs at a time.
-  </p>
-  <ReviewSubscribe class="rv-subscribe" />
-  {editions.length === 0 && <p class="rv-empty">The first edition is on its way.</p>}
-  <div class="rv-list">{editions.map((e, i) => <ReviewCard edition={e} cfg={cfg} lead={i === 0} />)}</div>
-  {
-    editions.length > 0 && (
-      <p class="rv-method">
-        Every edition is written from the data behind the <a href="/analytics/">analytics</a> pages, and the figures it
-        uses are frozen and published with it. Each page names its own source at the end.{' '}
-        <a href="/help/governance-review/">How to read an edition</a>
+  <Breadcrumbs items={[{ label: 'Governance Review' }]} />
+  <div class="rv-page">
+    <div class="rv-main">
+      <h1>Governance Review</h1>
+      <p class="rv-intro">
+        The decisions, the voting behind them and the shifts in power shaping Cardano governance, a few epochs at a time.
       </p>
-    )
-  }
+      <ReviewSubscribe class="rv-subscribe rv-subscribe--inline" />
+      {editions.length === 0 && <p class="rv-empty">The first edition is on its way.</p>}
+      <div class="rv-list">{editions.map((e, i) => <ReviewCard edition={e} cfg={cfg} lead={i === 0} />)}</div>
+      {
+        editions.length > 0 && (
+          <p class="rv-method">
+            Every edition is written from the data behind the <a href="/analytics/">analytics</a> pages, and the figures it
+            uses are frozen and published with it. Each page names its own source at the end.{' '}
+            <a href="/help/governance-review/">How to read an edition</a>
+          </p>
+        )
+      }
+    </div>
+    <aside class="rv-rail">
+      <img class="rv-rail__illu" src="/help/governance-review.webp" width="360" height="360" loading="lazy" alt="" />
+      <div class="rv-rail__sticky">
+        <ReviewSubscribe class="rv-subscribe rv-subscribe--rail" />
+        <div class="rv-rail__outline">
+          <PageOutline headings={editionLinks} title="Editions" />
+        </div>
+      </div>
+    </aside>
+  </div>
 </Layout>
 
 <style>
-  .rv-crumbs { display: flex; gap: 0.5rem; font-size: 0.875rem; color: var(--muted); margin: 1rem 0 0.5rem; }
+  /* The edition list keeps the reading width of an edition page
+     (governance-review/[slug]) and starts at the logo's edge like the other
+     menu pages. Wide screens add a side column like the help guides. */
+  .rv-main { max-width: 46rem; min-width: 0; }
   .rv-intro { color: var(--muted); max-width: 62ch; line-height: 1.6; }
   .rv-intro + :global(.rv-subscribe) { margin-top: 1.5rem; }
   .rv-empty { color: var(--muted); margin-top: 2rem; }
   .rv-list { display: grid; gap: 1.5rem; margin-top: 2rem; }
+  .rv-list > :global(.rv-card) { scroll-margin-top: calc(var(--site-header-h, 4rem) + 1rem); }
   .rv-method { margin-top: 2.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.9rem; line-height: 1.55; max-width: 62ch; }
+  .rv-rail { display: none; }
+  @media (min-width: 1120px) {
+    .rv-page {
+      display: grid;
+      grid-template-columns: minmax(0, 46rem) 16rem;
+      column-gap: 4rem;
+      align-items: start;
+    }
+    :global(.rv-subscribe--inline) { display: none; }
+    .rv-rail { display: block; align-self: stretch; margin-top: -1rem; }
+    .rv-rail__illu { display: block; width: 180px; height: 180px; margin: 0 auto 1rem; }
+    .rv-rail__sticky {
+      position: sticky;
+      top: calc(var(--site-header-h, 4rem) + 1rem);
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+      max-height: calc(100vh - var(--site-header-h, 4rem) - 2rem);
+    }
+    /* The panel's button sits under the text in the narrow column. */
+    .rv-rail :global(.sub--full) { flex-wrap: wrap; }
+    .rv-rail :global(.sub__action) { width: 100%; text-align: center; }
+    .rv-rail__outline { min-height: 0; overflow-y: auto; }
+  }
+  :global(html[data-theme='dark']) .rv-rail__illu {
+    filter: invert(0.84) hue-rotate(180deg) saturate(1.5);
+  }
 </style>

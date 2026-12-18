@@ -626,6 +626,28 @@ export async function listRegisteredDrepIds(db: D1Database): Promise<string[]> {
 }
 
 /**
+ * The most recently registered DReps that are still registered, newest first,
+ * for the "Newest DReps" card on the register page. Retired DReps and the
+ * pseudo-DReps are left out, and so are rows whose registration date the
+ * backfill has not resolved yet, so registeredAt is always set.
+ */
+export async function listNewestDreps(db: D1Database, limit: number): Promise<Drep[]> {
+  const { whereSql, binds } = drepListFilter({});
+  const rows = (
+    await db
+      .prepare(
+        `SELECT d.* FROM dreps d ${whereSql}
+           AND d.status = 'registered' AND d.registered_at IS NOT NULL
+         ORDER BY d.registered_at DESC, d.drep_id
+         LIMIT ?`,
+      )
+      .bind(...binds, limit)
+      .all<DrepRow>()
+  ).results ?? [];
+  return rows.map(rowToDrep);
+}
+
+/**
  * Marks DReps that have left the registered set as inactive: refreshes ONLY the
  * chain-derived columns (status, active=0, deposit, expiry) and the sync
  * timestamp from a fresh drep_info, and zeroes the voting power. A retired DRep

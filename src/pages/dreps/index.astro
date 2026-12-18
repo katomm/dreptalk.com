@@ -54,6 +54,7 @@ import DonutRing from '@/components/DonutRing.astro';
 import Sparkline from '@/components/Sparkline.astro';
 import { computeDrepStatTrends } from '@/lib/dreps/statTrend.js';
 import DrepStatCard from '@/components/DrepStatCard.astro';
+import Breadcrumbs from '@/components/Breadcrumbs.astro';
 import type { VitalCard } from '@/lib/statCard.js';
 import { influencePct } from '@/lib/dreps/profile.js';
 import { computeVotingPowerDelta } from '@/lib/dreps/votingPowerTrend.js';
@@ -302,6 +303,7 @@ const selfDelta = selfDrep ? computeVotingPowerDelta(selfDrep.votingPowerSnapsho
     column keeps one width while moving through the main nav. */}
 <Layout title="Cardano DRep list: every DRep with voting record - DRepTalk" description={metaDescription} ogImage="/og-dreps.jpg" wide>
   <SortPrefRestore storageKey="dreptalk:dreps-sort" sorts={DREP_LIST_SORTS.map((s) => s.mode)} defaultSort={DEFAULT_DREP_LIST_SORT} />
+  <Breadcrumbs items={[{ label: 'DReps' }]} />
   <div class="dreps-head">
     <h1>DReps</h1>
     <a class="btn btn-primary" href="/match/">Find your DRep</a>

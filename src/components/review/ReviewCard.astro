@@ -2,7 +2,7 @@
 // One edition in a list. Never the article's own opening: the title, two
 // sentences and a way in. The lead variant is the newest edition on the review
 // index, the plain one every edition under it and the homepage teaser.
-import { cardTeaser, cardTitle, editionSlug, formatWindowDates, type Edition } from '@/lib/review/editions.js';
+import { cardTeaser, cardTitle, editionAnchor, editionSlug, formatWindowDates, type Edition } from '@/lib/review/editions.js';
 import type { NetworkConfig } from '@/lib/config/network.js';
 
 interface Props {
@@ -15,7 +15,7 @@ const d = edition.data;
 const href = `/governance-review/${editionSlug(edition)}/`;
 ---
 
-<article class:list={['rv-card', lead && 'rv-card--lead']}>
+<article id={editionAnchor(edition)} class:list={['rv-card', lead && 'rv-card--lead']}>
   <p class="rv-card__kicker">
     <span>No. {d.edition}</span>
     <span aria-hidden="true">·</span>

@@ -1,0 +1,38 @@
+---
+// Visible breadcrumb trail above a page heading. The site root comes first on
+// its own, so callers pass only the steps after it. The last step is the
+// current page and is not a link. Shared by the menu pages so every trail
+// looks and spaces the same.
+interface Crumb {
+  label: string;
+  href?: string;
+}
+interface Props {
+  items: readonly Crumb[];
+}
+const { items } = Astro.props;
+---
+
+<nav class="crumbs" aria-label="Breadcrumb">
+  <a href="/">DRepTalk</a>
+  {items.map((c, i) => {
+    const last = i === items.length - 1;
+    return (
+      <>
+        <span class="crumbs__sep" aria-hidden="true">/</span>
+        {c.href && !last ? <a href={c.href}>{c.label}</a> : <span aria-current={last ? 'page' : undefined}>{c.label}</span>}
+      </>
+    );
+  })}
+</nav>
+
+<style>
+  .crumbs {
+    font-size: 0.875rem;
+    color: var(--muted);
+    margin-bottom: 1rem;
+  }
+  .crumbs__sep {
+    margin: 0 0.375rem;
+  }
+</style>

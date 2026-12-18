@@ -2,7 +2,13 @@
 import Layout from '@/layouts/Layout.astro';
 import JsonLd from '@/components/JsonLd.astro';
 import DRepService from '@/components/DRepService.tsx';
+import Breadcrumbs from '@/components/Breadcrumbs.astro';
+import NewestDreps from '@/components/NewestDreps.astro';
 import { currentNetwork } from '@/lib/api/response';
+import { buildBreadcrumbLd } from '@/lib/jsonld/breadcrumb.js';
+import { listNewestDreps, type Drep } from '@/lib/db/dreps.js';
+import { requestDb } from '@/lib/db/requestDb.js';
+import { cacheControlForSynced } from '@/lib/forum/view.js';
 
 // SSR so the island gets the deployment's real network (preprod or mainnet)
 // instead of a hardcoded value. All wallet and chain work still happens in the
@@ -14,6 +20,15 @@ export const prerender = false;
 const network = currentNetwork().network;
 
 const siteOrigin = Astro.site?.origin ?? 'https://dreptalk.com';
+
+// The newest registrations for the side card. The page now reads D1, so cache
+// it like the other synced pages instead of leaving it to the default.
+const db = requestDb();
+let newestDreps: Drep[] = [];
+if (db) {
+  newestDreps = await listNewestDreps(db, 5);
+  Astro.response.headers.set('Cache-Control', cacheControlForSynced(Astro.locals.user));
+}
 
 // HowTo structured data targeting "how to register as a DRep" searches. The
 // steps mirror the visible copy and the registration form below, which is what
@@ -45,33 +60,84 @@ const howToLd = {
 
 // Breadcrumb so search results show the DRepTalk > Register as a DRep trail,
 // matching the structured-data pattern used across the site.
-const breadcrumbLd = {
-  '@context': 'https://schema.org',
-  '@type': 'BreadcrumbList',
-  itemListElement: [
-    { '@type': 'ListItem', position: 1, name: 'DRepTalk', item: `${siteOrigin}/` },
-    { '@type': 'ListItem', position: 2, name: 'Register as a DRep', item: `${siteOrigin}/register-drep/` },
-  ],
-};
+const breadcrumbLd = buildBreadcrumbLd(siteOrigin, [
+  { name: 'DReps', path: '/dreps/' },
+  { name: 'Register as a DRep', path: '/register-drep/' },
+]);
 ---
 <Layout
   title="Register as a DRep - DRepTalk"
   description="Register as a Cardano DRep with your wallet and manage your DRep metadata, name, bio, links, and avatar, in one place. Fully client-side and non-custodial: dreptalk.com never sees your keys, your wallet signs and submits the transaction."
   ogImage="/og-register-as-drep.jpg"
+  wide
 >
   <JsonLd data={howToLd} />
   <JsonLd data={breadcrumbLd} />
-  <h1>Register as a DRep</h1>
-  <p style="color:var(--muted);max-width:38rem;margin-bottom:1rem;">
-    Become a Delegated Representative for Cardano governance. Connect a CIP-95
-    capable wallet, add a short profile, and your wallet will submit the on-chain
-    registration. The deposit is refundable when you later retire. Everything is
-    signed locally; dreptalk.com never handles your private keys.
-  </p>
-  <p style="color:var(--muted);max-width:38rem;margin-bottom:2rem;">
-    This is also where you manage your DRep metadata: update your name, bio,
-    links, and avatar any time, and your wallet signs the change on-chain. Read
-    more in <a href="/help/managing-your-drep/">managing your DRep</a>.
-  </p>
-  <DRepService network={network} client:load />
+  <Breadcrumbs items={[{ label: 'DReps', href: '/dreps/' }, { label: 'Register as a DRep' }]} />
+  <div class="reg-page">
+    <div class="reg-main">
+      <h1>Register as a DRep</h1>
+      <p class="reg-intro">
+        Become a Delegated Representative for Cardano governance. Connect a CIP-95
+        capable wallet, add a short profile, and your wallet will submit the on-chain
+        registration.
+      </p>
+      <p class="reg-intro reg-intro--last">
+        This is also where you manage your DRep metadata: update your name, bio,
+        links, and avatar any time, and your wallet signs the change on-chain. Read
+        more in <a href="/help/managing-your-drep/">managing your DRep</a>.
+      </p>
+      <DRepService network={network} client:load />
+    </div>
+    <aside class="reg-rail">
+      <img class="reg-rail__illu" src="/help/become-a-drep.webp" width="360" height="360" loading="lazy" alt="" />
+      <NewestDreps dreps={newestDreps} />
+    </aside>
+  </div>
 </Layout>
+
+<style>
+  .reg-intro {
+    color: var(--muted);
+    max-width: 38rem;
+    margin-bottom: 1rem;
+  }
+  .reg-intro--last {
+    margin-bottom: 2rem;
+  }
+  /* Phones and tablets: the newest DReps follow the form, the illustration is
+     left out so the form stays near the top. */
+  .reg-rail {
+    margin-top: 2.5rem;
+  }
+  .reg-rail__illu {
+    display: none;
+  }
+  /* Wide screens: a right column like the help guides, with the guide
+     illustration over the newest DReps. */
+  @media (min-width: 1120px) {
+    .reg-page {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 16rem;
+      column-gap: 3rem;
+      align-items: start;
+    }
+    .reg-main {
+      min-width: 0;
+      max-width: 46rem;
+    }
+    .reg-rail {
+      margin-top: -1rem;
+    }
+    .reg-rail__illu {
+      display: block;
+      width: 180px;
+      height: 180px;
+      margin: 0 auto 1rem;
+    }
+  }
+  /* Same dark treatment as the help guide illustrations. */
+  :global(html[data-theme='dark']) .reg-rail__illu {
+    filter: invert(0.84) hue-rotate(180deg) saturate(1.5);
+  }
+</style>

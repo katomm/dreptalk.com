@@ -1,0 +1,66 @@
+---
+// "Newest DReps" card for the register page: the latest registrations that are
+// still registered, so a new DRep sees where they will show up. Renders nothing
+// when the list is empty (a fresh local database).
+import AuthorIdentity from '@/components/AuthorIdentity.astro';
+import type { Drep } from '@/lib/db/dreps.js';
+import { AVATAR_SIZE } from '@/lib/forum/avatarSizes.js';
+import { drepDescriptor } from '@/lib/forum/author.js';
+import { formatRelativeTime } from '@/lib/forum/view.js';
+
+interface Props {
+  /** From listNewestDreps, so registeredAt (Unix seconds) is always set. */
+  dreps: Drep[];
+}
+const { dreps } = Astro.props;
+const now = Date.now();
+---
+
+{dreps.length > 0 && (
+  <section class="newest" aria-labelledby="newest-title">
+    <h2 class="newest__title" id="newest-title">Newest DReps</h2>
+    <ul class="newest__list">
+      {dreps.map((d) => (
+        <li class="newest__row">
+          <AuthorIdentity author={drepDescriptor(d)} size={AVATAR_SIZE.card} truncate>
+            <span slot="sub" class="newest__when">Registered {formatRelativeTime((d.registeredAt ?? 0) * 1000, now)}</span>
+          </AuthorIdentity>
+        </li>
+      ))}
+    </ul>
+    <a class="newest__all" href="/dreps/">See all DReps</a>
+  </section>
+)}
+
+<style>
+  .newest {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    padding: 1rem 1.125rem;
+  }
+  .newest__title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin: 0 0 0.75rem;
+  }
+  .newest__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.75rem;
+  }
+  .newest__row {
+    min-width: 0;
+  }
+  .newest__when {
+    font-size: 0.8125rem;
+    color: var(--muted);
+  }
+  .newest__all {
+    display: inline-block;
+    margin-top: 0.875rem;
+    font-size: 0.875rem;
+  }
+</style>
