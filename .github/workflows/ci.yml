@@ -10,8 +10,40 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  # The required status check. It only collects the jobs below, so the unit
+  # tests can run in parallel shards while branch protection keeps one name.
   check:
     name: check
+    runs-on: ubuntu-latest
+    needs: [static, unit]
+    if: ${{ !cancelled() }}
+    steps:
+      - name: All checks passed
+        run: |
+          if [ "${{ needs.static.result }}" != success ] || [ "${{ needs.unit.result }}" != success ]; then
+            echo "static: ${{ needs.static.result }}, unit: ${{ needs.unit.result }}"
+            exit 1
+          fi
+  # Unit and Workers-runtime tests, split by file across parallel runners. Most
+  # of the suite's time is module import, so shards scale almost linearly.
+  unit:
+    name: unit (${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          check-latest: true
+          cache: npm
+      - run: npm ci
+      - run: npm test -- --shard=${{ matrix.shard }}/3
+  static:
+    name: static
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -34,7 +66,6 @@ jobs:
       - run: npm run typecheck
       - run: npm run typecheck:e2e
       - run: npm run lint
-      - run: npm test
       # Build the deployable artifact so packaging regressions fail CI, not production.
       - run: npm run build
       # Gate: the built artifact must stay free of test-runner imports (a routed
