@@ -1,0 +1,56 @@
+---
+// The constitution's numeric limits of one parameter as a small rail: the
+// allowed zone in green, red outside it, today's value as a dot. The limits
+// in words sit under the rail, so the drawing is never the only carrier.
+import type { RailModel } from '@/lib/params/display.js';
+
+interface Props {
+  model: RailModel;
+}
+
+const { model } = Astro.props;
+---
+
+<div class="mini-rail">
+  <div class="mini-rail__track" aria-hidden="true">
+    <div class="mini-rail__zone" style={`left:${model.zoneFrom.toFixed(1)}%;width:${model.zoneWidth.toFixed(1)}%`}></div>
+    <div class="mini-rail__dot" style={`left:${model.dot.toFixed(1)}%`}></div>
+  </div>
+  <div class="mini-rail__text">{model.text}</div>
+</div>
+
+<style>
+  .mini-rail {
+    min-width: 7rem;
+  }
+  .mini-rail__track {
+    position: relative;
+    width: 7rem;
+    height: 0.5rem;
+    margin: 0.3rem 0;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--c-neg) 18%, transparent);
+  }
+  .mini-rail__zone {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--c-pos) 35%, transparent);
+  }
+  .mini-rail__dot {
+    position: absolute;
+    top: 50%;
+    width: 0.8rem;
+    height: 0.8rem;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid var(--bg);
+    transform: translate(-50%, -50%);
+  }
+  .mini-rail__text {
+    font-size: 0.75rem;
+    color: var(--muted);
+    line-height: 1.35;
+  }
+</style>

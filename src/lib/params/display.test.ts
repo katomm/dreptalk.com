@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest';
+import { ARCHIVE, archiveBySlug } from './archive.js';
+import { adaText, fieldText, forYouText, plainName, railModel, shortValueText, valueText } from './display.js';
+
+const entry = (slug: string) => {
+  const e = archiveBySlug(slug);
+  if (!e) throw new Error(slug);
+  return e;
+};
+
+// Today's mainnet values as the log normalises them (2026-12).
+const VALUES: Record<string, string> = {
+  min_fee_a: '44',
+  min_fee_b: '155381',
+  min_fee_ref_script_cost_per_byte: '15',
+  coins_per_utxo_size: '4310',
+  min_utxo_value: '1000000',
+  key_deposit: '2000000',
+  pool_deposit: '500000000',
+  drep_deposit: '500000000',
+  gov_action_deposit: '100000000000',
+  monetary_expand_rate: '0.003',
+  treasury_growth_rate: '0.2',
+  optimal_pool_count: '500',
+  min_pool_cost: '170000000',
+  influence: '0.3',
+  max_epoch: '18',
+  max_block_size: '90112',
+  max_tx_size: '16384',
+  max_bh_size: '1100',
+  max_val_size: '5000',
+  max_tx_ex_mem: '16500000',
+  max_tx_ex_steps: '10000000000',
+  max_block_ex_mem: '72000000',
+  max_block_ex_steps: '20000000000',
+  price_mem: '0.0577',
+  price_step: '0.0000721',
+  max_collateral_inputs: '3',
+  collateral_percent: '150',
+  gov_action_lifetime: '6',
+  drep_activity: '20',
+  committee_min_size: '7',
+  committee_max_term_length: '146',
+  decentralisation: '0',
+  protocol_major: '10',
+  protocol_minor: '0',
+};
+for (const e of ARCHIVE) for (const f of e.koiosFields) if (f.startsWith('dvt_') || f.startsWith('pvt_')) VALUES[f] = '0.67';
+
+describe('plainName', () => {
+  it('uses the registry label and a fallback for the keys outside it', () => {
+    expect(plainName(entry('drep-deposit'))).toBe('DRep deposit');
+    expect(plainName(entry('decentralisation-param'))).toBe('Decentralisation');
+    expect(plainName(entry('min-utxo-value'))).toBe('Minimum UTxO value');
+    expect(plainName(entry('protocol-version'))).toBe('Protocol version');
+  });
+});
+
+describe('values', () => {
+  it('shows each field with its unit, ada lowercase', () => {
+    expect(fieldText('min_fee_a', '44')).toBe('44 lovelace per byte');
+    expect(fieldText('min_pool_cost', '170000000')).toBe('170 ada');
+    expect(fieldText('gov_action_deposit', '100000000000')).toBe('100,000 ada');
+    expect(fieldText('monetary_expand_rate', '0.003')).toBe('0.3%');
+    expect(fieldText('collateral_percent', '150')).toBe('150%');
+    expect(fieldText('max_block_size', '90112')).toBe('90,112 bytes');
+    expect(fieldText('gov_action_lifetime', '6')).toBe('6 epochs');
+    expect(fieldText('coins_per_utxo_size', '4310.25')).toBe('4,310.25 lovelace per byte');
+    expect(adaText('44')).toBe('0.000044 ada');
+  });
+
+  it('summarises composites on the overview', () => {
+    expect(shortValueText(entry('drep-voting-thresholds'), VALUES)).toBe('10 thresholds');
+    expect(shortValueText(entry('max-tx-execution-units'), VALUES)).toBe('memory and steps');
+    expect(shortValueText(entry('cost-models'), VALUES)).toBe('one table per Plutus version');
+    expect(valueText(entry('max-tx-execution-units'), VALUES)).toBe('16,500,000 memory units and 10,000,000,000 steps');
+    expect(valueText(entry('protocol-version'), VALUES)).toBe('10.0');
+  });
+
+  it('fills every for you sentence with no placeholder left', () => {
+    for (const e of ARCHIVE) {
+      const text = forYouText(e, VALUES);
+      expect(text, e.slug).not.toBeNull();
+      expect(text, e.slug).not.toMatch(/[{}]|ADA|₳/);
+    }
+    expect(forYouText(entry('tx-fee-fixed'), VALUES)).toBe('Every transaction pays 0.155381 ada plus a fee per byte.');
+  });
+
+  it('gives no sentence when the value is missing', () => {
+    expect(forYouText(entry('tx-fee-fixed'), {})).toBeNull();
+  });
+});
+
+describe('railModel', () => {
+  it('draws a two sided limit with the value inside', () => {
+    const r = railModel(entry('tx-fee-per-byte'), VALUES)!;
+    expect(r.text).toBe('30 lovelace per byte to 1,000 lovelace per byte');
+    expect(r.dot).toBeGreaterThan(r.zoneFrom);
+    expect(r.dot).toBeLessThan(r.zoneFrom + r.zoneWidth);
+  });
+
+  it('draws a minimum only limit open to the right', () => {
+    const r = railModel(entry('max-collateral-inputs'), VALUES)!;
+    expect(r.text).toBe('at least 1');
+    expect(r.zoneFrom + r.zoneWidth).toBe(100);
+  });
+
+  it('has no rail for composites, retired parameters or a missing value', () => {
+    expect(railModel(entry('cost-models'), VALUES)).toBeNull();
+    expect(railModel(entry('drep-voting-thresholds'), VALUES)).toBeNull();
+    expect(railModel(entry('min-utxo-value'), VALUES)).toBeNull();
+    expect(railModel(entry('tx-fee-per-byte'), {})).toBeNull();
+  });
+});

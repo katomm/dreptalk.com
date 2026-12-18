@@ -124,6 +124,10 @@ describe('loadOverview', () => {
     expect(fee.current.values).toEqual({ min_fee_a: '44' });
     expect(fee.lastChange).toBeNull();
     expect(fee.changeCount).toBe(0);
+    expect(fee.first).toEqual({ epoch: 208, eraName: 'Shelley' });
+    expect(o.firstEpoch).toBe(208);
+    // A parameter that first appears at Chang is unchanged since Chang, not since the log's start.
+    expect(o.rows.find((r) => r.entry.slug === 'gov-action-lifetime')!.first).toEqual({ epoch: 507, eraName: 'Chang' });
 
     const minUtxo = o.rows.find((r) => r.entry.slug === 'min-utxo-value')!;
     expect(minUtxo.current).toEqual({ values: { min_utxo_value: '1000000' }, retiredSince: 'Alonzo' });
@@ -213,6 +217,7 @@ describe('loadOverview', () => {
       rows: [],
       strip: [],
       firstYear: null,
+      firstEpoch: null,
       freshness: { asOfEpoch: null, currentEpoch: 674, behind: false },
       protocol: null,
     });

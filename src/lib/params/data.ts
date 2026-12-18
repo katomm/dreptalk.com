@@ -33,6 +33,8 @@ export interface OpenProposal {
 export interface OverviewRow {
   entry: ArchiveEntry;
   current: ReturnType<typeof currentValue>;
+  /** The first logged value, null when the log has none for the entry. */
+  first: { epoch: number; eraName: string } | null;
   lastChange: { epoch: number; eraName: string } | null;
   changeCount: number;
   open: OpenProposal[];
@@ -55,6 +57,8 @@ export interface Overview {
   rows: OverviewRow[];
   strip: StripPoint[];
   firstYear: number | null;
+  /** The first logged epoch of the whole log, null when it is empty. */
+  firstEpoch: number | null;
   freshness: Freshness;
   protocol: { major: number; minor: number; name: string } | null;
 }
@@ -227,7 +231,7 @@ function stripOf(perEntry: readonly { entry: ArchiveEntry; events: HistoryEvent[
 export async function loadOverview(db: D1Database, cfg: NetworkConfig, now: number): Promise<Overview> {
   const lastEpoch = await getParamLogState(db);
   const freshness = freshnessOf(lastEpoch, cfg, now);
-  if (lastEpoch === null) return { rows: [], strip: [], firstYear: null, freshness, protocol: null };
+  if (lastEpoch === null) return { rows: [], strip: [], firstYear: null, firstEpoch: null, freshness, protocol: null };
 
   const [{ results }, open] = await Promise.all([
     db
@@ -245,6 +249,7 @@ export async function loadOverview(db: D1Database, cfg: NetworkConfig, now: numb
     return {
       entry,
       current: currentValue(entry, rows, timeline),
+      first: events[0] ? { epoch: events[0].epoch, eraName: events[0].eraName } : null,
       lastChange: last ? { epoch: last.epoch, eraName: last.eraName } : null,
       changeCount: changeCount(events),
       open: open.get(entry.ledgerKey) ?? [],
@@ -255,7 +260,8 @@ export async function loadOverview(db: D1Database, cfg: NetworkConfig, now: numb
   const protocol =
     major === null ? null : { major, minor: latestNumber(rows, 'protocol_minor') ?? 0, name: eraName(major)?.name ?? hardForkLabel(major) };
 
-  return { rows: overviewRows, strip: stripOf(perEntry), firstYear: firstYearOf(rows, cfg), freshness, protocol };
+  const firstEpoch = rows.length === 0 ? null : Math.min(...rows.map((r) => r.epoch));
+  return { rows: overviewRows, strip: stripOf(perEntry), firstYear: firstYearOf(rows, cfg), firstEpoch, freshness, protocol };
 }
 
 /** Whether the entry's effect reads the reward model (and with it the epoch totals). */

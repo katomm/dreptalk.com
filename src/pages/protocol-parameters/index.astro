@@ -1,0 +1,200 @@
+---
+export const prerender = false;
+
+// Overview of every Cardano protocol parameter: today's value, what it means
+// for you, the constitution's limits and the last change, with every change
+// on one timeline. D1 only, from the parameter change log.
+import Layout from '@/layouts/Layout.astro';
+import Breadcrumbs from '@/components/Breadcrumbs.astro';
+import JsonLd from '@/components/JsonLd.astro';
+import PageRail from '@/components/PageRail.astro';
+import FreshnessNote from '@/components/params/FreshnessNote.astro';
+import HistoryStrip from '@/components/params/HistoryStrip.astro';
+import ParamTable from '@/components/params/ParamTable.astro';
+import RoleChips from '@/components/params/RoleChips.tsx';
+import { currentNetwork } from '@/lib/api/response';
+import { epochStartUnix } from '@/lib/config/network.js';
+import { requestDb } from '@/lib/db/requestDb.js';
+import { cacheControlForSynced } from '@/lib/forum/view.js';
+import type { ArchiveGroup } from '@/lib/params/archive.js';
+import { loadOverview, type OverviewRow } from '@/lib/params/data.js';
+
+const DESCRIPTION =
+  "Every Cardano protocol parameter with today's value, what it means for you, the limits the constitution allows and its full change history.";
+
+const cfg = currentNetwork();
+const db = requestDb();
+const now = Date.now();
+const overview = db ? await loadOverview(db, cfg, now) : null;
+const ready = overview !== null && overview.freshness.asOfEpoch !== null && overview.rows.length > 0;
+Astro.response.headers.set('Cache-Control', ready ? cacheControlForSynced(Astro.locals.user) : 'no-store');
+
+const GROUPS: readonly { group: Exclude<ArchiveGroup, 'Protocol'>; id: string; title: string }[] = [
+  { group: 'Network', id: 'network', title: 'Network group' },
+  { group: 'Economic', id: 'economic', title: 'Economic group' },
+  { group: 'Technical', id: 'technical', title: 'Technical group' },
+  { group: 'Governance', id: 'governance', title: 'Governance group' },
+];
+
+const rows = overview?.rows ?? [];
+const isRetired = (r: OverviewRow) => r.current.retiredSince !== null;
+const inGroups = rows.filter((r) => r.entry.group !== 'Protocol' && !isRetired(r));
+const retired = rows.filter(isRetired);
+const byGroup = GROUPS.map((g) => ({ ...g, rows: inGroups.filter((r) => r.entry.group === g.group) }));
+// The protocol version counts as a current parameter, it has its own row above the groups.
+const currentCount = rows.filter((r) => !isRetired(r)).length;
+const protocol = overview?.protocol ?? null;
+const freshness = overview?.freshness ?? null;
+const endEpoch = freshness ? (freshness.asOfEpoch ?? freshness.currentEpoch) : 0;
+
+const dateOf = (epoch: number) => new Date(epochStartUnix(epoch, cfg) * 1000).toISOString().slice(0, 10);
+const ld =
+  ready && overview && overview.firstEpoch !== null
+    ? {
+        '@context': 'https://schema.org',
+        '@type': 'Dataset',
+        name: 'Cardano protocol parameters',
+        description: DESCRIPTION,
+        url: new URL('/protocol-parameters/', Astro.url.origin).href,
+        temporalCoverage: `${dateOf(overview.firstEpoch)}/${new Date(now).toISOString().slice(0, 10)}`,
+        isAccessibleForFree: true,
+        creator: { '@type': 'Organization', name: 'DRepTalk', url: new URL('/', Astro.url.origin).href },
+      }
+    : null;
+
+const jump = [...byGroup.filter((g) => g.rows.length > 0), ...(retired.length > 0 ? [{ id: 'retired', title: 'Retired' }] : [])];
+---
+
+<Layout title="Cardano protocol parameters - DRepTalk" description={DESCRIPTION} wide>
+  {ld && <JsonLd data={ld} />}
+  <Breadcrumbs items={[{ label: 'Protocol parameters' }]} />
+  <PageRail narrow="hidden" sticky rail={ready}>
+    <h1 class="pp-title">Cardano protocol parameters</h1>
+    {ready && overview ? (
+      <>
+        <p class="pp-intro">
+          The {currentCount} protocol parameters that set fees, deposits, rewards, block limits and how governance works on
+          Cardano, with today's value, what it means for you, the limits the constitution allows and every change since
+          {' '}{overview.firstYear}.{retired.length === 1 && ' One retired parameter keeps its history at the end.'}
+          {retired.length > 1 && ` ${retired.length} retired parameters keep their history at the end.`}
+        </p>
+
+        <FreshnessNote freshness={overview.freshness} />
+
+        {protocol && (
+          <p class="pp-version">
+            <a href="/protocol-parameters/protocol-version/">
+              Protocol version {protocol.major}.{protocol.minor}, {protocol.name}
+            </a>
+          </p>
+        )}
+
+        {overview.firstEpoch !== null && overview.strip.length > 0 && (
+          <HistoryStrip strip={overview.strip} firstEpoch={overview.firstEpoch} endEpoch={endEpoch} cfg={cfg} />
+        )}
+
+        <RoleChips client:load target="#pp-tables" />
+
+        <div id="pp-tables">
+          {byGroup.map((g) => (
+            <ParamTable id={g.id} title={g.title} rows={g.rows} cfg={cfg}>
+              {g.group === 'Network' && (
+                <p class="pp-note">
+                  maxValueSize and maxCollateralInputs sit in the technical and security annex of the constitution, but
+                  they are voted on with the network group.
+                </p>
+              )}
+            </ParamTable>
+          ))}
+          <ParamTable id="retired" title="Retired" rows={retired} cfg={cfg}>
+            <p class="pp-note">Parameters that a hard fork removed. Their last value and full history stay here.</p>
+          </ParamTable>
+        </div>
+      </>
+    ) : (
+      <div class="callout callout--info" role="status">
+        <div class="callout__body">The protocol parameter archive has not been loaded yet. Please check back shortly.</div>
+      </div>
+    )}
+
+    <nav slot="rail" class="pp-rail" aria-label="Parameter groups">
+      <p class="pp-rail__title">On this page</p>
+      <ul>
+        {jump.map((g) => (
+          <li>
+            <a href={`#${g.id}`}>{g.title}</a>
+          </li>
+        ))}
+      </ul>
+      <p class="pp-rail__note">
+        The allowed ranges come from the guardrails of the <a href="/constitution/">Cardano constitution</a>.
+      </p>
+    </nav>
+  </PageRail>
+</Layout>
+
+<style>
+  .pp-title {
+    margin: 0 0 0.5rem;
+  }
+  .pp-intro {
+    color: var(--muted);
+    max-width: 65ch;
+    line-height: 1.6;
+    margin: 0 0 1.25rem;
+  }
+  .pp-version {
+    margin: 0 0 0.5rem;
+    font-weight: 600;
+  }
+  .pp-note {
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin: 0 0 0.5rem;
+    max-width: 65ch;
+  }
+  .pp-rail {
+    font-size: 0.875rem;
+  }
+  .pp-rail__title {
+    font-weight: 600;
+    margin: 0 0 0.5rem;
+  }
+  .pp-rail ul {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 1rem;
+    display: grid;
+    gap: 0.35rem;
+  }
+  .pp-rail__note {
+    color: var(--muted);
+    line-height: 1.5;
+    margin: 0;
+  }
+  :global(.role-chips) {
+    border: 0;
+    padding: 0;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 1.5rem 0 0.5rem;
+  }
+  :global(.role-chip) {
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    padding: 0.35rem 0.8rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  :global(.role-chip[aria-pressed='true']) {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-fg);
+  }
+</style>
