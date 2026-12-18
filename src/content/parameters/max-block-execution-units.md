@@ -14,10 +14,6 @@ Running Plutus scripts costs the nodes memory and processor time, counted in exe
 
 The constitution calls it the maximum script execution units in a single block.
 
-## History
-
-On mainnet it was introduced with the Alonzo hard fork. The memory limit was raised twice during the Alonzo era and once in the Conway era by a governance action. The step limit was halved with the Valentine hard fork in the Babbage era.
-
-## Limits
+## The limits in plain words
 
 The constitution allows at most 120,000,000 memory units and 40,000,000,000 steps per block. Neither may be negative, and neither may be lower than the matching limit per transaction. In one epoch the memory limit should move by at most 10,000,000 units and the step limit by at most 2,000,000,000 steps. Every change needs benchmarks that show blocks still reach the network in time, together with the block size: the target is 3 seconds for the whole block diffusion, with 95% of blocks arriving within 5 seconds.

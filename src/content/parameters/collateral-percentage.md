@@ -16,10 +16,6 @@ At 150%, a script transaction with a fee of 0.4 ada must put up at least 0.6 ada
 
 The constitution calls it the proportion of collateral needed for scripts.
 
-## History
-
-On mainnet it was introduced with the Alonzo hard fork at 150% and has not changed since.
-
-## Limits
+## The limits in plain words
 
 The constitution keeps it between 100% and 200%, and it must be neither zero nor negative.

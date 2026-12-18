@@ -16,10 +16,6 @@ At 146 epochs, a member can be elected for at most about two years at a time.
 
 The constitution calls it the maximum term length for the constitutional committee members.
 
-## History
-
-On mainnet it was set to 146 epochs at the Chang hard fork by Conway genesis and has not changed since.
-
-## Limits
+## The limits in plain words
 
 The constitution keeps it between 18 epochs (about three months) and 293 epochs (about four years), and it must be neither zero nor negative. It says it should not exceed 220 epochs, about three years.

@@ -1,6 +1,6 @@
 ---
 ledgerKey: costModels
-plainName: Cost of each Plutus operation
+plainName: Plutus cost models
 description: "costModels set how many memory units and CPU steps each Plutus operation counts on Cardano, and so what scripts pay. What they do, limits and history."
 related:
   glossary: [protocol-parameter-change]
@@ -14,10 +14,6 @@ A Plutus script is made of many small operations, such as adding two numbers, co
 
 There is one cost model for each Plutus version, each with more than a hundred values. Lower costs for an operation make scripts that use it cheaper and let more of them fit into a transaction. A new Plutus version or new operations need a new or extended cost model. Because the values are so many, this page shows when the cost models changed and who decided it, without listing the values.
 
-## History
+## The limits in plain words
 
-On mainnet the first cost model came with the Alonzo hard fork. They have been updated several times since, as new Plutus versions and operations arrived, and in the Conway era two updates came through governance actions.
-
-## Limits
-
-The constitution sets no numeric limit. Its guidelines ask that the values come from benchmarks on a reference machine, that a cost model exists for every Plutus version the protocol supports and is updated when operations or versions are added, and that values are not normally negative.
+The constitution sets no numeric limit. It requires, without the guardrails script being able to check it, that the values come from benchmarks on a reference machine, that a cost model exists for every Plutus version the protocol supports, and that it is updated when operations or versions are added. Values should not normally be negative, and a negative value must be justified.

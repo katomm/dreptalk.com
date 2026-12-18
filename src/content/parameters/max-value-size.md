@@ -14,10 +14,6 @@ An output on Cardano can hold ada and any number of native tokens. This paramete
 
 The constitution calls it the maximum size of a serialized asset value. Its guardrails sit in the technical and security part of the constitution, while it is voted on with the network group.
 
-## History
-
-On mainnet it was introduced with the Alonzo hard fork at 5,000 bytes and has not changed since.
-
-## Limits
+## The limits in plain words
 
 The constitution allows at most 12,288 bytes (12KB). It must not be negative or reduced, must stay below the transaction size, and must be large enough for every output that already exists on chain or that new ledger rules could produce.

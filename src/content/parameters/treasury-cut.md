@@ -16,10 +16,6 @@ At 20%, one fifth of each epoch's reward pot goes to the treasury, and pools and
 
 The constitution also calls it treasury expansion.
 
-## History
-
-On mainnet it has been 20% since the Shelley hard fork and has never changed.
-
-## Limits
+## The limits in plain words
 
 The constitution keeps it between 10% and 30%. It must not be negative or above 100%, and it must not change more than once in any 36 epochs, about six months.

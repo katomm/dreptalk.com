@@ -16,10 +16,6 @@ At 6 epochs, an action stays open for about 30 days. A longer window gives voter
 
 The constitution calls it the governance action maximum lifetime in epochs.
 
-## History
-
-On mainnet it was set to 6 epochs at the Chang hard fork by Conway genesis and has not changed since.
-
-## Limits
+## The limits in plain words
 
 The constitution keeps it between 1 epoch (5 days) and 15 epochs (75 days), and says it should be at least 2 epochs (10 days). It must stay shorter than the [DRep activity period](/protocol-parameters/drep-activity/), and it should be set in human terms, such as 30 days or two weeks, with enough time for voting.

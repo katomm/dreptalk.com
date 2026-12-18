@@ -18,10 +18,6 @@ The deposit gives everyone a reason to deregister stake addresses they no longer
 
 The constitution calls it the delegation key lovelace deposit.
 
-## History
-
-On mainnet it has been 2 ada since the Shelley hard fork and has never changed.
-
-## Limits
+## The limits in plain words
 
 The constitution keeps it between 1 ada and 5 ada, and it must not be negative.

@@ -1,6 +1,6 @@
 ---
 ledgerKey: dRepActivity
-plainName: DRep inactivity period
+plainName: DRep activity period
 description: "dRepActivity sets after how many epochs without a vote a Cardano DRep becomes inactive and stops counting. What it means for DReps, limits and history."
 related:
   glossary: [drep, voting-power]
@@ -14,10 +14,6 @@ A DRep who does not vote or update their registration for this many epochs becom
 
 At 20 epochs, a DRep becomes inactive after about 100 days without voting. Delegators of an inactive DRep keep their delegation but have no say until their DRep is active again, so it is worth checking now and then.
 
-## History
-
-On mainnet it was set to 20 epochs at the Chang hard fork by Conway genesis and has not changed since.
-
-## Limits
+## The limits in plain words
 
 The constitution keeps it between 13 epochs (65 days) and 37 epochs (185 days), and it must not be negative. It must be longer than the [voting window of a governance action](/protocol-parameters/gov-action-lifetime/), and it should be set in human terms, such as 60 days.

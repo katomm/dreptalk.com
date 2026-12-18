@@ -14,10 +14,6 @@ Pool owners can pledge their own ada to their pool. This parameter, often called
 
 The pledge makes it more expensive to run many pools under different names, because each would need its own pledge to compete. The constitution names this protection against Sybil attacks as the reason for the parameter. It has an economic effect as well, so the constitution asks for economic advice before it changes.
 
-## History
-
-On mainnet it has been 0.3 since the Shelley hard fork and has never changed.
-
-## Limits
+## The limits in plain words
 
 The constitution keeps it between 0.1 and 1.0, and it must not be negative. A guideline asks that it changes by no more than 10% up or down in any 18 epochs, about three months.

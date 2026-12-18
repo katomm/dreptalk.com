@@ -14,10 +14,6 @@ A block carries the transactions the network accepts, and this parameter caps th
 
 The constitution calls it the maximum block body size.
 
-## History
+## The limits in plain words
 
-On mainnet it started at 65,536 bytes (64KB) with the Shelley hard fork and was raised in three steps during the Alonzo era to 90,112 bytes (88KB).
-
-## Limits
-
-The constitution keeps it between 24,576 bytes (24KB) and 122,880 bytes (120KB). It must fit at least one transaction of the largest size, and it must not be lowered except when security, performance or functionality is at risk. A change should move it by at most 10,240 bytes per epoch, ideally 8,192 bytes or less. Every increase needs benchmarks that show blocks still reach the network in time: the target is 3 seconds for the whole block diffusion, with 95% of blocks arriving within 5 seconds.
+The constitution keeps it between 24,576 bytes (24KB) and 122,880 bytes (120KB). It must fit at least one transaction of the largest size, and it must not be lowered except when security, performance, functionality or long-term sustainability is at risk. A change should move it by at most 10,240 bytes per epoch, ideally 8,192 bytes or less. Every increase needs benchmarks that show blocks still reach the network in time: the target is 3 seconds for the whole block diffusion, with 95% of blocks arriving within 5 seconds.

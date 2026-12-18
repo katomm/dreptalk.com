@@ -16,10 +16,6 @@ Only the protocol decides what a header contains, so this parameter rarely needs
 
 The constitution calls it the maximum block header size.
 
-## History
-
-On mainnet it has been 1,100 bytes since the Shelley hard fork and has never changed.
-
-## Limits
+## The limits in plain words
 
 The constitution allows at most 5,000 bytes, and it must not be negative. It must be large enough for the largest valid header, should normally rise only when the protocol changes, and should fit into what a network connection may send before its first reply (3 or 10 packets).

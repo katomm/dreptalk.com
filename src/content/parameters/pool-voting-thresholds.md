@@ -16,10 +16,6 @@ The security threshold covers the parameters the constitution calls critical to 
 
 At 51%, more than half of the stake behind the pools has to vote yes.
 
-## History
+## The limits in plain words
 
-On mainnet all five were set to 51% at the Chang hard fork by Conway genesis and have not changed since.
-
-## Limits
-
-Every threshold must be above 50% and at most 100%. The constitution adds a range for most of them: 51% to 75% for no confidence, 51% to 90% for committee updates and 51% to 80% for a hard fork. The security threshold has no range of its own, and it is the one that makes pools' support for critical parameter changes a requirement.
+Every threshold must be above 50% and at most 100%. The constitution adds a range for most of them: 51% to 75% for no confidence, 51% to 90% for committee updates and 51% to 80% for a hard fork. Its rule for technical and security parameter thresholds, 51% to 75%, covers the security threshold as well. The guardrails script checks only the general rule of above 50% on it, and that rule is what makes pools' support for critical parameter changes a requirement.

@@ -16,10 +16,6 @@ There are ten thresholds, one for each kind of decision: a motion of no confiden
 
 At 67% for a treasury withdrawal, about two thirds of the active DRep stake has to vote yes for a withdrawal to pass the DRep vote.
 
-## History
-
-On mainnet all ten were set at the Chang hard fork by Conway genesis and have not changed since.
-
-## Limits
+## The limits in plain words
 
 Every threshold must be above 50% and at most 100%. The constitution adds a range for most of them: 51% to 75% for the economic, network and technical parameter groups and for no confidence, 75% to 90% for the governance parameter group, 51% to 80% for a hard fork, 65% to 90% for a new constitution and 51% to 90% for committee updates. The treasury withdrawal threshold has no range of its own.

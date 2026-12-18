@@ -14,12 +14,8 @@ A transaction that runs Plutus scripts pays for the memory units and CPU steps t
 
 At 0.0577 lovelace per memory unit and 0.0000721 lovelace per step, a script that uses 1,000,000 memory units and 400,000,000 steps adds 57,700 + 28,840 = 86,540 lovelace, about 0.087 ada, to the fee.
 
-The prices pay the nodes for the work and make it expensive to flood the network with heavy scripts.
+Like every fee, the script fees go into the reward pot of the epoch, so script execution earns an economic return, and the prices make it expensive to flood the network with heavy scripts.
 
-## History
+## The limits in plain words
 
-On mainnet both prices were set with the Alonzo hard fork and have not changed since.
-
-## Limits
-
-The constitution keeps the memory price between 0.04 and 0.2 lovelace per unit, and the step price between 0.00005 and 0.0002 lovelace per step. Guidelines ask that a transaction using the most steps allowed, or the most memory allowed, costs about as much as a transaction of the largest size without scripts, and that the prices are adjusted whenever the transaction fees are.
+The constitution keeps the memory price between 0.04 and 0.2 lovelace per unit, and the step price between 0.00005 and 0.0002 lovelace per step. The constitution also requires, without the guardrails script being able to check it, that a transaction using the most steps allowed, or the most memory allowed, costs about as much as a transaction of the largest size without scripts. A guideline says the prices should be adjusted whenever the transaction fees are.

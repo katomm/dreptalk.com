@@ -16,10 +16,6 @@ The two values are separate. A transaction has to stay under both the memory lim
 
 The constitution calls it the maximum script execution units in a single transaction.
 
-## History
-
-On mainnet it was introduced with the Alonzo hard fork. The memory limit was raised several times during the Alonzo era, and once more in the Conway era by a governance action. The step limit has stayed at its Alonzo value.
-
-## Limits
+## The limits in plain words
 
 The constitution allows at most 40,000,000 memory units and 15,000,000,000 steps. Neither may be negative or lowered, and neither may exceed the matching limit per block. In one epoch the memory limit should rise by at most 2,500,000 units and the step limit by at most 500,000,000 steps.

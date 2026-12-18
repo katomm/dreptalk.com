@@ -16,10 +16,6 @@ A simple transfer takes a few hundred bytes, so the limit matters mostly for lar
 
 The constitution calls it the maximum transaction size.
 
-## History
-
-On mainnet it has been 16,384 bytes since the Shelley hard fork and has never changed.
-
-## Limits
+## The limits in plain words
 
 The constitution allows at most 32,768 bytes (32KB). It must not be negative or lowered, and must not exceed the block size. It should not grow by more than 2,560 bytes in one epoch, ideally 2,048 bytes or less, and should stay at no more than a quarter of the block size.

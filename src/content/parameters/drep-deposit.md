@@ -14,10 +14,6 @@ Anyone can register as a DRep (delegated representative) and vote on governance 
 
 At 500,000,000 lovelace, registering as a DRep locks 500 ada.
 
-## History
-
-On mainnet it was set to 500 ada at the Chang hard fork by Conway genesis and has not changed since.
-
-## Limits
+## The limits in plain words
 
 The constitution keeps it between 1 ada and 100,000 ada, and it must not be negative. A guideline asks that the deposit follows changes in the fiat value of ada.

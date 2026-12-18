@@ -16,10 +16,6 @@ At a fixed part of 155,381 lovelace (about 0.155 ada) and 44 lovelace per byte, 
 
 The constitution calls it the minimum fee constant.
 
-## History
+## The limits in plain words
 
-On mainnet it has been 155,381 lovelace since the Shelley hard fork and has never changed.
-
-## Limits
-
-The constitution keeps it between 100,000 lovelace (0.1 ada) and 10,000,000 lovelace (10 ada). The lower bound protects the network against cheap denial of service attacks, the upper bound makes sure a transaction can still be paid for. Two guidelines ask that the fees and the script prices are adjusted together, and that every change weighs the cost of an attack against the largest fee a transaction can have.
+The constitution keeps it between 100,000 lovelace (0.1 ada) and 10,000,000 lovelace (10 ada). The lower bound protects the network against cheap denial of service attacks, the upper bound makes sure a transaction can still be paid for. A guideline says the fees should be adjusted whenever the script prices are. The constitution also requires, without the guardrails script being able to check it, that every change weighs the cost of an attack against the largest fee a transaction can have.

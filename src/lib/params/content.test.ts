@@ -40,6 +40,14 @@ describe('parameter explanations', () => {
     }
   });
 
+  it('explains the parameter and its limits, the page carries the history', () => {
+    for (const f of files) {
+      const headings = f.body.match(/^## .+$/gm) ?? [];
+      expect(headings, f.slug).toEqual(['## What it does', '## The limits in plain words']);
+      expect(f.body, f.slug).not.toMatch(/has (not|never) changed|on mainnet/i);
+    }
+  });
+
   it('links only glossary terms and guides that exist', () => {
     const glossary = ids('glossary');
     const guides = ids('guides');

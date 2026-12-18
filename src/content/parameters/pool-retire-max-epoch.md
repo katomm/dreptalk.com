@@ -10,16 +10,12 @@ updated: 2026-12-19
 
 ## What it does
 
-A stake pool that wants to stop announces its retirement with a certificate that names the epoch it retires in. This parameter is the furthest ahead that epoch may be. It gives delegators time to move their stake, while keeping announcements from reaching far into the future.
+A stake pool that wants to stop announces its retirement with a certificate that names the epoch it retires in. This parameter is the furthest ahead that epoch may be, which keeps retirement announcements from reaching far into the future. A pool can still retire as early as the next epoch.
 
-At 18 epochs, a pool can announce its retirement up to 18 epochs ahead, about 90 days. Delegators of a retiring pool should move their stake before the retirement epoch to keep earning rewards.
+At 18 epochs, a pool can announce its retirement up to 18 epochs ahead, about 90 days.
 
 The constitution calls it the pool retirement maximum epoch.
 
-## History
-
-On mainnet it has been 18 epochs since the Shelley hard fork and has never changed.
-
-## Limits
+## The limits in plain words
 
 It must not be negative, and the constitution says it should be at least 1 epoch.

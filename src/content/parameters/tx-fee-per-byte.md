@@ -16,10 +16,6 @@ The constitution writes the rule as fee = txFeeFixed + txFeePerByte x size in by
 
 The constitution calls it the minimum fee coefficient.
 
-## History
+## The limits in plain words
 
-On mainnet it has been 44 lovelace per byte since the Shelley hard fork and has never changed.
-
-## Limits
-
-The constitution keeps it between 30 lovelace (0.00003 ada) and 1,000 lovelace (0.001 ada) per byte. The lower bound protects the network against cheap denial of service attacks, the upper bound makes sure a transaction can still be paid for. Two guidelines ask that the fees and the script prices are adjusted together, and that every change weighs the cost of an attack against the largest fee a transaction can have.
+The constitution keeps it between 30 lovelace (0.00003 ada) and 1,000 lovelace (0.001 ada) per byte. The lower bound protects the network against cheap denial of service attacks, the upper bound makes sure a transaction can still be paid for. A guideline says the fees should be adjusted whenever the script prices are. The constitution also requires, without the guardrails script being able to check it, that every change weighs the cost of an attack against the largest fee a transaction can have.

@@ -16,10 +16,6 @@ At 100,000,000,000 lovelace, submitting an action locks 100,000 ada until the ac
 
 The constitution calls it govDeposit.
 
-## History
-
-On mainnet it was set to 100,000 ada at the Chang hard fork by Conway genesis and has not changed since.
-
-## Limits
+## The limits in plain words
 
 The constitution keeps it between 1 ada and 10 million ada, and it must not be negative. A guideline asks that the deposit follows changes in the fiat value of ada.
