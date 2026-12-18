@@ -39,10 +39,10 @@ function contiguousRun(rows: Record<string, unknown>[], after: number): { epoch:
   return run;
 }
 
-/** Sets gov_action_id on log rows that an enacted ParameterChange wrote. Returns the rows linked. */
+/** Sets gov_action_id on log rows that an enacted ParameterChange or HardForkInitiation wrote. Returns the rows linked. */
 async function linkEnactedActions(db: D1Database): Promise<number> {
   const bound = await db
-    .prepare("SELECT MIN(enacted_epoch) AS lo FROM governance_actions WHERE type = 'ParameterChange' AND enacted_epoch IS NOT NULL")
+    .prepare("SELECT MIN(enacted_epoch) AS lo FROM governance_actions WHERE type IN ('ParameterChange', 'HardForkInitiation') AND enacted_epoch IS NOT NULL")
     .first<{ lo: number | null }>();
   if (bound?.lo == null) return 0;
   const { results: open } = await db
@@ -53,15 +53,20 @@ async function linkEnactedActions(db: D1Database): Promise<number> {
   const openEpochs = new Set(open.map((r) => r.epoch));
   const { results: actions } = await db
     .prepare(
-      "SELECT id, enacted_epoch, onchain_payload FROM governance_actions WHERE type = 'ParameterChange' AND enacted_epoch IS NOT NULL ORDER BY enacted_epoch, id",
+      "SELECT id, type, enacted_epoch, onchain_payload FROM governance_actions WHERE type IN ('ParameterChange', 'HardForkInitiation') AND enacted_epoch IS NOT NULL ORDER BY enacted_epoch, id",
     )
-    .all<{ id: string; enacted_epoch: number; onchain_payload: string | null }>();
+    .all<{ id: string; type: string; enacted_epoch: number; onchain_payload: string | null }>();
   const stmts: D1PreparedStatement[] = [];
   for (const a of actions) {
     if (!openEpochs.has(a.enacted_epoch)) continue;
-    const map = parameterChangeMap(a.onchain_payload);
-    if (!map) continue;
-    const fields = new Set(Object.keys(map).flatMap(payloadKoiosFields));
+    let fields: Set<string>;
+    if (a.type === 'HardForkInitiation') {
+      fields = new Set(['protocol_major', 'protocol_minor']);
+    } else {
+      const map = parameterChangeMap(a.onchain_payload);
+      if (!map) continue;
+      fields = new Set(Object.keys(map).flatMap(payloadKoiosFields));
+    }
     for (const field of fields) {
       stmts.push(
         db
