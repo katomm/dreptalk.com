@@ -119,6 +119,31 @@ describe('history', () => {
     const ev = historyEvents(archiveBySlug('utxo-cost-per-byte')!, [row('coins_per_utxo_size', 290, '"34482"'), row('coins_per_utxo_size', 365, '"4310"')], TIMELINE, 'mainnet');
     expect(ev[0].changes[0]).toMatchObject({ after: '4310.25', rawAfter: '34482', rawUnit: 'perWord' });
     expect(ev[1].changes[0]).toMatchObject({ before: '4310.25', after: '4310', rawUnit: null });
+    expect(ev[0].changes[0].rawUnitBefore).toBeNull();
+    expect(ev[1].changes[0]).toMatchObject({ rawBefore: '34482', rawUnitBefore: 'perWord' });
+  });
+
+  test('retirement events take the hard fork decider', () => {
+    const minUtxo = historyEvents(archiveBySlug('min-utxo-value')!, [row('min_utxo_value', 208, '"1000000"'), row('min_utxo_value', 290, '"0"')], TIMELINE, 'mainnet');
+    expect(minUtxo.map((e) => [e.epoch, e.retirement])).toEqual([[208, false], [290, true]]);
+    expect(minUtxo[1].decider).toEqual({ kind: 'updateProposal', txIds: [] });
+
+    const dec = archiveBySlug('decentralisation-param')!;
+    const rows = [row('decentralisation', 208, '"1"'), row('decentralisation', 256, '0.02'), row('decentralisation', 257, '"0"')];
+    const main = historyEvents(dec, rows, TIMELINE, 'mainnet');
+    expect(main.map((e) => [e.epoch, e.retirement])).toEqual([[208, false], [256, false], [257, false], [365, true]]);
+    expect(main[3]).toMatchObject({ era: 'Babbage', eraName: 'Vasil', bootstrap: false });
+    expect(main[3].changes).toEqual([{ field: 'decentralisation', before: '0', after: null, rawBefore: '0', rawAfter: null, rawUnit: null, rawUnitBefore: null }]);
+    expect(main[3].decider).toEqual({ kind: 'updateProposal', txIds: updateProposalTxIds('mainnet', 7) });
+    expect(updateProposalTxIds('mainnet', 7)).toHaveLength(2);
+    expect(changeCount(main)).toBe(2);
+    expect(historyEvents(dec, rows, TIMELINE, 'preprod')[3].decider).toEqual({ kind: 'updateProposal', txIds: [] });
+    expect(historyEvents(dec, rows, TIMELINE.filter(([e]) => e < 365), 'mainnet')).toHaveLength(3);
+  });
+
+  test('a lone protocol minor row before Chang is an update proposal without IDs', () => {
+    const ev = historyEvents(archiveBySlug('protocol-version')!, [row('protocol_minor', 400, '"1"')], TIMELINE, 'mainnet');
+    expect(ev[0].decider).toEqual({ kind: 'updateProposal', txIds: [] });
   });
 
   test('cost model events carry no values', () => {

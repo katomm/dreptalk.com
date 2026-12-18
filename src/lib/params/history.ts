@@ -28,8 +28,10 @@ export interface HistoryChange {
   /** The logged values as they were on chain. */
   rawBefore: string | null;
   rawAfter: string | null;
-  /** The unit of rawAfter when it differs from the normalised unit. */
+  /** The unit of rawAfter when it differs from the normalised unit (per word UTxO cost before Babbage). */
   rawUnit: 'perWord' | null;
+  /** The unit of rawBefore when it differs from the normalised unit (per word UTxO cost before Babbage). */
+  rawUnitBefore: 'perWord' | null;
 }
 
 export interface HistoryEvent {
@@ -180,25 +182,27 @@ export function historyEvents(
     else byEpoch.set(r.epoch, [r]);
   }
 
-  const prev = new Map<string, { value: string | null; raw: string | null }>();
+  const prev = new Map<string, { value: string | null; raw: string | null; perWord: boolean }>();
   const events: HistoryEvent[] = [];
   for (const [epoch, group] of byEpoch) {
     const major = majorAt(timeline, epoch);
     const retirement = epoch === cut;
     const allFirst = group.every((r) => !prev.has(r.paramKey));
     const changes: HistoryChange[] = group.map((r) => {
-      const before = prev.get(r.paramKey) ?? { value: null, raw: null };
+      const before = prev.get(r.paramKey) ?? { value: null, raw: null, perWord: false };
       const keep = !isCostModel && !retirement;
       const after = keep ? normaliseValue(r.paramKey, r.valueJson, major) : null;
       const rawAfter = keep ? rawValue(r.valueJson) : null;
-      prev.set(r.paramKey, { value: after, raw: rawAfter });
+      const perWord = rawAfter !== null && isPerWord(r.paramKey, major);
+      prev.set(r.paramKey, { value: after, raw: rawAfter, perWord });
       return {
         field: r.paramKey,
         before: before.value,
         after,
         rawBefore: before.raw,
         rawAfter,
-        rawUnit: rawAfter !== null && isPerWord(r.paramKey, major) ? 'perWord' : null,
+        rawUnit: perWord ? 'perWord' : null,
+        rawUnitBefore: before.perWord ? 'perWord' : null,
       };
     });
 
@@ -208,7 +212,7 @@ export function historyEvents(
       era: info?.era ?? `Protocol version ${major}`,
       eraName: info?.name ?? `Protocol version ${major}`,
       changes,
-      decider: decide(group, epoch, major, allFirst, changEpoch, network),
+      decider: retirement ? retirementDecider(group, epoch, major, changEpoch, network) : decide(group, epoch, major, allFirst, changEpoch, network),
       bootstrap: changEpoch !== null && epoch > changEpoch && epoch < bootstrapEnd,
       retirement,
     };
@@ -217,7 +221,45 @@ export function historyEvents(
     }
     events.push(event);
   }
+
+  // A retired parameter without a log row at its hard fork (decentralisation
+  // stayed at 0 until Babbage removed it) still gets its retirement event.
+  const retired = entry.retiredSinceMajor;
+  const retiredAt = retired === null ? null : firstEpochWithMajor(timeline, retired);
+  if (cut === null && retiredAt !== null && prev.size > 0) {
+    const major = majorAt(timeline, retiredAt);
+    const info = eraName(major);
+    events.push({
+      epoch: retiredAt,
+      era: info?.era ?? `Protocol version ${major}`,
+      eraName: info?.name ?? `Protocol version ${major}`,
+      changes: [...prev].map(([field, before]) => ({
+        field,
+        before: before.value,
+        after: null,
+        rawBefore: before.raw,
+        rawAfter: null,
+        rawUnit: null,
+        rawUnitBefore: before.perWord ? 'perWord' : null,
+      })),
+      decider: retirementDecider([], retiredAt, major, changEpoch, network),
+      bootstrap: changEpoch !== null && retiredAt > changEpoch && retiredAt < bootstrapEnd,
+      retirement: true,
+    });
+  }
   return events;
+}
+
+/** A retirement comes with its hard fork: the update proposal up to Chang, the normal rules after. */
+function retirementDecider(
+  group: readonly LogRow[],
+  epoch: number,
+  major: number,
+  changEpoch: number | null,
+  network: CardanoNetwork,
+): Decider {
+  if (major <= CONWAY_MAJOR) return { kind: 'updateProposal', txIds: updateProposalTxIds(network, major) };
+  return decide(group, epoch, major, false, changEpoch, network);
 }
 
 function decide(
