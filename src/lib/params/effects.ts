@@ -33,7 +33,8 @@ export function refScriptFeeLovelace(costPerByte: number, scriptBytes: number): 
     left -= bytes;
     price *= REF_SCRIPT_MULTIPLIER;
   }
-  // Round away the float drift of the repeated 1.2 (21.599999... per byte) before flooring.
+  // Round away the float drift of the repeated 1.2 (21.599999... per byte) before flooring,
+  // assuming no real fee has a fraction below 1e-6 lovelace.
   return Math.floor(Math.round(total * 1e6) / 1e6);
 }
 
@@ -51,7 +52,10 @@ export function yearlyReturnPer10kAda(t: { reservesAda: number; supplyAda: numbe
   return share * pot(t, p) * EPOCHS_PER_YEAR;
 }
 
-/** The ada the treasury takes from the reserves per epoch (rho times tau of the reserves). */
+/**
+ * The ada the treasury takes from the reserves per epoch (rho times tau of the reserves). Only the
+ * reserves share: transaction fees are left out and block production is full (eta 1).
+ */
 export function treasuryPerEpochAda(reservesAda: number, rho: number, tau: number): number {
   return reservesAda * rho * tau;
 }
@@ -92,18 +96,26 @@ export interface SeriesPoint {
 
 /**
  * A step series of the value in force: one point per change epoch up to lastEpoch, and a last
- * point at lastEpoch with the value then in force. Events without a value are skipped.
+ * point at lastEpoch with the value then in force. Events without a value are skipped. A
+ * retirement event ends the series instead: its last point is at the retirement epoch with the
+ * last value, and lastEpoch is ignored. For a composite parameter, toValue must return null when
+ * its own sub-field is not in e.changes, so changes of sibling fields add no points.
  */
 export function stepSeries(events: readonly HistoryEvent[], toValue: (e: HistoryEvent) => number | null, lastEpoch: number): SeriesPoint[] {
   const points: SeriesPoint[] = [];
+  let end = lastEpoch;
   for (const event of events) {
+    if (event.retirement) {
+      end = event.epoch;
+      break;
+    }
     if (event.epoch > lastEpoch) continue;
     const value = toValue(event);
     if (value === null) continue;
     points.push({ epoch: event.epoch, value });
   }
   const last = points.at(-1);
-  if (last && last.epoch < lastEpoch) points.push({ epoch: lastEpoch, value: last.value });
+  if (last && last.epoch < end) points.push({ epoch: end, value: last.value });
   return points;
 }
 

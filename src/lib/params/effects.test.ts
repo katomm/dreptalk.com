@@ -91,9 +91,23 @@ describe('stepSeries', () => {
     ]);
   });
   test('skips events without a value', () => {
-    expect(stepSeries([ev(208, '44'), ev(300, null, true)], afterOf, 600)).toEqual([
+    expect(stepSeries([ev(208, '44'), ev(250, null), ev(300, '45')], afterOf, 600)).toEqual([
       { epoch: 208, value: 44 },
-      { epoch: 600, value: 44 },
+      { epoch: 300, value: 45 },
+      { epoch: 600, value: 45 },
+    ]);
+  });
+  test('a retired parameter ends at its retirement with the last value', () => {
+    // min_utxo_value style: 1 ada from Shelley, logged as 0 at Alonzo, retired at 290.
+    expect(stepSeries([ev(208, '1000000'), ev(290, null, true)], afterOf, 674)).toEqual([
+      { epoch: 208, value: 1_000_000 },
+      { epoch: 290, value: 1_000_000 },
+    ]);
+  });
+  test('a parameter without retirement runs to the last epoch', () => {
+    expect(stepSeries([ev(208, '1000000')], afterOf, 674)).toEqual([
+      { epoch: 208, value: 1_000_000 },
+      { epoch: 674, value: 1_000_000 },
     ]);
   });
   test('no second point when the last change is at the last epoch', () => {
