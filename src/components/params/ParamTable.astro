@@ -52,7 +52,7 @@ const pageHref = (slug: string) => `/protocol-parameters/${slug}/`;
                 <span class="ptable__plain">{plainName(entry, names)}</span>
                 {row.open.map((p) => (
                   <a class="ptable__open" href={govActionHref(p.id)} title={`${p.title || 'Proposal'} (${p.status})`}>
-                    proposal open<span class="sr-only">: {p.title || p.id}</span>
+                    proposal open<span class="sr-only">: {p.title ? `${p.title} (${p.id.slice(0, 8)})` : p.id}</span>
                   </a>
                 ))}
               </th>

@@ -176,6 +176,11 @@ const jump = [...byGroup.filter((g) => g.rows.length > 0), ...(retired.length > 
     line-height: 1.5;
     margin: 0;
   }
+  /* The chips stay hidden until the island hydrates. The display above would
+     otherwise override the hidden attribute. */
+  :global(.role-chips[hidden]) {
+    display: none;
+  }
   :global(.role-chips) {
     border: 0;
     padding: 0;

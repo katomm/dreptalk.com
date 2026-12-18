@@ -72,6 +72,13 @@ describe('RoleChips', () => {
     expect((container.querySelector('fieldset') as HTMLFieldSetElement).hidden).toBe(false);
   });
 
+  it('is styled so the hidden attribute wins over the page layout of the chips', async () => {
+    // The page gives .role-chips display: flex, which beats [hidden] unless a rule restores it.
+    const { readFileSync } = await import('node:fs');
+    const page = readFileSync(`${process.cwd()}/src/pages/protocol-parameters/index.astro`, 'utf8');
+    expect(page).toMatch(/:global\(\.role-chips\[hidden\]\)\s*\{\s*display:\s*none;/);
+  });
+
   it('offers the five chips', () => {
     mountTable();
     render(<RoleChips target="#tables" />);
