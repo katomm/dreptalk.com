@@ -1038,9 +1038,9 @@ if (isDraftTopic && db && topic) {
       }
     </nav>
 
-    <div style="margin-bottom:1.5rem;display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap;">
-      <div style="min-width:0;flex:1;">
-        <h1 style="margin:0 0 0.5rem;line-height:1.3;">{topic.title}</h1>
+    <div class="topic-head">
+      <div class="topic-head__main">
+        <h1 class="topic-head__title">{topic.title}</h1>
         {canEditTitle && <TitleEditor topicId={topic.id} title={topic.title} />}
         {/* User topics: the opening post right below already carries the author,
             date, and post count, so no byline here. Governance keeps its byline
@@ -1064,7 +1064,7 @@ if (isDraftTopic && db && topic) {
           </div>
         )}
       </div>
-      <ShareButton url={new URL(Astro.url.pathname, Astro.url.origin).href} title={topic.title} ariaLabel="Share this page" />
+      <span class="topic-head__share"><ShareButton url={new URL(Astro.url.pathname, Astro.url.origin).href} title={topic.title} ariaLabel="Share this page" /></span>
 
     </div>
 
@@ -1383,6 +1383,50 @@ if (isDraftTopic && db && topic) {
 )}
 
 <style>
+  /* Topic title row: the title and its share control. Long governance titles
+     wrapped over six lines on a phone at the browser's default 2em, next to a
+     full width Share pill, so the size scales with the viewport and the pill
+     shrinks to its icon on narrow screens. */
+  .topic-head {
+    margin-bottom: 1.5rem;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .topic-head__main {
+    min-width: 0;
+    flex: 1;
+  }
+  .topic-head__title {
+    margin: 0 0 0.5rem;
+    line-height: 1.25;
+    font-size: clamp(1.375rem, 1rem + 1.8vw, 2rem);
+    overflow-wrap: break-word;
+    text-wrap: balance;
+  }
+  .topic-head__share {
+    flex-shrink: 0;
+  }
+  @media (max-width: 640px) {
+    .topic-head {
+      gap: 0.75rem;
+    }
+    .topic-head__share :global(.share-btn) {
+      padding: 0.5rem;
+    }
+    .topic-head__share :global(.share-btn__idle),
+    .topic-head__share :global(.share-btn__done) {
+      display: none;
+    }
+  }
+  /* The installed app already has a share control in the header, a second one
+     next to the title only costs width on a phone. */
+  @media (max-width: 640px) and (display-mode: standalone) {
+    .topic-head__share {
+      display: none;
+    }
+  }
   /* User-topic thread body wrapper. The reading width is set on <main> via the
      Layout `readingWidth` prop, so breadcrumb, title, and posts all align. */
   /* Plain topics: the thread map rail hangs off the right edge of the reading
