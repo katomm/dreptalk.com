@@ -7,9 +7,13 @@
 // sending subdomain address in CONTACT_FROM_EMAIL, to the imprint contact
 // address (LEGAL_CONTACT_EMAIL), with reply_to set to the sender so a reply
 // from the inbox goes straight back to them.
+//
+// Bot defence, cheapest first: a honeypot, a per-IP rate limit, a signed
+// fill-time token and a Cloudflare Turnstile challenge (see contactGuard.ts).
 
 import type { RateLimiter } from './rateLimiterDO.js';
 import { checkRate } from './rate.js';
+import { checkFillToken, CONTACT_ISSUED_FIELD, TURNSTILE_RESPONSE_FIELD } from './contactGuard.js';
 
 export const CONTACT_EMAIL_MAX = 254;
 export const CONTACT_NAME_MAX = 100;
@@ -40,9 +44,10 @@ export type ContactFieldErrors = Partial<Record<keyof ContactFields, string>>;
 export type ContactResult =
   | { status: 'sent' }
   | { status: 'invalid'; fields: ContactFields; errors: ContactFieldErrors }
-  | { status: 'rate_limited'; fields: ContactFields }
-  | { status: 'unavailable'; fields: ContactFields }
-  | { status: 'failed'; fields: ContactFields };
+  | {
+      status: 'rate_limited' | 'too_fast' | 'expired' | 'challenge_failed' | 'unavailable' | 'failed';
+      fields: ContactFields;
+    };
 
 /** What sending needs from the runtime. The page passes the real bindings, tests a fake mailer. */
 export interface ContactDeps {
@@ -52,6 +57,10 @@ export interface ContactDeps {
   to?: string;
   /** Sender address on the sending subdomain. */
   from?: string;
+  /** Turnstile secret, also the HMAC key of the fill-time token. */
+  turnstileSecret?: string;
+  /** Redeems a Turnstile token. The page binds the real siteverify call, tests a fake. */
+  verifyChallenge?: (token: string) => Promise<boolean>;
   now: number;
 }
 
@@ -113,8 +122,10 @@ export function contactEmailText(fields: ContactFields): string {
 
 /**
  * Handles one submission. Order: honeypot (silent success), bindings present,
- * per-IP rate limit, validation, send. The rate limit counts every submission
- * that reaches it, invalid ones too, so a script cannot probe without cost.
+ * per-IP rate limit, fill-time token, validation,
+ * Turnstile, send. The rate limit counts every submission that reaches it,
+ * invalid ones too, so a script cannot probe without cost. Turnstile comes
+ * after validation so a typo does not spend a siteverify call.
  */
 export async function submitContact(form: FormData, clientIp: string, deps: ContactDeps): Promise<ContactResult> {
   if (isHoneypotFilled(form)) return { status: 'sent' };
@@ -122,7 +133,8 @@ export async function submitContact(form: FormData, clientIp: string, deps: Cont
   const fields = readContactFields(form);
   const to = deps.to?.trim();
   const from = deps.from?.trim();
-  if (!deps.rateLimiter || !deps.mailer || !to || !from) {
+  const secret = deps.turnstileSecret?.trim();
+  if (!deps.rateLimiter || !deps.mailer || !to || !from || !secret || !deps.verifyChallenge) {
     return { status: 'unavailable', fields };
   }
 
@@ -133,8 +145,18 @@ export async function submitContact(form: FormData, clientIp: string, deps: Cont
   });
   if (!allowed) return { status: 'rate_limited', fields };
 
+  const fill = await checkFillToken(field(form, CONTACT_ISSUED_FIELD), secret, deps.now);
+  // Visible rather than a silent success: a person who resends a corrected form
+  // within seconds must not lose the message. The Turnstile check after this
+  // still stops a bot that simply waits.
+  if (fill !== 'ok') return { status: fill, fields };
+
   const errors = validateContactFields(fields);
   if (Object.keys(errors).length > 0) return { status: 'invalid', fields, errors };
+
+  if (!(await deps.verifyChallenge(field(form, TURNSTILE_RESPONSE_FIELD)))) {
+    return { status: 'challenge_failed', fields };
+  }
 
   try {
     await deps.mailer.send({

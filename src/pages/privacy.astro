@@ -6,7 +6,7 @@ import { getLegalInfo } from '@/lib/legal';
 export const prerender = false;
 
 const legal = getLegalInfo();
-const lastUpdated = '26 November 2026';
+const lastUpdated = '18 December 2026';
 Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600');
 ---
 <Layout
@@ -121,7 +121,11 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600'
       email address, your name if you give one, and your message, and send them to us as an
       email so we can answer your request. To protect the form against abuse, your IP address
       is used to limit how many messages one connection can send per hour. That counter holds
-      no message content and is not linked to your message. The email is delivered through
+      no message content and is not linked to your message. To tell people from automated spam,
+      the form also uses Cloudflare Turnstile, which runs a check in your browser and evaluates
+      technical data such as your IP address and browser properties. Cloudflare uses this data
+      to tell whether a request comes from a person.
+      The email is delivered through
       Cloudflare Email Sending. We delete your message once your request has been handled,
       unless statutory retention periods require us to keep it longer. Legal basis: Art.
       6(1)(b) GDPR where your request concerns the use of this site, otherwise Art. 6(1)(f)
@@ -176,7 +180,7 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600'
       on:
     </p>
     <ul>
-      <li>Cloudflare, Inc.: hosting, content delivery, security, cookieless analytics, and delivery of contact form emails, under a data processing agreement.</li>
+      <li>Cloudflare, Inc.: hosting, content delivery, security, cookieless analytics, and delivery of contact form emails and the contact form spam check (Turnstile), under a data processing agreement.</li>
       <li>Koios: a public, read-only Cardano data API; we send only public on-chain identifiers.</li>
       <li>Browser push services (Google, Mozilla, or Apple, depending on your browser): deliver the push notifications you enable; content is end-to-end encrypted, so they handle only delivery metadata.</li>
       <li>Telegram: delivers notifications if you link a Telegram account; these messages are readable by Telegram.</li>

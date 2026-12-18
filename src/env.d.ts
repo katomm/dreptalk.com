@@ -97,6 +97,10 @@ declare namespace Cloudflare {
     EMAIL?: SendEmail;
     /** Sender address of the contact form, an address on the Email Sending subdomain. */
     CONTACT_FROM_EMAIL?: string;
+    /** Public Turnstile site key of the contact form widget. Without it (or the secret) the form is unavailable. */
+    TURNSTILE_SITE_KEY?: string;
+    /** Secret: Turnstile secret key for siteverify, also the HMAC key of the contact form fill-time token. */
+    TURNSTILE_SECRET_KEY?: string;
     /** Local dev only: '1' switches voting-power-origins to a fixture payload, bypassing Koios (astro dev SSR fetch hangs, see the DEV stub comment there). */
     PROVENANCE_STUB?: string;
     /**
