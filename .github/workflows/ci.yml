@@ -119,7 +119,7 @@ jobs:
       # over seven minutes. The specs assert on text, not on rendered glyphs.
       - run: npx playwright install chromium
       - run: cp e2e/dev.vars.example .dev.vars
-      - run: npm run db:migrate:local
+      - run: npm run db:migrate:local:fresh
       - run: npm run db:seed:local
       - run: npm run db:seed:e2e
       - run: npm run test:e2e
