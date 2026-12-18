@@ -6,9 +6,10 @@ import SubscribeCallout from '@/components/SubscribeCallout.astro';
 
 interface Props {
   variant?: 'full' | 'compact';
+  stacked?: boolean;
   class?: string;
 }
-const { variant = 'full', class: className } = Astro.props;
+const { variant = 'full', stacked, class: className } = Astro.props;
 ---
 
 <SubscribeCallout
@@ -18,5 +19,6 @@ const { variant = 'full', class: className } = Astro.props;
   subscribedLine="You'll get a notification when the next edition is out."
   label="Governance Review notifications"
   variant={variant}
+  stacked={stacked}
   class={className}
 />

@@ -44,6 +44,14 @@ const { headings, title = 'On this page' } = Astro.props;
   const targets = links.map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1)))).filter((el): el is HTMLElement => el !== null);
   if (targets.length > 0) {
     let shown = -2;
+    // The nearest ancestor that scrolls by itself, short of the page.
+    const scrollBox = (el: HTMLElement): HTMLElement | null => {
+      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        const o = getComputedStyle(p).overflowY;
+        if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) return p;
+      }
+      return null;
+    };
     const update = () => {
       const line = window.innerHeight * 0.25;
       const tops = targets.map((t) => t.getBoundingClientRect().top);
@@ -61,10 +69,10 @@ const { headings, title = 'On this page' } = Astro.props;
           cur = a;
         } else a.removeAttribute('aria-current');
       }
-      // When the outline's wrapper scrolls on its own (a long list in a
+      // When a box around the outline scrolls on its own (a long list in a
       // sticky rail), keep the marked link inside it without moving the page.
-      const box = cur?.closest('.page-outline')?.parentElement;
-      if (cur && box && box.scrollHeight > box.clientHeight) {
+      const box = cur && scrollBox(cur);
+      if (cur && box) {
         const top = cur.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
         if (top < box.scrollTop || top + cur.offsetHeight > box.scrollTop + box.clientHeight) {
           box.scrollTop = top - box.clientHeight / 2;

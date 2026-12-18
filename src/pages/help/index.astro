@@ -33,7 +33,7 @@ const groups = CATEGORY_ORDER.map((cat) => ({
 
   {featured && (
     <a href={`/help/${featured.id}/`} class="help-card help-card--featured reveal" style="--reveal-delay:60ms">
-      <img class="help-card__illu" src={`/help/cards/${featured.id}.webp`} width="192" height="192" loading="lazy" alt="" />
+      <img class="help-card__illu line-illu" src={`/help/cards/${featured.id}.webp`} width="192" height="192" loading="lazy" alt="" />
       <span class="help-card__body">
         <span class="help-card__head">
           <span class="help-card__title">{featured.data.cardLabel}</span>
@@ -51,7 +51,7 @@ const groups = CATEGORY_ORDER.map((cat) => ({
       <div class="help-list">
         {grp.items.map((g, i) => (
           <a href={`/help/${g.id}/`} class="help-card reveal" style={`--reveal-delay:${60 + i * 60}ms`}>
-            <img class="help-card__illu" src={`/help/cards/${g.id}.webp`} width="192" height="192" loading="lazy" alt="" />
+            <img class="help-card__illu line-illu" src={`/help/cards/${g.id}.webp`} width="192" height="192" loading="lazy" alt="" />
             <span class="help-card__body">
               <span class="help-card__head">
                 <span class="help-card__title">{g.data.cardLabel}</span>
@@ -154,12 +154,6 @@ const groups = CATEGORY_ORDER.map((cat) => ({
     flex: 0 0 auto;
     width: 96px;
     height: 96px;
-  }
-  /* The violet line art is drawn for light ground. On dark, a partial invert
-     flips lightness (dark lines become light, pale fills calm down) while the
-     hue rotation brings the color back to violet. */
-  :global(html[data-theme='dark']) .help-card__illu {
-    filter: invert(0.84) hue-rotate(180deg) saturate(1.5);
   }
   .help-card--featured .help-card__illu {
     width: 128px;

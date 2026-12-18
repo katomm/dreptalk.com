@@ -208,14 +208,14 @@ Astro.response.headers.set('Cache-Control', cacheControlFor(Astro.locals.user));
   .rv-toc { display: none; }
   @media (min-width: 1120px) {
     .rv-layout { max-width: none; display: grid; grid-template-columns: minmax(0, 46rem) 18rem; justify-content: space-between; align-items: start; }
-    .rv-side { position: sticky; top: 1.5rem; max-height: calc(100vh - 3rem); overflow-y: auto; padding-top: 1rem; }
+    .rv-side { position: sticky; top: calc(var(--site-header-h) + 1rem); max-height: calc(100vh - var(--site-header-h) - 2rem); overflow-y: auto; padding-top: 1rem; }
     .rv-toc { display: block; }
     .rv-side .rv-data { margin-top: 1.75rem; font-size: 0.78rem; }
     .rv-side .rv-pager { flex-direction: column; gap: 0.5rem; margin-top: 1.5rem; }
     .rv-side .rv-pager__newer { margin-left: 0; }
   }
-  /* A chapter jumped to from the outline sits a little below the viewport edge. */
-  .rv-body :global(h2) { scroll-margin-top: 1rem; }
+  /* A chapter jumped to from the outline sits a little below the header. */
+  .rv-body :global(h2) { scroll-margin-top: calc(var(--site-header-h) + 1rem); }
   /* Glossary terms read as prose with a quiet dotted underline, so the
      explained terms do not compete with the links the edition sets itself. */
   .rv-body :global(a.glossary-link) { color: inherit; text-decoration: underline dotted; text-decoration-color: var(--muted); text-underline-offset: 0.2em; }

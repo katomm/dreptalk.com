@@ -35,10 +35,12 @@ interface Props {
   label: string;
   /** full: panel with heading and button. compact: one line under a teaser. */
   variant?: 'full' | 'compact';
+  /** Button under the text instead of next to it, for a narrow column. */
+  stacked?: boolean;
   class?: string;
 }
 
-const { eventType, heading, pitch, subscribedLine, label, variant = 'full', class: className } = Astro.props;
+const { eventType, heading, pitch, subscribedLine, label, variant = 'full', stacked = false, class: className } = Astro.props;
 const SETTINGS = '/notifications/#notification-settings';
 
 const user = Astro.locals.user;
@@ -91,7 +93,7 @@ const BELL =
 }
 {
   copy && variant === 'full' && (
-    <aside class:list={['callout callout--info sub--full', className]} aria-label={heading}>
+    <aside class:list={['callout callout--info sub--full', { 'sub--stacked': stacked }, className]} aria-label={heading}>
       <Fragment set:html={BELL} />
       <div class="callout__body sub__body">
         <p class="sub__heading">{heading}</p>
@@ -155,6 +157,13 @@ const BELL =
     color: var(--accent);
     font-weight: 600;
     white-space: nowrap;
+  }
+  .sub--stacked {
+    flex-wrap: wrap;
+  }
+  .sub--stacked .sub__action {
+    width: 100%;
+    text-align: center;
   }
   @media (max-width: 36rem) {
     .sub--full {

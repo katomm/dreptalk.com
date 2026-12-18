@@ -4,6 +4,7 @@ import JsonLd from '@/components/JsonLd.astro';
 import DRepService from '@/components/DRepService.tsx';
 import Breadcrumbs from '@/components/Breadcrumbs.astro';
 import NewestDreps from '@/components/NewestDreps.astro';
+import PageRail from '@/components/PageRail.astro';
 import { currentNetwork } from '@/lib/api/response';
 import { buildBreadcrumbLd } from '@/lib/jsonld/breadcrumb.js';
 import { listNewestDreps, type Drep } from '@/lib/db/dreps.js';
@@ -74,26 +75,21 @@ const breadcrumbLd = buildBreadcrumbLd(siteOrigin, [
   <JsonLd data={howToLd} />
   <JsonLd data={breadcrumbLd} />
   <Breadcrumbs items={[{ label: 'DReps', href: '/dreps/' }, { label: 'Register as a DRep' }]} />
-  <div class="reg-page">
-    <div class="reg-main">
-      <h1>Register as a DRep</h1>
-      <p class="reg-intro">
-        Become a Delegated Representative for Cardano governance. Connect a CIP-95
-        capable wallet, add a short profile, and your wallet will submit the on-chain
-        registration.
-      </p>
-      <p class="reg-intro reg-intro--last">
-        This is also where you manage your DRep metadata: update your name, bio,
-        links, and avatar any time, and your wallet signs the change on-chain. Read
-        more in <a href="/help/managing-your-drep/">managing your DRep</a>.
-      </p>
-      <DRepService network={network} client:load />
-    </div>
-    <aside class="reg-rail">
-      <img class="reg-rail__illu" src="/help/become-a-drep.webp" width="360" height="360" loading="lazy" alt="" />
-      <NewestDreps dreps={newestDreps} />
-    </aside>
-  </div>
+  <PageRail illustration="/help/become-a-drep.webp" mainWidth="46rem">
+    <h1>Register as a DRep</h1>
+    <p class="reg-intro">
+      Become a Delegated Representative for Cardano governance. Connect a CIP-95
+      capable wallet, add a short profile, and your wallet will submit the on-chain
+      registration.
+    </p>
+    <p class="reg-intro reg-intro--last">
+      This is also where you manage your DRep metadata: update your name, bio,
+      links, and avatar any time, and your wallet signs the change on-chain. Read
+      more in <a href="/help/managing-your-drep/">managing your DRep</a>.
+    </p>
+    <DRepService network={network} client:load />
+    <NewestDreps slot="rail" dreps={newestDreps} />
+  </PageRail>
 </Layout>
 
 <style>
@@ -104,40 +100,5 @@ const breadcrumbLd = buildBreadcrumbLd(siteOrigin, [
   }
   .reg-intro--last {
     margin-bottom: 2rem;
-  }
-  /* Phones and tablets: the newest DReps follow the form, the illustration is
-     left out so the form stays near the top. */
-  .reg-rail {
-    margin-top: 2.5rem;
-  }
-  .reg-rail__illu {
-    display: none;
-  }
-  /* Wide screens: a right column like the help guides, with the guide
-     illustration over the newest DReps. */
-  @media (min-width: 1120px) {
-    .reg-page {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 16rem;
-      column-gap: 3rem;
-      align-items: start;
-    }
-    .reg-main {
-      min-width: 0;
-      max-width: 46rem;
-    }
-    .reg-rail {
-      margin-top: -1rem;
-    }
-    .reg-rail__illu {
-      display: block;
-      width: 180px;
-      height: 180px;
-      margin: 0 auto 1rem;
-    }
-  }
-  /* Same dark treatment as the help guide illustrations. */
-  :global(html[data-theme='dark']) .reg-rail__illu {
-    filter: invert(0.84) hue-rotate(180deg) saturate(1.5);
   }
 </style>

@@ -1,0 +1,118 @@
+---
+// A page with a right-hand side column on wide screens, as used by the help
+// guides, the register page and the review index: the main content in the
+// default slot, an optional line illustration at the top of the rail and the
+// rail slot below it. One breakpoint, width and illustration treatment for all
+// of them, so they keep the same shape.
+//
+// Below the breakpoint the rail has no room next to the content, and `narrow`
+// says what happens to it:
+//   below   the rail follows the content, without the illustration
+//   top     only the illustration stays, centered above the content
+//   hidden  the rail is left out (the page shows its own fallback)
+//
+// A fallback for the narrow layout goes in the main content with the class
+// page-rail__narrow-only, which hides it once the rail is shown.
+
+interface Props {
+  /** URL of a /help/<id>.webp line drawing, 360px for the 180 CSS px drawn here. */
+  illustration?: string;
+  narrow?: 'below' | 'top' | 'hidden';
+  /** Keep the rail slot in view under the site header while the page scrolls. */
+  sticky?: boolean;
+  /** Max width of the main column, for content narrower than the free space. */
+  mainWidth?: string;
+  /**
+   * Whether the rail slot has content. Defaults to whether it was passed;
+   * set it when the slot child is conditional, because `{x && <A slot="rail" />}`
+   * still counts as passed.
+   */
+  rail?: boolean;
+}
+
+const { illustration, narrow = 'below', sticky = false, mainWidth, rail = Astro.slots.has('rail') } = Astro.props;
+const hasRail = Boolean(illustration) || rail;
+---
+
+<div class:list={['page-rail', `page-rail--${narrow}`, { 'page-rail--on': hasRail, 'page-rail--sticky': sticky }]}>
+  <div class="page-rail__main" style={mainWidth ? `max-width:${mainWidth}` : undefined}>
+    <slot />
+  </div>
+  {hasRail && (
+    <aside class="page-rail__side">
+      {illustration && <img class="page-rail__illu line-illu" src={illustration} width="360" height="360" loading="lazy" alt="" />}
+      {rail && (
+        <div class="page-rail__slot">
+          <slot name="rail" />
+        </div>
+      )}
+    </aside>
+  )}
+</div>
+
+<style>
+  .page-rail__main {
+    min-width: 0;
+  }
+  .page-rail__slot {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+  .page-rail__illu {
+    display: block;
+    width: 180px;
+    height: 180px;
+    margin-bottom: 1rem;
+  }
+
+  /* Narrow screens */
+  @media (max-width: 1119.98px) {
+    .page-rail--below .page-rail__side {
+      margin-top: 2.5rem;
+    }
+    .page-rail--below .page-rail__illu,
+    .page-rail--hidden .page-rail__side,
+    .page-rail--top .page-rail__slot {
+      display: none;
+    }
+    .page-rail--top {
+      display: flex;
+      flex-direction: column;
+    }
+    .page-rail--top .page-rail__side {
+      order: -1;
+      align-self: center;
+    }
+    .page-rail--top .page-rail__illu {
+      width: 170px;
+      height: 170px;
+      margin-bottom: 0.5rem;
+    }
+  }
+
+  /* Wide screens: content plus a 16rem column. The illustration sits a little
+     higher than the heading next to it, so their visual tops line up. */
+  @media (min-width: 1120px) {
+    .page-rail--on {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 16rem;
+      column-gap: 3rem;
+      align-items: start;
+    }
+    .page-rail__side {
+      align-self: stretch;
+      margin-top: -1rem;
+    }
+    .page-rail--on :global(.page-rail__narrow-only) {
+      display: none;
+    }
+    .page-rail--sticky .page-rail__slot {
+      position: sticky;
+      top: calc(var(--site-header-h) + 1rem);
+      max-height: calc(100vh - var(--site-header-h) - 2rem);
+      /* A long outline scrolls inside the column instead of past the screen. */
+      overflow-y: auto;
+    }
+  }
+</style>

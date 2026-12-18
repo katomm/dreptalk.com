@@ -423,7 +423,7 @@ const { variant } = Astro.props;
   .thread-map--rail .thread-map__card,
   .thread-map--card {
     position: sticky;
-    top: calc(var(--site-header-h, 4rem) + 1rem);
+    top: calc(var(--site-header-h) + 1rem);
   }
   .thread-map--card {
     margin-top: 1.5rem;
@@ -431,7 +431,7 @@ const { variant } = Astro.props;
   .thread-map__card {
     display: flex;
     flex-direction: column;
-    max-height: calc(100vh - var(--site-header-h, 4rem) - 2rem);
+    max-height: calc(100vh - var(--site-header-h) - 2rem);
     border: 1px solid var(--border);
     border-radius: 0.5rem;
     padding: 0.875rem 1rem;
