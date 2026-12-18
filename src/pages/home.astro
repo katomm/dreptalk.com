@@ -496,7 +496,7 @@ const cards: HomeCard[] = [
 
   {/* Below the cards: most role holders invite rarely, so the section stays out of the way. */}
   {(canWrite || draftInvites.length > 0) && (
-    <section class="home-section home-section--after-grid" aria-labelledby="home-draft-invites-label">
+    <section id="draft-invites" class="home-section home-section--after-grid home-section--anchor" aria-labelledby="home-draft-invites-label">
       <p id="home-draft-invites-label" class="home-review__label">Draft invites</p>
       <DraftInvites invites={draftInvites} canCreate={canWrite} maxOpen={MAX_OPEN_DRAFT_INVITES} client:load />
     </section>
@@ -535,6 +535,10 @@ const cards: HomeCard[] = [
   }
   .home-section--after-grid {
     margin: 2rem 0 0;
+  }
+  /* Linked from Proposal Drafts: keep the label clear of the sticky header. */
+  .home-section--anchor {
+    scroll-margin-top: calc(var(--site-header-h) + 1rem);
   }
   .home-section__head {
     display: flex;

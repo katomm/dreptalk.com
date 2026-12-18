@@ -21,6 +21,7 @@ const BODY_EDITED = `The revised version of an invited draft, run ${RUN}.`;
 const REPLY = `Reply from the invited author, run ${RUN}`;
 const DRAFTS = '/c/proposal-drafts/';
 const NO_INVITE_HINT = 'Opening a draft takes a governance role or an invite.';
+const INVITE_LINK = 'Invite them to open a draft';
 
 /** A topic create POST, as the category composer sends it. */
 const isCreateTopic = (r: { url(): string; request(): { method(): string } }): boolean =>
@@ -69,6 +70,11 @@ test.describe('DRep', () => {
     await koios.set({ activeDreps: [wallet.drepId] });
     await signIn(page, 'drep');
     await page.waitForURL('**/home/');
+
+    // Proposal Drafts points a role holder to the invite section on home.
+    await page.goto(DRAFTS);
+    await page.getByRole('link', { name: INVITE_LINK }).click();
+    await page.waitForURL('**/home/#draft-invites');
     await waitForHydration(page);
 
     const section = page.locator('section[aria-labelledby="home-draft-invites-label"]');
@@ -99,6 +105,8 @@ test.describe('first newcomer', () => {
 
     // The invite is the only authority, so there is no picker and no hint.
     await expect(page.getByText(NO_INVITE_HINT)).toHaveCount(0);
+    // An invitee cannot invite others.
+    await expect(page.getByRole('link', { name: INVITE_LINK })).toHaveCount(0);
     await expect(page.getByLabel('Post as')).toHaveCount(0);
     await page.getByLabel('Title').fill(TITLE);
     await page.getByPlaceholder('Write your message in Markdown...').fill(BODY);
