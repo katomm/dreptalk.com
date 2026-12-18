@@ -163,7 +163,7 @@ const hTag = (level: number) => (level <= 2 ? 'h2' : level === 3 ? 'h3' : level 
   .cst-versions a[aria-current='page'] { font-weight: 700; color: var(--fg); text-decoration: none; }
 
   .cst-layout { display: grid; grid-template-columns: 16rem minmax(0, 46rem); gap: 2.5rem; align-items: start; }
-  .cst-toc { position: sticky; top: 5rem; max-height: calc(100vh - 6rem); overflow-y: auto; font-size: 0.875rem; }
+  .cst-toc { position: sticky; top: calc(var(--site-header-h) + 1rem); max-height: calc(100vh - var(--site-header-h) - 2rem); overflow-y: auto; font-size: 0.875rem; }
   .cst-toc summary { font-weight: 700; cursor: pointer; margin-bottom: 0.5rem; }
   .cst-toc ol { list-style: none; margin: 0; padding: 0; }
   .cst-toc li { margin: 0.2rem 0; }

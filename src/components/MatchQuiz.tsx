@@ -285,7 +285,7 @@ function IntroScreen({
           </button>
         </div>
         <img
-          className="match-intro__illu"
+          className="match-intro__illu line-illu"
           src="/help/drep-matching.webp"
           width="360"
           height="360"

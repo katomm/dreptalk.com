@@ -1407,7 +1407,7 @@ if (isDraftTopic && db && topic) {
   .thread-layout__sidebar {
     min-width: 0;
     position: sticky;
-    top: 1.5rem;
+    top: calc(var(--site-header-h) + 1rem);
   }
   @media (max-width: 900px) {
     .thread-layout--sidebar {
@@ -1511,7 +1511,7 @@ if (isDraftTopic && db && topic) {
   }
   .ga-detail-layout__sidebar {
     position: sticky;
-    top: 1.5rem;
+    top: calc(var(--site-header-h) + 1rem);
   }
   /* With a visible thread map (ThreadMap.astro, the last sidebar card) the
      sidebar stops being sticky as a whole and stretches to the thread's height,

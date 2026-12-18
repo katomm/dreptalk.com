@@ -177,11 +177,6 @@ Astro.response.headers.set('Cache-Control', cacheControlForSynced(Astro.locals.u
     height: 220px;
     justify-self: end;
   }
-  /* The violet line art is drawn for light ground, same treatment as the
-     help pages: invert lightness, rotate the hue back to violet. */
-  :global(html[data-theme='dark'] .match-intro__illu) {
-    filter: invert(0.84) hue-rotate(180deg) saturate(1.5);
-  }
   @media (min-width: 480px) {
     :global(.match-intro__start) {
       width: auto;
