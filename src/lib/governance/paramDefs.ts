@@ -1,6 +1,8 @@
 // The six parameters the submit form can change, as one table: the single
 // source for the panel, the impact model, the evaluate route's check and the
-// tests. Bounds are the constitution's guardrails
+// tests. Bounds are the numeric limits of the constitution's guardrails, read
+// from ../params/guardrails.ts so the submit form and the parameter archive
+// cannot drift. They equal the guardrails script's values
 // (IntersectMBO/plutus cardano-constitution/data/defaultConstitution.json,
 // keys "8", "9", "16", "10", "11" fetched 2026-10-07, "17" fetched
 // 2026-10-15). The devnet test proves them against the deployed script, and
@@ -17,6 +19,7 @@ import {
   type Rational,
 } from '../format/rational.js';
 import type { ParamChangeScope } from './thresholds.js';
+import { GUARDRAILS, effectiveLimits } from '../params/guardrails.js';
 
 export type ParamKey = 'k' | 'a0' | 'minPoolCost' | 'rho' | 'tau' | 'utxoCostPerByte';
 export const PARAM_KEYS: readonly ParamKey[] = ['k', 'a0', 'minPoolCost', 'rho', 'tau', 'utxoCostPerByte'];
@@ -53,38 +56,43 @@ export interface ParamDef {
   koiosKey: 'optimal_pool_count' | 'influence' | 'min_pool_cost' | 'monetary_expand_rate' | 'treasury_growth_rate' | 'coins_per_utxo_size';
 }
 
-const q = (n: bigint, d = 1n): Rational => ({ n, d });
+/** The guardrails' numeric limits of a parameter. Every parameter here has both ends. */
+function limits(ledgerKey: ParamDef['ledgerKey']): { min: Rational; max: Rational } {
+  const { min, max } = effectiveLimits(GUARDRAILS[ledgerKey]);
+  if (!min || !max) throw new Error(`The guardrails give ${ledgerKey} no closed range.`);
+  return { min, max };
+}
 
 export const PARAM_DEFS: Record<ParamKey, ParamDef> = {
   k: {
     key: 'k', needsPoolData: true, ledgerKey: 'stakePoolTargetNum', sdkField: 'nOpt', cddlKey: 8, group: 'technical',
     title: 'Target number of pools', short: 'k', input: 'int', places: 0,
-    min: q(250n), max: q(2000n), koiosKey: 'optimal_pool_count', security: false, listByTitle: false, consultation: null,
+    ...limits('stakePoolTargetNum'), koiosKey: 'optimal_pool_count', security: false, listByTitle: false, consultation: null,
   },
   a0: {
     key: 'a0', needsPoolData: true, ledgerKey: 'poolPledgeInfluence', sdkField: 'poolPledgeInfluence', cddlKey: 9, group: 'technical',
     title: 'Pledge influence', short: 'a0', input: 'decimal', places: 3,
-    min: q(1n, 10n), max: q(1n), koiosKey: 'influence', security: false, listByTitle: false, consultation: null,
+    ...limits('poolPledgeInfluence'), koiosKey: 'influence', security: false, listByTitle: false, consultation: null,
   },
   minPoolCost: {
     key: 'minPoolCost', needsPoolData: true, ledgerKey: 'minPoolCost', sdkField: 'minPoolCost', cddlKey: 16, group: 'economic',
     title: 'Minimum pool cost', short: 'minPoolCost', input: 'ada', places: 6,
-    min: q(0n), max: q(500_000_000n), koiosKey: 'min_pool_cost', security: false, listByTitle: true, consultation: 'PARAM-06a',
+    ...limits('minPoolCost'), koiosKey: 'min_pool_cost', security: false, listByTitle: true, consultation: 'PARAM-06a',
   },
   rho: {
     key: 'rho', needsPoolData: true, ledgerKey: 'monetaryExpansion', sdkField: 'expansionRate', cddlKey: 10, group: 'economic',
     title: 'Monetary expansion', short: 'rho', input: 'percent', places: 4,
-    min: q(1n, 1000n), max: q(5n, 1000n), koiosKey: 'monetary_expand_rate', security: false, listByTitle: false, consultation: null,
+    ...limits('monetaryExpansion'), koiosKey: 'monetary_expand_rate', security: false, listByTitle: false, consultation: null,
   },
   tau: {
     key: 'tau', needsPoolData: true, ledgerKey: 'treasuryCut', sdkField: 'treasuryGrowthRate', cddlKey: 11, group: 'economic',
     title: 'Treasury cut', short: 'tau', input: 'percent', places: 2,
-    min: q(1n, 10n), max: q(3n, 10n), koiosKey: 'treasury_growth_rate', security: false, listByTitle: false, consultation: null,
+    ...limits('treasuryCut'), koiosKey: 'treasury_growth_rate', security: false, listByTitle: false, consultation: null,
   },
   utxoCostPerByte: {
     key: 'utxoCostPerByte', needsPoolData: false, ledgerKey: 'utxoCostPerByte', sdkField: 'adaPerUtxoByte', cddlKey: 17, group: 'economic',
     title: 'UTxO cost per byte', short: 'utxoCostPerByte', input: 'lovelace', places: 0,
-    min: q(3000n), max: q(6500n), koiosKey: 'coins_per_utxo_size', security: true, listByTitle: true, consultation: 'PARAM-04a',
+    ...limits('utxoCostPerByte'), koiosKey: 'coins_per_utxo_size', security: true, listByTitle: true, consultation: 'PARAM-04a',
   },
 };
 

@@ -1,0 +1,66 @@
+import { describe, expect, test } from 'vitest';
+import mainnetLogKeys from './__fixtures__/mainnetLogKeys.json';
+import { ARCHIVE, archiveByField, archiveBySlug } from './archive.js';
+import { PARAM_REGISTRY } from '../governance/onchain.js';
+import { payloadKoiosFields } from '../governance/paramLog.js';
+
+describe('ARCHIVE', () => {
+  test('every logged mainnet field belongs to exactly one entry', () => {
+    for (const f of mainnetLogKeys) expect(ARCHIVE.filter((e) => e.koiosFields.includes(f))).toHaveLength(1);
+  });
+
+  test('33 entries, unique slugs, slugs are kebab case', () => {
+    expect(ARCHIVE).toHaveLength(33);
+    expect(new Set(ARCHIVE.map((e) => e.slug)).size).toBe(33);
+    for (const e of ARCHIVE) expect(e.slug).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+  });
+
+  test('scalar fields follow PARAM_REGISTRY and composite fields follow payloadKoiosFields', () => {
+    for (const e of ARCHIVE) {
+      if (Object.hasOwn(PARAM_REGISTRY, e.ledgerKey)) expect([...e.koiosFields].sort()).toEqual(payloadKoiosFields(e.ledgerKey).sort());
+    }
+  });
+
+  test('every current registry key has an archive entry', () => {
+    for (const key of Object.keys(PARAM_REGISTRY)) expect(ARCHIVE.some((e) => e.ledgerKey === key)).toBe(true);
+  });
+
+  test('groups follow PARAM_REGISTRY', () => {
+    for (const e of ARCHIVE) if (Object.hasOwn(PARAM_REGISTRY, e.ledgerKey)) expect(e.group).toBe(PARAM_REGISTRY[e.ledgerKey].group);
+    expect(archiveBySlug('max-collateral-inputs')!.group).toBe('Network');
+    expect(archiveBySlug('protocol-version')!.group).toBe('Protocol');
+    expect(archiveBySlug('decentralisation-param')!.group).toBe('Technical');
+    expect(archiveBySlug('min-utxo-value')!.group).toBe('Economic');
+  });
+
+  test('retired entries', () => {
+    expect(archiveBySlug('min-utxo-value')!.retiredSinceMajor).toBe(5);
+    expect(archiveBySlug('decentralisation-param')!.retiredSinceMajor).toBe(7);
+    expect(archiveBySlug('protocol-version')!.retiredSinceMajor).toBeNull();
+    expect(ARCHIVE.filter((e) => e.retiredSinceMajor !== null)).toHaveLength(2);
+  });
+
+  test('constitution names where the constitution uses another name', () => {
+    expect(archiveBySlug('gov-action-deposit')!.constitutionName).toBe('govDeposit');
+    expect(archiveBySlug('min-fee-ref-script-cost-per-byte')!.constitutionName).toBe('minFeeRefScriptCoinsPerByte');
+    expect(ARCHIVE.filter((e) => e.constitutionName !== null)).toHaveLength(2);
+  });
+
+  test('lookups by slug and by field', () => {
+    expect(archiveBySlug('tx-fee-fixed')!.ledgerKey).toBe('txFeeFixed');
+    expect(archiveBySlug('nope')).toBeNull();
+    expect(archiveByField('price_step')!.slug).toBe('execution-unit-prices');
+    expect(archiveByField('dvt_treasury_withdrawal')!.slug).toBe('drep-voting-thresholds');
+    expect(archiveByField('protocol_minor')!.slug).toBe('protocol-version');
+    expect(archiveByField('epoch_no')).toBeNull();
+  });
+
+  test('forYou templates follow the writing rules', () => {
+    for (const e of ARCHIVE) {
+      expect(e.forYou.trim().length).toBeGreaterThan(0);
+      expect(e.forYou).toMatch(/\.$/);
+      expect(e.forYou).not.toMatch(/[;\u2013\u2014\u2015]|ADA/);
+      expect(e.roles.length).toBeGreaterThan(0);
+    }
+  });
+});
