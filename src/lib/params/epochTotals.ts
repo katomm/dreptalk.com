@@ -4,6 +4,7 @@
 // pages read it from D1 only.
 import { epochFromUnix, type NetworkConfig } from '../config/network.js';
 import { chunked } from '../db/sql.js';
+import { contiguousRun } from '../sync/contiguousRun.js';
 import type { createKoiosClient } from '../koios/client.js';
 
 type KoiosClient = ReturnType<typeof createKoiosClient>;
@@ -22,30 +23,6 @@ const MAX_SUPPLY_LOVELACE = 45_000_000_000_000_000n;
 // D1 allows 100 bound parameters per statement, an insert binds 5.
 const INSERT_SQL = 'INSERT OR IGNORE INTO epoch_totals (epoch, reserves, treasury, supply, computed_at) VALUES (?, ?, ?, ?, ?)';
 
-type TotalsRow = Awaited<ReturnType<EpochTotalsKoios['totalsAfter']>>[number];
-
-/**
- * The rows that continue `after` without a gap, or null when the epochs are not
- * ascending. A gap ends the run, so the missing epoch is asked for again next time.
- */
-function contiguousRun(rows: TotalsRow[], after: number): TotalsRow[] | null {
-  const run: TotalsRow[] = [];
-  let prev = -Infinity;
-  let expected = after >= 0 ? after + 1 : null;
-  let ended = false;
-  for (const row of rows) {
-    if (!Number.isInteger(row.epochNo) || row.epochNo <= prev) return null;
-    prev = row.epochNo;
-    if (!ended && (expected === null || row.epochNo === expected)) {
-      run.push(row);
-      expected = row.epochNo + 1;
-    } else {
-      ended = true;
-    }
-  }
-  return run;
-}
-
 /**
  * Extends epoch_totals by the epochs Koios has beyond the stored maximum. One Koios
  * read per call, none when the table already holds the clock's epoch.
@@ -63,10 +40,14 @@ export async function syncEpochTotals(args: {
   if (stored !== null && stored === epochFromUnix(nowSeconds, cfg)) return { inserted: 0, toEpoch: null };
 
   const after = stored ?? -1;
-  const run = contiguousRun(await koios.totalsAfter(after, EPOCH_TOTALS_BATCH), after);
-  if (!run || run.length === 0) return { inserted: 0, toEpoch: null };
+  const rows = await koios.totalsAfter(after, EPOCH_TOTALS_BATCH);
+  const run = contiguousRun(rows, after, (r) => r.epochNo);
+  if (!run || run.length === 0) {
+    if (rows.length > 0) console.warn(`[gov-epoch-totals] no contiguous run after epoch ${after}, Koios returned ${rows.length} rows from epoch ${rows[0].epochNo}`);
+    return { inserted: 0, toEpoch: null };
+  }
 
-  const stmts = run.map((r) =>
+  const stmts = run.map(({ row: r }) =>
     db
       .prepare(INSERT_SQL)
       .bind(
@@ -81,7 +62,7 @@ export async function syncEpochTotals(args: {
   for (const batch of chunked(stmts, 50)) {
     for (const res of await db.batch(batch)) inserted += res.meta.changes ?? 0;
   }
-  return { inserted, toEpoch: run[run.length - 1].epochNo };
+  return { inserted, toEpoch: run[run.length - 1].epoch };
 }
 
 export interface EpochTotalsRow {

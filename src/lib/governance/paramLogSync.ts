@@ -1,6 +1,7 @@
 /// <reference types="@cloudflare/workers-types" />
 import { epochFromUnix, type NetworkConfig } from '../config/network.js';
 import { chunked } from '../db/sql.js';
+import { contiguousRun } from '../sync/contiguousRun.js';
 import { getParamLogState, loadLatestParamValues } from '../db/paramLog.js';
 import { diffEpochParams, payloadKoiosFields } from './paramLog.js';
 import { parameterChangeMap } from './onchain.js';
@@ -14,30 +15,6 @@ export interface ParamLogKoios {
 
 // D1 allows 100 bound parameters per statement, an insert binds 3.
 const INSERT_SQL = 'INSERT OR IGNORE INTO param_changes (param_key, epoch, value_json) VALUES (?, ?, ?)';
-
-/**
- * The contiguous run of rows that follows `after`, or null when the answer is
- * malformed (a row without a numeric epoch_no, or epochs not ascending). A gap is
- * not malformed, the run just ends before it.
- */
-function contiguousRun(rows: Record<string, unknown>[], after: number): { epoch: number; row: Record<string, unknown> }[] | null {
-  const run: { epoch: number; row: Record<string, unknown> }[] = [];
-  let prev = -Infinity;
-  let expected = after >= 0 ? after + 1 : null;
-  let ended = false;
-  for (const row of rows) {
-    const epoch = row.epoch_no;
-    if (typeof epoch !== 'number' || !Number.isInteger(epoch) || epoch <= prev) return null;
-    prev = epoch;
-    if (!ended && (expected === null || epoch === expected)) {
-      run.push({ epoch, row });
-      expected = epoch + 1;
-    } else {
-      ended = true;
-    }
-  }
-  return run;
-}
 
 /** Sets gov_action_id on log rows that an enacted ParameterChange or HardForkInitiation wrote. Returns the rows linked. */
 async function linkEnactedActions(db: D1Database): Promise<number> {
@@ -98,7 +75,7 @@ export async function syncParamLog(args: {
   const state = await getParamLogState(db);
   const after = state ?? -1;
   const caughtUp = state === epochFromUnix(Math.floor(now / 1000), cfg);
-  const run = caughtUp ? null : contiguousRun(await koios.epochParamsAfter(after, PARAM_LOG_BATCH), after);
+  const run = caughtUp ? null : contiguousRun(await koios.epochParamsAfter(after, PARAM_LOG_BATCH), after, (r) => r.epoch_no);
 
   let fromEpoch: number | null = null;
   let toEpoch: number | null = null;

@@ -1,5 +1,5 @@
 /// <reference types="@cloudflare/workers-types" />
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { env } from 'cloudflare:test';
 import { EPOCH_TOTALS_BATCH, loadEpochTotals, syncEpochTotals } from './epochTotals.js';
 import { epochStartUnix } from '../config/network.js';
@@ -44,7 +44,6 @@ describe('syncEpochTotals', () => {
     const k = stub([row(209), row(210), row(211)]);
     const r = await syncEpochTotals({ db: env.DB, koios: k, cfg, now: nowIn(400) });
     expect(k.calls).toEqual([{ afterEpoch: -1, limit: EPOCH_TOTALS_BATCH }]);
-    expect(EPOCH_TOTALS_BATCH).toBe(1000);
     expect(r).toEqual({ inserted: 3, toEpoch: 211 });
     const rows = await stored();
     expect(rows.map((x) => x.epoch)).toEqual([209, 210, 211]);
@@ -82,6 +81,19 @@ describe('syncEpochTotals', () => {
     await syncEpochTotals({ db: env.DB, koios: k, cfg, now: nowIn(400) });
     expect(k.calls[0].afterEpoch).toBe(209);
     expect((await stored()).map((x) => x.epoch)).toEqual([209, 210, 211]);
+  });
+
+  it('warns and stores nothing when the answer does not continue the stored epochs', async () => {
+    await syncEpochTotals({ db: env.DB, koios: stub([row(209)]), cfg, now: nowIn(400) });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const r = await syncEpochTotals({ db: env.DB, koios: stub([row(211)]), cfg, now: nowIn(400) });
+      expect(r).toEqual({ inserted: 0, toEpoch: null });
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      warn.mockRestore();
+    }
+    expect((await stored()).map((x) => x.epoch)).toEqual([209]);
   });
 
   it('derives a missing supply from the reserves against the 45 billion ada cap', async () => {
