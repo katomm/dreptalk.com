@@ -240,6 +240,8 @@ const draftMandate = db && user && category?.slug === PROPOSAL_DRAFTS_CATEGORY_S
 // dashboard (otherwise buried in the account menu). Role check only, no query.
 // Proposal Drafts hint: shown unless the viewer holds a writer role or a valid invite.
 const canWriteDrafts = !!user && (isWriter(user.roles) || !!draftMandate?.hasMandate);
+// Only writers can create draft invites, and the invite list lives on /home.
+const canInviteDrafters = !!user && isWriter(user.roles);
 // Show composer only for authenticated users on discussion (non-governance)
 // categories, and in Proposal Drafts only to a session that may open a draft.
 const showComposer = !!user && !!category && isDiscussion(category.slug) && (!isProposalDraftsCategory || canWriteDrafts);
@@ -505,16 +507,17 @@ const breadcrumbLd = {
         </>
       ) : (
         <>
-          {isProposalDraftsCategory && (
-            <p class="svy-help">
-              Share a governance action before you submit it and collect feedback from DReps.{' '}
-              <a href="/help/get-feedback-on-a-proposal/">How proposal drafts work</a>.
-            </p>
-          )}
           {isProposalDraftsCategory && !canWriteDrafts && (
             <p class="svy-help">
               Opening a draft takes a governance role or an invite.{' '}
               <a href="/help/get-feedback-on-a-proposal/#no-governance-role-yet">No governance role yet?</a>
+            </p>
+          )}
+          {isProposalDraftsCategory && canInviteDrafters && (
+            <p class="svy-help">
+              Know someone without a governance role who wants feedback on a proposal?{' '}
+              <a href="/home/#draft-invites">Invite them to open a draft</a>.{' '}
+              <a href="/help/get-feedback-on-a-proposal/">How proposal drafts work</a>.
             </p>
           )}
 
