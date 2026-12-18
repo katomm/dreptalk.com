@@ -23,6 +23,7 @@ import {
 } from '../../governance/tallySync.js';
 import { syncProtocolParams } from '../../governance/paramsSync.js';
 import { syncParamLog } from '../../governance/paramLogSync.js';
+import { syncEpochTotals } from '../../params/epochTotals.js';
 import { syncPoolEconomics } from '../../governance/poolEconomics.js';
 import { collectUnreferencedPins } from '../../governance/pinCollector.js';
 import { makePinataRemover } from '../../governance/pinata.js';
@@ -345,6 +346,17 @@ export const governancePhases: readonly SyncPhaseDef<GovernanceSyncContext>[] = 
       const r = await syncParamLog({ db: ctx.db, koios: ctx.koios, cfg: ctx.cfg, now: ctx.now });
       console.log(`[gov-param-log] from=${r.fromEpoch} to=${r.toEpoch} inserted=${r.inserted} linked=${r.linked}`);
       return { items: r.inserted + r.linked };
+    },
+  },
+  {
+    // Extend the per epoch reserves, treasury and supply the reward history charts
+    // read, one Koios range read. Heavy-only: the pots move once per epoch.
+    name: 'epoch-totals',
+    when: heavyOnly,
+    run: async (ctx) => {
+      const r = await syncEpochTotals({ db: ctx.db, koios: ctx.koios, cfg: ctx.cfg, now: ctx.now });
+      console.log(`[gov-epoch-totals] inserted=${r.inserted} to=${r.toEpoch}`);
+      return { items: r.inserted };
     },
   },
   {

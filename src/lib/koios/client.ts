@@ -1101,6 +1101,21 @@ export function createKoiosClient(opts: KoiosClientOptions) {
       return z.array(epochParamsRowSchema).parse(data) as Record<string, unknown>[];
     },
 
+    // Treasury, reserves and supply (lovelace) of every epoch after the given
+    // one, oldest first. Supply is null when Koios has none for an epoch.
+    async totalsAfter(afterEpoch: number, limit: number): Promise<{ epochNo: number; reservesLovelace: string; treasuryLovelace: string; supplyLovelace: string | null }[]> {
+      const data = await request(
+        `/totals?epoch_no=gt.${afterEpoch}&order=epoch_no.asc&limit=${limit}&select=epoch_no,reserves,treasury,supply`,
+        { method: 'GET' },
+      );
+      return z.array(totalsRowSchema).parse(data).map((row) => ({
+        epochNo: row.epoch_no,
+        reservesLovelace: row.reserves,
+        treasuryLovelace: row.treasury,
+        supplyLovelace: row.supply ?? null,
+      }));
+    },
+
     // Treasury, reserves, and circulating supply balances (lovelace), the
     // latest epoch by default, or one specific epoch for the stats backfill.
     async totals(epochNo?: number): Promise<{ epochNo: number; treasuryLovelace: string; reservesLovelace: string; circulationLovelace: string | null; supplyLovelace: string | null } | null> {
