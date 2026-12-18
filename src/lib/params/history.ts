@@ -161,13 +161,18 @@ export function currentValue(
   return { values, retiredSince };
 }
 
-/** One event per epoch that changed the entry, oldest first. */
+/**
+ * One event per epoch that changed the entry, oldest first. A Conway change
+ * without a linked governance action is logged unless warnUnlinked is false.
+ */
 export function historyEvents(
   entry: ArchiveEntry,
   rows: readonly LogRow[],
   timeline: readonly [number, number][],
   network: CardanoNetwork,
+  opts: { warnUnlinked?: boolean } = {},
 ): HistoryEvent[] {
+  const warnUnlinked = opts.warnUnlinked ?? true;
   const own = entryRows(entry, rows);
   const cut = retirementEpoch(entry, own, timeline);
   const changEpoch = firstEpochWithMajor(timeline, CONWAY_MAJOR);
@@ -216,7 +221,7 @@ export function historyEvents(
       bootstrap: changEpoch !== null && epoch > changEpoch && epoch < bootstrapEnd,
       retirement,
     };
-    if (event.decider.kind === 'unlinked') {
+    if (warnUnlinked && event.decider.kind === 'unlinked') {
       console.warn(`param history: ${entry.slug} changed in epoch ${epoch} without a linked governance action`);
     }
     events.push(event);

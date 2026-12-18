@@ -6,6 +6,7 @@
 import { epochFromUnix, epochStartUnix, type NetworkConfig } from '../config/network.js';
 import { getParamLogState } from '../db/paramLog.js';
 import { parameterChangeMap, payloadRational, registryKey } from '../governance/onchain.js';
+import { payloadKoiosFields } from '../governance/paramLog.js';
 import type { ModelParams } from '../governance/paramImpact.js';
 import { EXAMPLE_OUTPUTS, UTXO_OVERHEAD_BYTES } from '../governance/utxoImpact.js';
 import { ARCHIVE, type ArchiveEntry, archiveBySlug } from './archive.js';
@@ -15,6 +16,7 @@ import { eraName, hardForkLabel } from './eras.js';
 import { changeCount, currentValue, type HistoryEvent, historyEvents, type LogRow, majorAt, majorTimeline, normaliseValue } from './history.js';
 
 export interface Freshness {
+  /** The last epoch the log has been brought up to. Null means no data yet, pages gate on it. */
   asOfEpoch: number | null;
   currentEpoch: number;
   behind: boolean;
@@ -38,8 +40,10 @@ export interface OverviewRow {
 
 export interface StripPoint {
   epoch: number;
+  /** The hard fork name in force at the epoch. */
+  eraName: string;
   slugs: string[];
-  /** The number of changed fields in the epoch. */
+  /** The number of parameters that changed in the epoch (ten thresholds in one action count once). */
   changes: number;
   decidedOnChain: boolean;
   hardFork: boolean;
@@ -65,6 +69,10 @@ export interface ParamPage {
   series: SeriesPoint[] | null;
   seriesMetric: string | null;
   latestTotals: EpochTotalsRow | null;
+  /**
+   * Inputs for the effects at asOfEpoch (own and dependency fields, cost models left out). A
+   * retired parameter's own fields are left out too: its value comes from `current`.
+   */
   inForce: Record<string, string>;
 }
 
@@ -73,30 +81,25 @@ const REWARD_FIELDS = ['optimal_pool_count', 'influence', 'monetary_expand_rate'
 const FEE_FIELDS = ['min_fee_a', 'min_fee_b'];
 const REF_SCRIPT_EXAMPLE_BYTES = 10_000;
 
-// Payload sub-keys of the composite parameters to their Koios fields.
-const SUB_FIELDS: Record<string, Record<string, string>> = {
-  maxTxExecutionUnits: { memory: 'max_tx_ex_mem', steps: 'max_tx_ex_steps' },
-  maxBlockExecutionUnits: { memory: 'max_block_ex_mem', steps: 'max_block_ex_steps' },
-  executionUnitPrices: { priceMemory: 'price_mem', priceSteps: 'price_step' },
-  dRepVotingThresholds: {
-    motionNoConfidence: 'dvt_motion_no_confidence',
-    committeeNormal: 'dvt_committee_normal',
-    committeeNoConfidence: 'dvt_committee_no_confidence',
-    updateToConstitution: 'dvt_update_to_constitution',
-    hardForkInitiation: 'dvt_hard_fork_initiation',
-    ppNetworkGroup: 'dvt_p_p_network_group',
-    ppEconomicGroup: 'dvt_p_p_economic_group',
-    ppTechnicalGroup: 'dvt_p_p_technical_group',
-    ppGovGroup: 'dvt_p_p_gov_group',
-    treasuryWithdrawal: 'dvt_treasury_withdrawal',
-  },
-  poolVotingThresholds: {
-    motionNoConfidence: 'pvt_motion_no_confidence',
-    committeeNormal: 'pvt_committee_normal',
-    committeeNoConfidence: 'pvt_committee_no_confidence',
-    hardForkInitiation: 'pvt_hard_fork_initiation',
-    ppSecurityGroup: 'pvtpp_security_group',
-  },
+// Payload sub-keys of the composite parameters, in the order of their Koios
+// fields from payloadKoiosFields.
+const SUB_KEYS: Record<string, readonly string[]> = {
+  maxTxExecutionUnits: ['memory', 'steps'],
+  maxBlockExecutionUnits: ['memory', 'steps'],
+  executionUnitPrices: ['priceMemory', 'priceSteps'],
+  dRepVotingThresholds: [
+    'motionNoConfidence',
+    'committeeNormal',
+    'committeeNoConfidence',
+    'updateToConstitution',
+    'hardForkInitiation',
+    'ppNetworkGroup',
+    'ppEconomicGroup',
+    'ppTechnicalGroup',
+    'ppGovGroup',
+    'treasuryWithdrawal',
+  ],
+  poolVotingThresholds: ['motionNoConfidence', 'committeeNormal', 'committeeNoConfidence', 'hardForkInitiation', 'ppSecurityGroup'],
 };
 
 /** A payload number (whole amount, decimal or rational) as a float, null for anything else. */
@@ -115,13 +118,14 @@ function payloadNumber(v: unknown): number | null {
 export function payloadFieldValues(ledgerKey: string, value: unknown): Record<string, number> {
   const key = registryKey(ledgerKey);
   const out: Record<string, number> = {};
-  const subs = Object.hasOwn(SUB_FIELDS, key) ? SUB_FIELDS[key] : null;
+  const subs = Object.hasOwn(SUB_KEYS, key) ? SUB_KEYS[key] : null;
   if (subs) {
     if (!value || typeof value !== 'object') return out;
-    for (const [sub, field] of Object.entries(subs)) {
+    const fields = payloadKoiosFields(key);
+    subs.forEach((sub, i) => {
       const n = payloadNumber((value as Record<string, unknown>)[sub]);
-      if (n !== null) out[field] = n;
-    }
+      if (n !== null && fields[i]) out[fields[i]] = n;
+    });
     return out;
   }
   const entry = ARCHIVE.find((e) => e.ledgerKey === key);
@@ -209,8 +213,9 @@ function stripOf(perEntry: readonly { entry: ArchiveEntry; events: HistoryEvent[
       const change = lone?.event.changes[0];
       return {
         epoch,
+        eraName: list[0].event.eraName,
         slugs: list.map((x) => x.entry.slug),
-        changes: list.reduce((n, x) => n + x.event.changes.length, 0),
+        changes: list.length,
         decidedOnChain: list.some((x) => x.event.decider.kind === 'govAction'),
         hardFork: list.some((x) => x.event.changes.some((c) => c.field === 'protocol_major')),
         single: lone && change && change.after !== null ? { slug: lone.entry.slug, before: change.before, after: change.after } : null,
@@ -234,7 +239,7 @@ export async function loadOverview(db: D1Database, cfg: NetworkConfig, now: numb
   const rows = toLogRows(results);
   const timeline = majorTimeline(rows);
 
-  const perEntry = ARCHIVE.map((entry) => ({ entry, events: historyEvents(entry, rows, timeline, cfg.network) }));
+  const perEntry = ARCHIVE.map((entry) => ({ entry, events: historyEvents(entry, rows, timeline, cfg.network, { warnUnlinked: false }) }));
   const overviewRows = perEntry.map(({ entry, events }): OverviewRow => {
     const last = events.slice(1).filter((e) => !e.retirement).at(-1);
     return {
@@ -319,6 +324,7 @@ function effectSeries(
   events: readonly HistoryEvent[],
   rows: readonly LogRow[],
   timeline: readonly [number, number][],
+  /** Totals up to lastEpoch. */
   totals: readonly EpochTotalsRow[],
   lastEpoch: number | null,
   cfg: NetworkConfig,
@@ -330,11 +336,14 @@ function effectSeries(
   switch (entry.effect) {
     case 'fee': {
       // The fee depends on both a and b, so the series steps at a change of either.
-      const both = historyEvents({ ...entry, koiosFields: FEE_FIELDS, retiredSinceMajor: null }, rows, timeline, cfg.network);
+      const both = historyEvents({ ...entry, koiosFields: FEE_FIELDS, retiredSinceMajor: null }, rows, timeline, cfg.network, {
+        warnUnlinked: false,
+      });
       let a: number | null = null;
       let b: number | null = null;
       return stepSeries(
         both,
+        // Carries a and b across events: stepSeries calls this once per event in epoch order.
         (e) => {
           a = changedValue(e, 'min_fee_a') ?? a;
           b = changedValue(e, 'min_fee_b') ?? b;
@@ -376,7 +385,7 @@ function effectSeries(
     case 'saturation': {
       const rewardMetric = metric === 'treasuryPerEpoch' ? 'treasury' : metric === 'saturationPointAda' ? 'saturation' : 'return';
       return rewardSeries(
-        totals.filter((t) => t.epoch <= lastEpoch),
+        totals,
         paramsAtFromLog(rows),
         rewardMetric,
       );
@@ -411,7 +420,10 @@ export async function loadParamPage(db: D1Database, cfg: NetworkConfig, slug: st
   const rows = toLogRows(dbRows);
   const timeline = majorTimeline(rows);
   const events = historyEvents(entry, rows, timeline, cfg.network);
+  // Totals bounded to the log, so no epoch is paired with parameters the log has not reached.
   const inScope = lastEpoch === null ? [] : totals.filter((t) => t.epoch <= lastEpoch);
+  const inForce = valuesInForce(rows, timeline);
+  if (entry.retiredSinceMajor !== null) for (const f of entry.koiosFields) delete inForce[f];
 
   return {
     entry,
@@ -420,9 +432,9 @@ export async function loadParamPage(db: D1Database, cfg: NetworkConfig, slug: st
     open: open.get(entry.ledgerKey) ?? [],
     freshness,
     firstYear: firstYearOf(rows, cfg),
-    series: effectSeries(entry, events, rows, timeline, totals, lastEpoch, cfg),
+    series: effectSeries(entry, events, rows, timeline, inScope, lastEpoch, cfg),
     seriesMetric: seriesMetricOf(entry),
     latestTotals: inScope.at(-1) ?? null,
-    inForce: valuesInForce(rows, timeline),
+    inForce,
   };
 }

@@ -142,15 +142,41 @@ describe('loadOverview', () => {
     expect(epochs).toEqual([...epochs].sort((a, b) => a - b));
 
     const k = o.strip.find((p) => p.epoch === 234)!;
-    expect(k).toMatchObject({ slugs: ['stake-pool-target-num'], decidedOnChain: false, hardFork: false });
+    expect(k).toMatchObject({ eraName: 'Shelley', slugs: ['stake-pool-target-num'], changes: 1, decidedOnChain: false, hardFork: false });
     expect(k.single).toEqual({ slug: 'stake-pool-target-num', before: '150', after: '500' });
 
     const plomin = o.strip.find((p) => p.epoch === 537)!;
-    expect(plomin).toMatchObject({ hardFork: true, decidedOnChain: true });
+    expect(plomin).toMatchObject({ eraName: 'Plomin', slugs: ['protocol-version'], changes: 1, hardFork: true, decidedOnChain: true });
 
     const gov = o.strip.find((p) => p.epoch === 600)!;
     expect(gov).toMatchObject({ slugs: ['drep-voting-thresholds'], decidedOnChain: true, hardFork: false });
     expect(gov.single).toEqual({ slug: 'drep-voting-thresholds', before: '0.75', after: '0.8' });
+  });
+
+  it('counts one change per parameter in a strip epoch', async () => {
+    await seedLog(
+      [
+        ...MAINNET_LOG,
+        ['dvt_p_p_network_group', 507, '0.67', null],
+        ['dvt_p_p_network_group', 600, '0.7', 'pc600#0'],
+        ['min_fee_a', 600, '"45"', 'pc600#0'],
+      ],
+      670,
+    );
+    const o = await loadOverview(env.DB, mainnet, nowIn(670));
+    const p = o.strip.find((x) => x.epoch === 600)!;
+    expect(p.slugs.sort()).toEqual(['drep-voting-thresholds', 'tx-fee-per-byte']);
+    expect(p.changes).toBe(2);
+    expect(p.single).toBeNull();
+  });
+
+  it('places an open execution units proposal on both sub-fields', async () => {
+    await seedLog(MAINNET_LOG, 670);
+    await seedProposal('exu#0', 'active', { maxTxExecutionUnits: { steps: 10000000000, memory: 16500000 } });
+    const o = await loadOverview(env.DB, mainnet, nowIn(670));
+    expect(o.rows.find((r) => r.entry.slug === 'max-tx-execution-units')!.open).toEqual([
+      { id: 'exu#0', title: 'Proposal exu#0', status: 'active', values: { max_tx_ex_mem: 16500000, max_tx_ex_steps: 10000000000 } },
+    ]);
   });
 
   it('never returns a cost model value', async () => {
@@ -215,6 +241,16 @@ describe('loadParamPage', () => {
       { epoch: 670, value: (44 * 300 + 155000) / 1e6 },
     ]);
     expect(p.latestTotals).toBeNull();
+    const fixed = (await loadParamPage(env.DB, mainnet, 'tx-fee-fixed', nowIn(674)))!;
+    expect(fixed.seriesMetric).toBe('feeSimpleTransfer');
+    expect(fixed.series).toEqual(p.series);
+  });
+
+  it('leaves a retired parameter\'s own value out of inForce', async () => {
+    await seedLog(MAINNET_LOG, 670);
+    const p = (await loadParamPage(env.DB, mainnet, 'min-utxo-value', nowIn(674)))!;
+    expect(p.inForce).not.toHaveProperty('min_utxo_value');
+    expect(p.current).toEqual({ values: { min_utxo_value: '1000000' }, retiredSince: 'Alonzo' });
   });
 
   it('builds the yearly return series of monetary expansion from the epoch totals', async () => {
