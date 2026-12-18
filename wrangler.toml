@@ -67,6 +67,11 @@ PINATA_GOV_GROUP_ID = "d07e6e80-916c-4c2b-bf9d-9663d91fc485"
 # contact address (LEGAL_CONTACT_EMAIL). Preprod inherits both unchanged.
 CONTACT_FROM_EMAIL = "noreply@send.dreptalk.com"
 
+# Public site key of the contact form's Turnstile widget (covers dreptalk.com
+# and its subdomains, so preprod inherits it). The matching secret is
+# TURNSTILE_SECRET_KEY, set as a secret on both app workers.
+TURNSTILE_SITE_KEY = "0x4AAAAAAG14DbTXfWOp3m7z"
+
 # CIP-179 surveys. TESSERA_BACKEND_URL is the feature switch: the app checks
 # only its presence (without it the surveys category does not exist and
 # /c/surveys/ is a 404), gov-sync is the one caller of the URL. The client
