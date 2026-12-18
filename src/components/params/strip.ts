@@ -3,7 +3,7 @@
 // band, so it does not drown out the other changes.
 import type { StripPoint } from '@/lib/params/data.js';
 import { archiveBySlug } from '@/lib/params/archive.js';
-import { fieldText, plainName } from '@/lib/params/display.js';
+import { fieldText, type PlainNames, plainName } from '@/lib/params/display.js';
 
 export interface StripBand {
   kind: 'band';
@@ -26,29 +26,29 @@ function valueLabel(slug: string, value: string | null): string {
   return entry && entry.koiosFields.length === 1 ? fieldText(entry.koiosFields[0], value) : value;
 }
 
-function bandLabel(slug: string, before: string | null, after: string | null): string {
+function bandLabel(slug: string, before: string | null, after: string | null, names: PlainNames): string {
   const entry = archiveBySlug(slug);
-  return `${entry ? plainName(entry) : slug} ${valueLabel(slug, before)} to ${valueLabel(slug, after)}`;
+  return `${entry ? plainName(entry, names) : slug} ${valueLabel(slug, before)} to ${valueLabel(slug, after)}`;
 }
 
-function bandOf(run: StripPoint[]): StripBand {
+function bandOf(run: StripPoint[], names: PlainNames): StripBand {
   const first = run[0];
   const last = run[run.length - 1];
   const slug = first.single?.slug ?? '';
   const before = first.single?.before ?? null;
   const after = last.single?.after ?? null;
-  return { kind: 'band', from: first.epoch, to: last.epoch, label: bandLabel(slug, before, after), steps: run.length, slug, before, after, points: run };
+  return { kind: 'band', from: first.epoch, to: last.epoch, label: bandLabel(slug, before, after, names), steps: run.length, slug, before, after, points: run };
 }
 
 /**
  * Adjacent strip points that each change only the same single parameter fold
  * into one band once the run is at least minRun long. Every other point stays.
  */
-export function foldStrip(strip: readonly StripPoint[], minRun = 5): StripItem[] {
+export function foldStrip(strip: readonly StripPoint[], names: PlainNames, minRun = 5): StripItem[] {
   const out: StripItem[] = [];
   let run: StripPoint[] = [];
   const flush = () => {
-    if (run.length >= minRun) out.push(bandOf(run));
+    if (run.length >= minRun) out.push(bandOf(run, names));
     else for (const point of run) out.push({ kind: 'point', point });
     run = [];
   };
@@ -72,7 +72,7 @@ export function foldStrip(strip: readonly StripPoint[], minRun = 5): StripItem[]
  * shares its epoch with another change), so runs years apart keep their own.
  * Steps count every strip point in the range that changes the parameter.
  */
-export function bandLabels(items: readonly StripItem[]): { from: number; to: number; label: string; steps: number }[] {
+export function bandLabels(items: readonly StripItem[], names: PlainNames): { from: number; to: number; label: string; steps: number }[] {
   const points = items.flatMap((i) => (i.kind === 'band' ? i.points : [i.point]));
   const groups: { from: number; to: number; slug: string; before: string | null; after: string | null }[] = [];
   let open: (typeof groups)[number] | null = null;
@@ -94,7 +94,7 @@ export function bandLabels(items: readonly StripItem[]): { from: number; to: num
   return groups.map((g) => ({
     from: g.from,
     to: g.to,
-    label: bandLabel(g.slug, g.before, g.after),
+    label: bandLabel(g.slug, g.before, g.after, names),
     steps: points.filter((p) => p.epoch >= g.from && p.epoch <= g.to && p.slugs.includes(g.slug)).length,
   }));
 }

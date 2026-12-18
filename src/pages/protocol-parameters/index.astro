@@ -4,6 +4,7 @@ export const prerender = false;
 // Overview of every Cardano protocol parameter: today's value, what it means
 // for you, the constitution's limits and the last change, with every change
 // on one timeline. D1 only, from the parameter change log.
+import { getCollection } from 'astro:content';
 import Layout from '@/layouts/Layout.astro';
 import Breadcrumbs from '@/components/Breadcrumbs.astro';
 import JsonLd from '@/components/JsonLd.astro';
@@ -23,6 +24,8 @@ const DESCRIPTION =
   "Every Cardano protocol parameter with today's value, what it means for you, the limits the constitution allows and its full change history.";
 
 const cfg = currentNetwork();
+// Plain names by slug from the parameter explanations.
+const names = Object.fromEntries((await getCollection('parameters')).map((e) => [e.id, e.data.plainName]));
 const db = requestDb();
 const now = Date.now();
 const overview = db ? await loadOverview(db, cfg, now) : null;
@@ -91,14 +94,14 @@ const jump = [...byGroup.filter((g) => g.rows.length > 0), ...(retired.length > 
         )}
 
         {overview.firstEpoch !== null && overview.strip.length > 0 && (
-          <HistoryStrip strip={overview.strip} firstEpoch={overview.firstEpoch} endEpoch={endEpoch} cfg={cfg} />
+          <HistoryStrip strip={overview.strip} firstEpoch={overview.firstEpoch} endEpoch={endEpoch} cfg={cfg} names={names} />
         )}
 
         <RoleChips client:load target="#pp-tables" />
 
         <div id="pp-tables">
           {byGroup.map((g) => (
-            <ParamTable id={g.id} title={g.title} rows={g.rows} cfg={cfg}>
+            <ParamTable id={g.id} title={g.title} rows={g.rows} cfg={cfg} names={names}>
               {g.group === 'Network' && (
                 <p class="pp-note">
                   maxValueSize and maxCollateralInputs sit in the technical and security annex of the constitution, but
@@ -107,7 +110,7 @@ const jump = [...byGroup.filter((g) => g.rows.length > 0), ...(retired.length > 
               )}
             </ParamTable>
           ))}
-          <ParamTable id="retired" title="Retired" rows={retired} cfg={cfg}>
+          <ParamTable id="retired" title="Retired" rows={retired} cfg={cfg} names={names}>
             <p class="pp-note">Parameters that a hard fork removed. Their last value and full history stay here.</p>
           </ParamTable>
         </div>

@@ -5,7 +5,7 @@
 import MiniRail from './MiniRail.astro';
 import { epochStartUnix, type NetworkConfig } from '@/lib/config/network.js';
 import type { OverviewRow } from '@/lib/params/data.js';
-import { forYouText, isComposite, plainName, railModel, shortValueText } from '@/lib/params/display.js';
+import { forYouText, isComposite, type PlainNames, plainName, railModel, shortValueText } from '@/lib/params/display.js';
 import { govActionHref } from '@/lib/review/links.js';
 
 interface Props {
@@ -13,9 +13,10 @@ interface Props {
   title: string;
   rows: OverviewRow[];
   cfg: NetworkConfig;
+  names: PlainNames;
 }
 
-const { id, title, rows, cfg } = Astro.props;
+const { id, title, rows, cfg, names } = Astro.props;
 const yearOf = (epoch: number) => new Date(epochStartUnix(epoch, cfg) * 1000).getUTCFullYear();
 const pageHref = (slug: string) => `/protocol-parameters/${slug}/`;
 ---
@@ -48,7 +49,7 @@ const pageHref = (slug: string) => `/protocol-parameters/${slug}/`;
                 <a href={pageHref(entry.slug)}>
                   <code>{entry.ledgerKey}</code>
                 </a>
-                <span class="ptable__plain">{plainName(entry)}</span>
+                <span class="ptable__plain">{plainName(entry, names)}</span>
                 {row.open.map((p) => (
                   <a class="ptable__open" href={govActionHref(p.id)} title={`${p.title || 'Proposal'} (${p.status})`}>
                     proposal open<span class="sr-only">: {p.title || p.id}</span>

@@ -48,11 +48,10 @@ const VALUES: Record<string, string> = {
 for (const e of ARCHIVE) for (const f of e.koiosFields) if (f.startsWith('dvt_') || f.startsWith('pvt_')) VALUES[f] = '0.67';
 
 describe('plainName', () => {
-  it('uses the registry label and a fallback for the keys outside it', () => {
-    expect(plainName(entry('drep-deposit'))).toBe('DRep deposit');
-    expect(plainName(entry('decentralisation-param'))).toBe('Decentralisation');
-    expect(plainName(entry('min-utxo-value'))).toBe('Minimum UTxO value');
-    expect(plainName(entry('protocol-version'))).toBe('Protocol version');
+  it('reads the name by slug and falls back to the ledger key', () => {
+    const names = { 'drep-deposit': 'Deposit to register as a DRep' };
+    expect(plainName(entry('drep-deposit'), names)).toBe('Deposit to register as a DRep');
+    expect(plainName(entry('protocol-version'), names)).toBe('protocolVersion');
   });
 });
 

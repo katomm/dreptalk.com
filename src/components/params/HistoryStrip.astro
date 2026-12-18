@@ -7,6 +7,7 @@
 // story as text.
 import { epochFromUnix, epochStartUnix, type NetworkConfig } from '@/lib/config/network.js';
 import type { StripPoint } from '@/lib/params/data.js';
+import type { PlainNames } from '@/lib/params/display.js';
 import { bandLabels, foldStrip, placeLabels } from './strip.js';
 
 interface Props {
@@ -14,9 +15,10 @@ interface Props {
   firstEpoch: number;
   endEpoch: number;
   cfg: NetworkConfig;
+  names: PlainNames;
 }
 
-const { strip, firstEpoch, endEpoch, cfg } = Astro.props;
+const { strip, firstEpoch, endEpoch, cfg, names } = Astro.props;
 
 const W = 1000;
 const PAD = 12;
@@ -26,12 +28,12 @@ const span = Math.max(1, endEpoch - firstEpoch);
 const x = (epoch: number) => PAD + ((epoch - firstEpoch) / span) * (W - 2 * PAD);
 const yearOf = (epoch: number) => new Date(epochStartUnix(epoch, cfg) * 1000).getUTCFullYear();
 
-const items = foldStrip(strip);
+const items = foldStrip(strip, names);
 // Bands of one parameter split by a shared epoch share one label. Labels
 // above the axis on two rows, one that fits nowhere is left out (its band
 // keeps the text in its tooltip).
 const labels = placeLabels(
-  bandLabels(items).map((l) => ({ x: x(l.from), text: `${l.label}, ${l.steps} steps`, anchor: 'start' as const })),
+  bandLabels(items, names).map((l) => ({ x: x(l.from), text: `${l.label}, ${l.steps} steps`, anchor: 'start' as const })),
   W,
   { pad: PAD },
 );

@@ -3,23 +3,19 @@
 // numeric limits as positions on a small rail. Values come in as the
 // normalised decimal strings of the param_changes log (Koios epoch_params
 // units: lovelace, bytes, epochs, ratios as decimals).
-import { PARAM_REGISTRY } from '../governance/onchain.js';
 import { formatRationalDecimal, formatRationalPercent, parseDecimal, type Rational, rationalToNumber } from '../format/rational.js';
 import type { ArchiveEntry } from './archive.js';
 import { GUARDRAILS, effectiveLimits } from './guardrails.js';
 
-// Plain names of the archive entries that PARAM_REGISTRY does not hold.
-const FALLBACK_NAMES: Readonly<Record<string, string>> = {
-  minUTxOValue: 'Minimum UTxO value',
-  decentralisationParam: 'Decentralisation',
-  protocolVersion: 'Protocol version',
-};
+/** Plain names by archive slug, from the parameters content collection. */
+export type PlainNames = Readonly<Record<string, string>>;
 
-/** The parameter's plain name, shown under its ledger name. */
-export function plainName(entry: Pick<ArchiveEntry, 'ledgerKey'>): string {
-  const key = entry.ledgerKey;
-  if (Object.hasOwn(FALLBACK_NAMES, key)) return FALLBACK_NAMES[key];
-  return Object.hasOwn(PARAM_REGISTRY, key) ? PARAM_REGISTRY[key].label : key;
+/**
+ * The parameter's plain name, shown under its ledger name. The content test
+ * guarantees a file per slug, the ledger key only stands in for a missing one.
+ */
+export function plainName(entry: Pick<ArchiveEntry, 'slug' | 'ledgerKey'>, names: PlainNames): string {
+  return Object.hasOwn(names, entry.slug) ? names[entry.slug] : entry.ledgerKey;
 }
 
 type Unit = 'ada' | 'lovelacePerByte' | 'lovelace' | 'percent' | 'wholePercent' | 'bytes' | 'epochs' | 'decimal' | 'count';
