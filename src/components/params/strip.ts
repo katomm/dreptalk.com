@@ -67,22 +67,78 @@ export function foldStrip(strip: readonly StripPoint[], minRun = 5): StripItem[]
 }
 
 /**
- * One label per run of bands of the same parameter, so bands split by a
- * point in between (another parameter or a hard fork in the same epoch)
- * share one label from the first band's before to the last band's after.
+ * One label per run of bands of the same parameter. Two bands share a label
+ * only when every point between them changes that parameter too (a step that
+ * shares its epoch with another change), so runs years apart keep their own.
+ * Steps count every strip point in the range that changes the parameter.
  */
 export function bandLabels(items: readonly StripItem[]): { from: number; to: number; label: string; steps: number }[] {
-  const out: { from: number; to: number; label: string; steps: number; slug: string; before: string | null }[] = [];
+  const points = items.flatMap((i) => (i.kind === 'band' ? i.points : [i.point]));
+  const groups: { from: number; to: number; slug: string; before: string | null; after: string | null }[] = [];
+  let open: (typeof groups)[number] | null = null;
+  let gapOk = true;
   for (const item of items) {
-    if (item.kind !== 'band') continue;
-    const last = out[out.length - 1];
-    if (last && last.slug === item.slug) {
-      last.to = item.to;
-      last.steps += item.steps;
-      last.label = bandLabel(item.slug, last.before, item.after);
-    } else {
-      out.push({ from: item.from, to: item.to, label: item.label, steps: item.steps, slug: item.slug, before: item.before });
+    if (item.kind === 'point') {
+      if (open && !item.point.slugs.includes(open.slug)) gapOk = false;
+      continue;
     }
+    if (open && open.slug === item.slug && gapOk) {
+      open.to = item.to;
+      open.after = item.after;
+    } else {
+      open = { from: item.from, to: item.to, slug: item.slug, before: item.before, after: item.after };
+      groups.push(open);
+    }
+    gapOk = true;
   }
-  return out.map(({ from, to, label, steps }) => ({ from, to, label, steps }));
+  return groups.map((g) => ({
+    from: g.from,
+    to: g.to,
+    label: bandLabel(g.slug, g.before, g.after),
+    steps: points.filter((p) => p.epoch >= g.from && p.epoch <= g.to && p.slugs.includes(g.slug)).length,
+  }));
+}
+
+export interface PlacedLabel {
+  x: number;
+  text: string;
+  anchor: 'start' | 'middle' | 'end';
+  row: number;
+}
+
+/**
+ * Places labels on up to `rows` rows of a strip `width` wide without
+ * overlap: a label that would cross the left or right edge is anchored at
+ * that side, and one that fits in no row is left out. Widths are estimated
+ * from the character count (charWidth per character).
+ */
+export function placeLabels(
+  labels: readonly { x: number; text: string; anchor: 'start' | 'middle' }[],
+  width: number,
+  opts: { pad?: number; rows?: number; charWidth?: number; gap?: number } = {},
+): PlacedLabel[] {
+  const { pad = 0, rows = 2, charWidth = 6.2, gap = 8 } = opts;
+  const rightOf = Array.from({ length: rows }, () => Number.NEGATIVE_INFINITY);
+  const out: PlacedLabel[] = [];
+  for (const l of [...labels].sort((a, b) => a.x - b.x)) {
+    const w = l.text.length * charWidth;
+    let anchor: PlacedLabel['anchor'] = l.anchor;
+    let x = Math.max(pad, Math.min(width - pad, l.x));
+    let left = anchor === 'middle' ? x - w / 2 : x;
+    if (left < pad) {
+      anchor = 'start';
+      x = pad;
+      left = pad;
+    }
+    if (left + w > width - pad) {
+      anchor = 'end';
+      x = width - pad;
+      left = x - w;
+    }
+    const row = rightOf.findIndex((r) => left >= r + gap);
+    if (row === -1) continue;
+    rightOf[row] = left + w;
+    out.push({ x, text: l.text, anchor, row });
+  }
+  return out;
 }

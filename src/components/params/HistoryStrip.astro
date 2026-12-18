@@ -7,7 +7,7 @@
 // story as text.
 import { epochFromUnix, epochStartUnix, type NetworkConfig } from '@/lib/config/network.js';
 import type { StripPoint } from '@/lib/params/data.js';
-import { bandLabels, foldStrip } from './strip.js';
+import { bandLabels, foldStrip, placeLabels } from './strip.js';
 
 interface Props {
   strip: StripPoint[];
@@ -20,32 +20,34 @@ const { strip, firstEpoch, endEpoch, cfg } = Astro.props;
 
 const W = 1000;
 const PAD = 12;
-const AXIS_Y = 34;
+const AXIS_Y = 40;
+const H = 98;
 const span = Math.max(1, endEpoch - firstEpoch);
 const x = (epoch: number) => PAD + ((epoch - firstEpoch) / span) * (W - 2 * PAD);
 const yearOf = (epoch: number) => new Date(epochStartUnix(epoch, cfg) * 1000).getUTCFullYear();
 
 const items = foldStrip(strip);
-// Bands of one parameter split by another change share one label.
-const labels = bandLabels(items);
+// Bands of one parameter split by a shared epoch share one label. Labels
+// above the axis on two rows, one that fits nowhere is left out (its band
+// keeps the text in its tooltip).
+const labels = placeLabels(
+  bandLabels(items).map((l) => ({ x: x(l.from), text: `${l.label}, ${l.steps} steps`, anchor: 'start' as const })),
+  W,
+  { pad: PAD },
+);
 const radius = (changes: number) => Math.min(11, 3 + Math.sqrt(changes) * 1.6);
 const tone = (p: StripPoint) => (p.hardFork ? 'hf' : p.decidedOnChain ? 'gov' : 'other');
 const describe = (p: StripPoint) =>
   `Epoch ${p.epoch}, ${p.eraName}: ${p.changes} ${p.changes === 1 ? 'parameter' : 'parameters'} changed${p.hardFork ? ', hard fork' : ''}`;
 
-// Hard fork names under the axis, on two rows so close neighbours do not
-// overlap. A name too close to the previous one in its row is left out (its
-// dot keeps the name in its tooltip).
-const MIN_LABEL_GAP = 60;
-const hardForks: { x: number; name: string; row: number }[] = [];
-const lastInRow = [-Infinity, -Infinity];
-for (const p of strip.filter((q) => q.hardFork)) {
-  const at = x(p.epoch);
-  const row = at - lastInRow[0] >= MIN_LABEL_GAP ? 0 : at - lastInRow[1] >= MIN_LABEL_GAP ? 1 : -1;
-  if (row === -1) continue;
-  lastInRow[row] = at;
-  hardForks.push({ x: at, name: p.eraName, row });
-}
+// Hard fork names under the axis on two rows. A name that fits in neither
+// row is left out: its dot keeps it in the tooltip and the era list below
+// names every era.
+const hardForks = placeLabels(
+  strip.filter((p) => p.hardFork).map((p) => ({ x: x(p.epoch), text: p.eraName, anchor: 'middle' as const })),
+  W,
+  { pad: PAD },
+);
 
 // A tick at the start of each calendar year inside the range.
 const firstYear = yearOf(firstEpoch);
@@ -69,7 +71,7 @@ const total = strip.reduce((n, p) => n + p.changes, 0);
 <figure class="hstrip">
   <figcaption class="hstrip__caption">Every change since {firstYear}</figcaption>
   <div class="hstrip__scroll">
-  <svg class="hstrip__svg" viewBox={`0 0 ${W} 92`} role="img" aria-label={`Timeline of ${total} protocol parameter changes since ${firstYear}`}>
+  <svg class="hstrip__svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Timeline of ${total} protocol parameter changes since ${firstYear}`}>
     <rect x={PAD} y={AXIS_Y - 2} width={W - 2 * PAD} height="4" rx="2" class="hstrip__axis" />
     {items.map((item) =>
       item.kind === 'band' ? (
@@ -84,13 +86,13 @@ const total = strip.reduce((n, p) => n + p.changes, 0);
       ),
     )}
     {labels.map((l) => (
-      <text x={x(l.from)} y={AXIS_Y - 12} class="hstrip__label">{`${l.label}, ${l.steps} steps`}</text>
+      <text x={l.x} y={AXIS_Y - 12 - l.row * 13} text-anchor={l.anchor} class="hstrip__label">{l.text}</text>
     ))}
     {hardForks.map((h) => (
-      <text x={h.x} y={AXIS_Y + 24 + h.row * 13} text-anchor="middle" class="hstrip__label hstrip__label--hf">{h.name}</text>
+      <text x={h.x} y={AXIS_Y + 24 + h.row * 13} text-anchor={h.anchor} class="hstrip__label hstrip__label--hf">{h.text}</text>
     ))}
     {years.map((t) => (
-      <text x={t.x} y="88" text-anchor={t.x < PAD + 20 ? 'start' : 'middle'} class="hstrip__year">{t.year}</text>
+      <text x={t.x} y={H - 2} text-anchor={t.x < PAD + 20 ? 'start' : t.x > W - PAD - 20 ? 'end' : 'middle'} class="hstrip__year">{t.year}</text>
     ))}
   </svg>
   </div>

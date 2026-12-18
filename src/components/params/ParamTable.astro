@@ -38,7 +38,8 @@ const pageHref = (slug: string) => `/protocol-parameters/${slug}/`;
       <tbody>
         {rows.map((row) => {
           const { entry, current } = row;
-          const value = shortValueText(entry, current.values);
+          // No logged row at all reads "no value logged", composites included.
+          const value = row.first ? shortValueText(entry, current.values) : null;
           const forYou = forYouText(entry, current.values);
           const rail = railModel(entry, current.values);
           return (
@@ -50,7 +51,7 @@ const pageHref = (slug: string) => `/protocol-parameters/${slug}/`;
                 <span class="ptable__plain">{plainName(entry)}</span>
                 {row.open.map((p) => (
                   <a class="ptable__open" href={govActionHref(p.id)} title={`${p.title || 'Proposal'} (${p.status})`}>
-                    proposal open
+                    proposal open<span class="sr-only">: {p.title || p.id}</span>
                   </a>
                 ))}
               </th>
@@ -58,7 +59,7 @@ const pageHref = (slug: string) => `/protocol-parameters/${slug}/`;
                 {value ?? <span class="ptable__muted">no value logged</span>}
                 {current.retiredSince && <span class="ptable__sub">retired since {current.retiredSince}</span>}
               </td>
-              <td class="ptable__foryou" data-label="For you">{forYou}</td>
+              <td class="ptable__foryou" data-label={forYou ? 'For you' : undefined}>{forYou}</td>
               <td class="ptable__range" data-label="Allowed range">
                 {current.retiredSince ? (
                   <span class="ptable__muted">retired</span>
@@ -71,7 +72,14 @@ const pageHref = (slug: string) => `/protocol-parameters/${slug}/`;
                 )}
               </td>
               <td class="ptable__last" data-label="Last change">
-                {row.lastChange ? (
+                {row.retirement ? (
+                  <>
+                    retired in {row.retirement.era}
+                    <span class="ptable__sub">
+                      epoch {row.retirement.epoch}, {yearOf(row.retirement.epoch)}
+                    </span>
+                  </>
+                ) : row.lastChange ? (
                   <>
                     {row.lastChange.eraName}
                     <span class="ptable__sub">
@@ -196,6 +204,10 @@ const pageHref = (slug: string) => `/protocol-parameters/${slug}/`;
       border: 0;
       padding: 0.15rem 0;
       white-space: normal;
+    }
+    /* A cell without a label (no "for you" sentence) is left out on phones. */
+    .ptable__table tbody td:not([data-label]) {
+      display: none;
     }
     .ptable__table tbody td::before {
       content: attr(data-label);

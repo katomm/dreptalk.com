@@ -75,6 +75,8 @@ describe('values', () => {
     expect(shortValueText(entry('cost-models'), VALUES)).toBe('one table per Plutus version');
     expect(valueText(entry('max-tx-execution-units'), VALUES)).toBe('16,500,000 memory units and 10,000,000,000 steps');
     expect(valueText(entry('protocol-version'), VALUES)).toBe('10.0');
+    expect(shortValueText(entry('max-tx-execution-units'), {})).toBeNull();
+    expect(shortValueText(entry('drep-voting-thresholds'), {})).toBeNull();
   });
 
   it('fills every for you sentence with no placeholder left', () => {

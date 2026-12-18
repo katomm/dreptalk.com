@@ -3,8 +3,10 @@ import type { Role } from '@/lib/params/archive.js';
 
 // Role filter above the protocol parameter tables. The rows are rendered on
 // the server with a data-roles list, so without JavaScript every row shows.
-// A chip hides the rows without its role, and any [data-role-group] section
-// left without a visible row.
+// A chip hides the rows without its role, any [data-role-group] section
+// left without a visible row, and anywhere in the page the [data-jump]
+// elements that point at such a section by its id. The chips stay hidden until
+// the island has hydrated, so they never show without working.
 
 const CHIPS: readonly { role: Role | null; label: string }[] = [
   { role: null, label: 'All' },
@@ -25,11 +27,16 @@ function applyFilter(host: Element, role: Role | null) {
   }
   for (const group of host.querySelectorAll<HTMLElement>('[data-role-group]')) {
     group.hidden = role !== null && !group.querySelector('[data-roles]:not([hidden])');
+    if (!group.id) continue;
+    for (const link of document.querySelectorAll<HTMLElement>(`[data-jump="${group.id}"]`)) link.hidden = group.hidden;
   }
 }
 
 export default function RoleChips({ target }: Props) {
   const [role, setRole] = useState<Role | null>(null);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => setHydrated(true), []);
 
   useEffect(() => {
     const host = document.querySelector(target);
@@ -37,7 +44,7 @@ export default function RoleChips({ target }: Props) {
   }, [target, role]);
 
   return (
-    <fieldset className="role-chips">
+    <fieldset className="role-chips" hidden={!hydrated}>
       <legend className="sr-only">Show the parameters that matter to you</legend>
       {CHIPS.map((c) => (
         <button key={c.label} type="button" className="role-chip" aria-pressed={role === c.role} onClick={() => setRole(c.role)}>

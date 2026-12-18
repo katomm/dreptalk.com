@@ -134,9 +134,14 @@ export function valueText(entry: ArchiveEntry, values: Readonly<Record<string, s
   return one === undefined ? null : fieldText(a, one);
 }
 
-/** The value as the overview table shows it: composites as a short summary. */
+/**
+ * The value as the overview table shows it: composites as a short summary,
+ * null when none of the entry's fields has a value. Cost models never carry
+ * a value here, so their summary is shown whenever the caller has a logged row.
+ */
 export function shortValueText(entry: ArchiveEntry, values: Readonly<Record<string, string>>): string | null {
   if (entry.ledgerKey === 'costModels') return 'one table per Plutus version';
+  if (!entry.koiosFields.some((f) => Object.hasOwn(values, f))) return null;
   if (EXEC_UNITS.has(entry.ledgerKey)) return 'memory and steps';
   if (entry.ledgerKey === 'executionUnitPrices') return 'memory and step prices';
   return valueText(entry, values);

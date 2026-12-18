@@ -14,12 +14,16 @@ function mountTable() {
         <tr data-roles="spo" id="pool"></tr>
       </tbody></table>
     </section>
-    <section data-role-group>
+    <section data-role-group id="governance">
       <table><tbody>
         <tr data-roles="drep" id="drep"></tr>
       </tbody></table>
     </section>`;
   document.body.appendChild(host);
+  const jump = document.createElement('li');
+  jump.dataset.jump = 'governance';
+  jump.id = 'jump-governance';
+  document.body.appendChild(jump);
   return host;
 }
 
@@ -48,6 +52,8 @@ describe('RoleChips', () => {
     // A group with no row left is hidden as a whole.
     const groups = host.querySelectorAll<HTMLElement>('[data-role-group]');
     expect([...groups].map((g) => g.hidden)).toEqual([false, true]);
+    // The jump link to the hidden group goes too.
+    expect(hidden('jump-governance')).toBe(true);
 
     fireEvent.click(screen.getByRole('button', { name: 'I hold ada' }));
     expect(['fee', 'pool', 'drep'].map(hidden)).toEqual([false, true, true]);
@@ -55,6 +61,15 @@ describe('RoleChips', () => {
     fireEvent.click(screen.getByRole('button', { name: 'All' }));
     expect(['fee', 'pool', 'drep'].map(hidden)).toEqual([false, false, false]);
     expect([...groups].map((g) => g.hidden)).toEqual([false, false]);
+    expect(hidden('jump-governance')).toBe(false);
+  });
+
+  it('shows the chips once hydrated, never in the server HTML', async () => {
+    const { renderToString } = await import('react-dom/server');
+    expect(renderToString(<RoleChips target="#tables" />)).toMatch(/<fieldset[^>]*hidden/);
+    mountTable();
+    const { container } = render(<RoleChips target="#tables" />);
+    expect((container.querySelector('fieldset') as HTMLFieldSetElement).hidden).toBe(false);
   });
 
   it('offers the five chips', () => {

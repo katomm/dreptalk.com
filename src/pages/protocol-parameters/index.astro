@@ -56,7 +56,8 @@ const ld =
         name: 'Cardano protocol parameters',
         description: DESCRIPTION,
         url: new URL('/protocol-parameters/', Astro.url.origin).href,
-        temporalCoverage: `${dateOf(overview.firstEpoch)}/${new Date(now).toISOString().slice(0, 10)}`,
+        // Up to the epoch the log has reached, not today, when the log is behind.
+        temporalCoverage: `${dateOf(overview.firstEpoch)}/${dateOf(overview.freshness.asOfEpoch ?? overview.freshness.currentEpoch)}`,
         isAccessibleForFree: true,
         creator: { '@type': 'Organization', name: 'DRepTalk', url: new URL('/', Astro.url.origin).href },
       }
@@ -121,7 +122,7 @@ const jump = [...byGroup.filter((g) => g.rows.length > 0), ...(retired.length > 
       <p class="pp-rail__title">On this page</p>
       <ul>
         {jump.map((g) => (
-          <li>
+          <li data-jump={g.id}>
             <a href={`#${g.id}`}>{g.title}</a>
           </li>
         ))}

@@ -36,6 +36,8 @@ export interface OverviewRow {
   /** The first logged value, null when the log has none for the entry. */
   first: { epoch: number; eraName: string } | null;
   lastChange: { epoch: number; eraName: string } | null;
+  /** The hard fork that removed a retired parameter, with its ledger era. Null while it is in use. */
+  retirement: { epoch: number; era: string } | null;
   changeCount: number;
   open: OpenProposal[];
 }
@@ -246,11 +248,13 @@ export async function loadOverview(db: D1Database, cfg: NetworkConfig, now: numb
   const perEntry = ARCHIVE.map((entry) => ({ entry, events: historyEvents(entry, rows, timeline, cfg.network, { warnUnlinked: false }) }));
   const overviewRows = perEntry.map(({ entry, events }): OverviewRow => {
     const last = events.slice(1).filter((e) => !e.retirement).at(-1);
+    const retired = events.find((e) => e.retirement);
     return {
       entry,
       current: currentValue(entry, rows, timeline),
       first: events[0] ? { epoch: events[0].epoch, eraName: events[0].eraName } : null,
       lastChange: last ? { epoch: last.epoch, eraName: last.eraName } : null,
+      retirement: retired ? { epoch: retired.epoch, era: retired.era } : null,
       changeCount: changeCount(events),
       open: open.get(entry.ledgerKey) ?? [],
     };
@@ -260,7 +264,8 @@ export async function loadOverview(db: D1Database, cfg: NetworkConfig, now: numb
   const protocol =
     major === null ? null : { major, minor: latestNumber(rows, 'protocol_minor') ?? 0, name: eraName(major)?.name ?? hardForkLabel(major) };
 
-  const firstEpoch = rows.length === 0 ? null : Math.min(...rows.map((r) => r.epoch));
+  let firstEpoch: number | null = null;
+  for (const r of rows) if (firstEpoch === null || r.epoch < firstEpoch) firstEpoch = r.epoch;
   return { rows: overviewRows, strip: stripOf(perEntry), firstYear: firstYearOf(rows, cfg), firstEpoch, freshness, protocol };
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StripPoint } from '@/lib/params/data.js';
-import { bandLabels, foldStrip } from './strip.js';
+import { bandLabels, foldStrip, placeLabels } from './strip.js';
 
 const D = 'decentralisation-param';
 
@@ -51,8 +51,17 @@ describe('foldStrip', () => {
     expect(folded.map((f) => (f.kind === 'band' ? f.from : f.point.epoch))).toEqual([211, 234, 236, 242, 251, 252, 290]);
   });
 
-  it('labels the split decentralisation bands once, from 1 to 0', () => {
-    expect(bandLabels(foldStrip(mainnetStrip()))).toEqual([{ from: 211, to: 257, label: 'Decentralisation 1 to 0', steps: 37 }]);
+  it('labels bands split by a shared epoch once, counting the shared step, and keeps a run apart after another change', () => {
+    expect(bandLabels(foldStrip(mainnetStrip()))).toEqual([
+      { from: 211, to: 233, label: 'Decentralisation 1 to 0.54', steps: 23 },
+      // 251 also changes the protocol version, its step counts.
+      { from: 242, to: 257, label: 'Decentralisation 0.52 to 0', steps: 15 },
+    ]);
+  });
+
+  it('merges across every shared step when nothing else sits between the bands', () => {
+    const strip = mainnetStrip().filter((p) => p.epoch !== 236);
+    expect(bandLabels(foldStrip(strip))).toEqual([{ from: 211, to: 257, label: 'Decentralisation 1 to 0', steps: 39 }]);
   });
 
   it('labels a whole run from 1 to 0 by its first before and last after', () => {
@@ -78,3 +87,34 @@ describe('foldStrip', () => {
     expect(foldStrip(strip, 4).map((f) => f.kind)).toEqual(['band']);
   });
 });
+
+describe('placeLabels', () => {
+  it('anchors labels at the edges instead of clipping them', () => {
+    const [left, right] = placeLabels(
+      [
+        { x: 2, text: 'Allegra', anchor: 'middle' },
+        { x: 995, text: 'van Rossem', anchor: 'middle' },
+      ],
+      1000,
+      { pad: 12 },
+    );
+    expect(left).toMatchObject({ anchor: 'start', x: 12, row: 0 });
+    expect(right).toMatchObject({ anchor: 'end', x: 988, row: 0 });
+  });
+
+  it('moves a close neighbour to the second row and drops a third', () => {
+    const placed = placeLabels(
+      [
+        { x: 100, text: 'Allegra', anchor: 'middle' },
+        { x: 120, text: 'Mary', anchor: 'middle' },
+        { x: 130, text: 'Alonzo', anchor: 'middle' },
+      ],
+      1000,
+    );
+    expect(placed.map((p) => [p.text, p.row])).toEqual([
+      ['Allegra', 0],
+      ['Mary', 1],
+    ]);
+  });
+});
+

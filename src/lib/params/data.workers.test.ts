@@ -131,6 +131,8 @@ describe('loadOverview', () => {
 
     const minUtxo = o.rows.find((r) => r.entry.slug === 'min-utxo-value')!;
     expect(minUtxo.current).toEqual({ values: { min_utxo_value: '1000000' }, retiredSince: 'Alonzo' });
+    expect(minUtxo.retirement).toEqual({ epoch: 290, era: 'Alonzo' });
+    expect(fee.retirement).toBeNull();
 
     const k = o.rows.find((r) => r.entry.slug === 'stake-pool-target-num')!;
     expect(k.lastChange).toEqual({ epoch: 234, eraName: 'Shelley' });
