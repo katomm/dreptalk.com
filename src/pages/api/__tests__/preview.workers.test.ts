@@ -37,9 +37,15 @@ describe('POST /api/preview, forum bodyMd path', () => {
     const json = (await res.json()) as { html: string };
     expect(json.html).toContain('<h2>Title</h2>');
     expect(json.html).toContain('<em>body</em>');
-    // The forum path never enhanced the stored HTML at preview time (that runs
-    // at display time), and the parts mode must not change that.
-    expect(json.html).not.toContain('target="_blank"');
+  });
+
+  it('links parameter names and chain ids the way a published post shows them', async () => {
+    const res = await call({ bodyMd: 'Raise stakePoolTargetNum, see [docs](https://example.com).' });
+    expect(res.status).toBe(200);
+    const { html } = (await res.json()) as { html: string };
+    expect(html).toContain('data-param="stake-pool-target-num"');
+    expect(html).toContain('href="/protocol-parameters/stake-pool-target-num/"');
+    expect(html).toContain('target="_blank"');
   });
 
   it('renders a Proposal Drafts opening post above the normal forum cap', async () => {

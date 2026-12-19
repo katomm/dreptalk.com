@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "astro dev",
     "dev:link": "wrangler dev -c workers/drep-link/wrangler.toml --var CARDANO_NETWORK:preprod --persist-to .wrangler/state --port 8787",
-    "build": "astro build",
+    "build": "rm -f node_modules/.astro/data-store.json .astro/data-store.json && astro build",
     "preview": "astro build && wrangler dev",
     "check:chunks": "node scripts/check-chunk-cycles.mjs",
     "db:migrate": "echo 'Pick a target network: `npm run db:migrate:preprod` or `npm run db:migrate:mainnet` (never the bare wrangler command, it defaults to mainnet).' && exit 1",

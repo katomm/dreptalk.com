@@ -83,6 +83,9 @@ export default defineConfig({
   }),
   integrations: [react()],
   markdown: {
+    // The content store caches rendered entries keyed on their source file, so a
+    // change to these plugins alone never re-renders them. `npm run build` deletes
+    // the store first, which also covers a build cache that restores node_modules.
     remarkPlugins: [remarkReviewCharts, remarkGlossaryLinks],
   },
   // The registration page moved from /drep (too close to /dreps and the on-chain
