@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { enhanceStoredHtml, renderMarkdown, shiftContentHeadings } from '@/lib/markdown.js';
+import { enhanceStoredHtml, renderMarkdown } from '@/lib/markdown.js';
 import { resolveBodyMentions } from '@/lib/forum/handlers.js';
 import { checkRate } from '@/lib/rate.js';
 import { jsonResponse, runtimeEnv } from '@/lib/api/response';
@@ -66,9 +66,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   // Parts mode, used by the governance submit form's review modal: several
   // short Markdown fields rendered in one round trip, each returned under its
-  // own key. Mentions are not resolved here (a CIP-108 document has none) and
-  // enhanceStoredHtml runs, because the island injects this HTML as is while
-  // the forum applies that pass itself at display time.
+  // own key. Mentions are not resolved here (a CIP-108 document has none).
   const parts = (body as { parts?: unknown } | null)?.parts;
   if (parts !== undefined) {
     if (typeof parts !== 'object' || parts === null || Array.isArray(parts)) {
@@ -112,8 +110,9 @@ export const POST: APIRoute = async ({ request, locals }) => {
   const { mentions } = db
     ? await resolveBodyMentions(db, rawMd)
     : { mentions: new Map<string, never>() };
-  // Same final heading demotion as the published post, so the preview matches.
-  const html = shiftContentHeadings(renderMarkdown(rawMd, { mentions }));
+  // The same display pass as a published post (PostArticle), so the preview
+  // shows parameter and chain id links and the heading demotion as posted.
+  const html = enhanceStoredHtml(renderMarkdown(rawMd, { mentions }));
 
   return jsonResponse({ html });
 };
