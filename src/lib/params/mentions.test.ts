@@ -32,9 +32,20 @@ describe('linkifyParameters', () => {
     expect(linkifyParameters('<p>(costModels).</p>')).toContain('>costModels</a>).');
   });
 
+  it('links an inline code that holds exactly one name, keeping the code', () => {
+    expect(linkifyParameters('<p>Set <code>minPoolCost</code> to 0.</p>')).toBe(
+      `<p>Set ${chip('min-pool-cost', 'Minimum fixed cost of a stake pool', '<code>minPoolCost</code>')} to 0.</p>`,
+    );
+    expect(linkifyParameters('<p><code>minFeeA</code></p>')).toContain('href="/protocol-parameters/tx-fee-per-byte/"');
+  });
+
   it('leaves names inside code, pre, links and headings untouched', () => {
     for (const html of [
-      '<p><code>minPoolCost</code></p>',
+      '<p><code>minPoolCost = 0</code></p>',
+      '<p><code>minPoolMargin</code></p>',
+      '<pre><code>minPoolCost</code></pre>',
+      '<p><a href="https://x.org/"><code>minPoolCost</code></a></p>',
+      '<h2><code>minPoolCost</code></h2>',
       '<pre><code>{"minPoolCost": 1}</code></pre>',
       '<p><a href="https://x.org/">the minPoolCost thread</a></p>',
       '<h1>minPoolCost</h1>',
@@ -60,7 +71,7 @@ describe('linkifyParameters', () => {
   });
 
   it('is idempotent', () => {
-    const once = linkifyParameters('<p>maxTxSize</p>');
+    const once = linkifyParameters('<p>maxTxSize and <code>minPoolCost</code></p>');
     expect(linkifyParameters(once)).toBe(once);
   });
 

@@ -49,6 +49,7 @@ export const PARAM_PLAIN_NAMES: Readonly<Record<string, string>> = {
 };
 
 const SKIP_TAG = /^<(\/?)(?:a|code|pre|h[1-6])\b/i;
+const CODE_NAME = /^<code>([A-Za-z0-9]+)<\/code>$/;
 
 let lookup: { byName: ReadonlyMap<string, ArchiveEntry>; token: RegExp } | null = null;
 
@@ -69,7 +70,12 @@ function paramLookup(): { byName: ReadonlyMap<string, ArchiveEntry>; token: RegE
   // attributes are never matched) or a whole-word, case-sensitive name. Both
   // boundaries exclude letters, digits and underscores, so costModels never
   // matches inside costModelsV2.
-  const token = new RegExp(`<\\/?(?:a|code|pre|h[1-6])\\b[^>]*>|<[^>]*>|(?<![A-Za-z0-9_])(?:${names})(?![A-Za-z0-9_])`, 'g');
+  // An inline <code> holding exactly one name comes first, so it is matched as
+  // one token and linked as a whole (authors often write keys as code).
+  const token = new RegExp(
+    `<code>(?:${names})<\\/code>|<\\/?(?:a|code|pre|h[1-6])\\b[^>]*>|<[^>]*>|(?<![A-Za-z0-9_])(?:${names})(?![A-Za-z0-9_])`,
+    'g',
+  );
   lookup = { byName, token };
   return lookup;
 }
@@ -80,21 +86,30 @@ function paramLookup(): { byName: ReadonlyMap<string, ArchiveEntry>; token: RegE
  * the slug so the client pass in firstMentions.ts can keep only the first link
  * per parameter on the page. The text stays the name the author wrote,
  * the title carries the plain name. Names inside a tag's attributes or inside
- * <a>/<code>/<pre>/<h1> to <h6> are left as they are. Idempotent, since a
+ * <a>/<code>/<pre>/<h1> to <h6> are left as they are, except an inline <code>
+ * that holds exactly one name, which links as a whole. Idempotent, since a
  * second pass sees the names inside the links it made and skips them.
  */
 export function linkifyParameters(html: string): string {
   const { byName, token: pattern } = paramLookup();
   let skipDepth = 0;
   return html.replace(pattern, (token: string): string => {
+    const code = CODE_NAME.exec(token);
+    if (code) {
+      const entry = skipDepth > 0 ? undefined : byName.get(code[1]);
+      return entry ? link(entry, token) : token;
+    }
     if (token.charCodeAt(0) === 60 /* '<' */) {
       const tag = SKIP_TAG.exec(token);
       if (tag) skipDepth = tag[1] ? Math.max(0, skipDepth - 1) : skipDepth + 1;
       return token;
     }
     const entry = skipDepth > 0 ? undefined : byName.get(token);
-    if (!entry) return token;
-    const title = escapeHtml(PARAM_PLAIN_NAMES[entry.slug] ?? entry.ledgerKey);
-    return `<a class="chainid" data-param="${entry.slug}" href="${archivePath(entry.slug)}" rel="noopener" title="${title}">${token}</a>`;
+    return entry ? link(entry, token) : token;
   });
+}
+
+function link(entry: ArchiveEntry, inner: string): string {
+  const title = escapeHtml(PARAM_PLAIN_NAMES[entry.slug] ?? entry.ledgerKey);
+  return `<a class="chainid" data-param="${entry.slug}" href="${archivePath(entry.slug)}" rel="noopener" title="${title}">${inner}</a>`;
 }
