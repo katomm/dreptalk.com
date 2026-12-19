@@ -13,6 +13,7 @@ import FreshnessNote from './FreshnessNote.astro';
 import Timeline from './Timeline.astro';
 import { BINDING_LABELS, entryCorridors, SUB_FIELD_LABELS, uniqueRules } from './corridor.js';
 import { isoDate } from '@/lib/format/date.js';
+import { paramCardPath, paramCardVersion } from '@/lib/og/paramCard.js';
 import { fieldText, shortValueText, valueText } from '@/lib/params/display.js';
 import { GUARDRAILS, type Guardrail } from '@/lib/params/guardrails.js';
 import { govActionHref } from '@/lib/review/links.js';
@@ -34,6 +35,8 @@ const slug = entry.slug;
 const ready = page !== null && page.freshness.asOfEpoch !== null;
 
 const d = content.data;
+// The share card is versioned by its content, so a changed value gives a new image URL.
+const ogImage = ready && page ? paramCardPath(slug, paramCardVersion(page, d.plainName)) : undefined;
 const origin = Astro.site?.origin ?? Astro.url.origin;
 const pageUrl = new URL(`/protocol-parameters/${slug}/`, origin).href;
 
@@ -113,7 +116,7 @@ const jump = [
 ];
 ---
 
-<Layout title={`${entry.ledgerKey}: Cardano ${d.plainName} - DRepTalk`} description={d.description} wide>
+<Layout title={`${entry.ledgerKey}: Cardano ${d.plainName} - DRepTalk`} description={d.description} ogImage={ogImage} wide>
   <JsonLd data={ld} />
   <Breadcrumbs items={[{ label: 'Protocol parameters', href: '/protocol-parameters/' }, { label: entry.ledgerKey }]} />
   <PageRail narrow="hidden" sticky>

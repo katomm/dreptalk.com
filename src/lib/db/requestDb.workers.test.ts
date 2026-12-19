@@ -54,6 +54,9 @@ describe('mayReadFromReplica', () => {
     expect(mayReadFromReplica(new Request('https://dreptalk.com/api/drep/multisig/abc'))).toBe(false);
     expect(mayReadFromReplica(new Request('https://dreptalk.com/api/drep/multisig'))).toBe(false);
     expect(mayReadFromReplica(new Request('https://dreptalk.com/api/gov-action/status?tx=1'))).toBe(false);
+    expect(mayReadFromReplica(new Request('https://dreptalk.com/api/protocol-parameters/cards.json'))).toBe(false);
+    expect(mayReadFromReplica(new Request('https://dreptalk.com/og/protocol-parameters.png?v=a'))).toBe(false);
+    expect(mayReadFromReplica(new Request('https://dreptalk.com/og/protocol-parameters/tx-fee-fixed.png?v=a'))).toBe(false);
   });
 });
 

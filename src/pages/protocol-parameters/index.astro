@@ -19,6 +19,7 @@ import { requestDb } from '@/lib/db/requestDb.js';
 import { cacheControlForSynced } from '@/lib/forum/view.js';
 import type { ArchiveGroup } from '@/lib/params/archive.js';
 import { loadOverview, type OverviewRow } from '@/lib/params/data.js';
+import { paramCardPath, paramsIndexCardVersion } from '@/lib/og/paramCard.js';
 
 const DESCRIPTION =
   "Every Cardano protocol parameter with today's value, what it means for you, the limits the constitution allows and its full change history.";
@@ -31,6 +32,7 @@ const now = Date.now();
 const overview = db ? await loadOverview(db, cfg, now) : null;
 const ready = overview !== null && overview.freshness.asOfEpoch !== null && overview.rows.length > 0;
 Astro.response.headers.set('Cache-Control', ready ? cacheControlForSynced(Astro.locals.user) : 'no-store');
+const ogImage = ready && overview ? paramCardPath(null, paramsIndexCardVersion(overview)) : undefined;
 
 const GROUPS: readonly { group: Exclude<ArchiveGroup, 'Protocol'>; id: string; title: string }[] = [
   { group: 'Network', id: 'network', title: 'Network group' },
@@ -69,7 +71,7 @@ const ld =
 const jump = [...byGroup.filter((g) => g.rows.length > 0), ...(retired.length > 0 ? [{ id: 'retired', title: 'Retired' }] : [])];
 ---
 
-<Layout title="Cardano protocol parameters - DRepTalk" description={DESCRIPTION} wide>
+<Layout title="Cardano protocol parameters - DRepTalk" description={DESCRIPTION} ogImage={ogImage} wide>
   {ld && <JsonLd data={ld} />}
   <Breadcrumbs items={[{ label: 'Protocol parameters' }]} />
   <PageRail narrow="hidden" sticky rail={ready}>

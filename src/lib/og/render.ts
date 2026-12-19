@@ -6,6 +6,7 @@
 // card is stable for a content version, so it renders once per colo instead of
 // on every crawl. A render that fails (e.g. an embedded image the rasterizer
 // cannot decode) is served the site's static OG image, never a broken 0-byte card.
+// renderStoredOgCard is the variant for a finite set of cards kept in R2.
 
 import { waitUntil } from 'cloudflare:workers';
 import { ImageResponse } from 'workers-og';
@@ -36,6 +37,29 @@ async function renderPng(html: string, fonts: OgFont[]): Promise<ArrayBuffer | n
   }
 }
 
+/** Loads the fonts, adds a fallback face for any script the bundled Latin subset
+    cannot draw (CJK, Cyrillic, Greek, Latin Extended would otherwise render as an
+    empty gap; a Latin-only card gets an empty array without a single subrequest)
+    and encodes the card. Null when the render fails. */
+async function cardPng(assets: Fetcher, url: string, build: () => string | Promise<string>): Promise<ArrayBuffer | null> {
+  const [fonts, html] = await Promise.all([loadOgFonts(assets, url), build()]);
+  const fallbackFonts = await loadFallbackFonts(html, fonts);
+  return renderPng(html, [...fonts, ...fallbackFonts]);
+}
+
+/** The static default card, streamed from the assets binding with a short TTL. Never
+    cached or stored, so a later successful render replaces it rather than pinning it. */
+async function fallbackCard(assets: Fetcher, url: string): Promise<Response> {
+  const fallback = await assets.fetch(new URL('/og.jpg', url));
+  return new Response(fallback.body, {
+    status: 200,
+    headers: { 'content-type': 'image/jpeg', 'Cache-Control': FALLBACK_CACHE_CONTROL },
+  });
+}
+
+const pngResponse = (body: BodyInit | null): Response =>
+  new Response(body, { status: 200, headers: { 'content-type': 'image/png', 'Cache-Control': CACHE_CONTROL } });
+
 /** Loads fonts, builds the card HTML, encodes the PNG, and edge-caches it. On any
     render failure returns the site's static OG image so a share is never a broken
     0-byte card. `url` is the request URL, used verbatim as the content-addressed
@@ -55,29 +79,49 @@ export async function renderOgCard(
   // and a Cache API Response carries immutable headers (see lib/http/edgeCache.ts).
   if (cached) return new Response(cached.body, cached);
 
-  const [fonts, html] = await Promise.all([loadOgFonts(assets, url), build()]);
-  // A name outside the bundled Latin subset (CJK, Cyrillic, Greek, Latin Extended)
-  // would otherwise render as an empty gap. Only such a card pays for a fallback
-  // face; a Latin-only card gets an empty array without a single subrequest.
-  const fallbackFonts = await loadFallbackFonts(html, fonts);
-  const png = await renderPng(html, [...fonts, ...fallbackFonts]);
+  const png = await cardPng(assets, url, build);
+  if (!png) return fallbackCard(assets, url);
 
-  if (!png) {
-    // The static default card, streamed from the assets binding. Never edge-cached,
-    // so a later successful render replaces it rather than pinning the fallback.
-    const fallback = await assets.fetch(new URL('/og.jpg', url));
-    return new Response(fallback.body, {
-      status: 200,
-      headers: { 'content-type': 'image/jpeg', 'Cache-Control': FALLBACK_CACHE_CONTROL },
-    });
-  }
-
-  const response = new Response(png, {
-    status: 200,
-    headers: { 'content-type': 'image/png', 'Cache-Control': CACHE_CONTROL },
-  });
+  const response = pngResponse(png);
   // Cache write after the response is sent; the render a miss just paid for warms
   // the colo for every later share of the same card.
   waitUntil(cache.put(cacheKey, response.clone()));
   return response;
+}
+
+/**
+ * A card kept in R2 under a content-addressed key, for a finite set of cards that
+ * is rendered once per change for every colo instead of once per colo. A hit
+ * streams the stored object. A miss renders, awaits the write (so a warming
+ * request guarantees the object exists once it is answered) and serves the PNG.
+ * A failed render, a throwing build included, serves the static fallback with
+ * its short TTL and stores nothing. Without a bucket the card renders unstored.
+ * The caller derives `key` from the data it loaded, never from the request.
+ */
+export async function renderStoredOgCard(
+  assets: Fetcher,
+  bucket: R2Bucket | undefined,
+  key: string,
+  url: string,
+  build: () => string | Promise<string>,
+): Promise<Response> {
+  const stored = await bucket?.get(key);
+  if (stored) return pngResponse(stored.body);
+
+  let png: ArrayBuffer | null;
+  try {
+    png = await cardPng(assets, url, build);
+  } catch (err) {
+    console.error(`[og] stored card ${key} failed to build`, err);
+    png = null;
+  }
+  if (!png) return fallbackCard(assets, url);
+
+  try {
+    await bucket?.put(key, png, { httpMetadata: { contentType: 'image/png' } });
+  } catch (err) {
+    // The card is still good to serve, the next request renders it again.
+    console.error(`[og] stored card ${key} could not be written`, err);
+  }
+  return pngResponse(png);
 }

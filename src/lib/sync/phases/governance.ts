@@ -24,6 +24,7 @@ import {
 import { syncProtocolParams } from '../../governance/paramsSync.js';
 import { syncParamLog } from '../../governance/paramLogSync.js';
 import { syncEpochTotals } from '../../params/epochTotals.js';
+import { warmParamCards } from '../../params/ogWarm.js';
 import { syncPoolEconomics } from '../../governance/poolEconomics.js';
 import { collectUnreferencedPins } from '../../governance/pinCollector.js';
 import { makePinataRemover } from '../../governance/pinata.js';
@@ -370,6 +371,19 @@ export const governancePhases: readonly SyncPhaseDef<GovernanceSyncContext>[] = 
       const r = await syncPoolEconomics({ db: ctx.db, koios: ctx.koios, cfg: ctx.cfg, now: ctx.now });
       console.log(`[gov-pool-economics] epoch=${r.epoch} written=${r.written} failed=${r.failed}`);
       return { items: r.written, failed: r.failed };
+    },
+  },
+  {
+    // Render and store the protocol parameter share cards whose version changed
+    // with this run's log and totals, so a preview bot never waits for a render.
+    // Asks the app through the service binding, which preprod does not have:
+    // there a card renders on its first request and is stored once per change.
+    name: 'param-og',
+    when: (ctx) => ctx.site !== null && ctx.heavy,
+    run: async (ctx) => {
+      const r = await warmParamCards(ctx.site!, ctx.cfg.siteOrigin);
+      if (r.failed > 0) console.warn(`[gov-param-og] requested=${r.requested} failed=${r.failed}`);
+      return { items: r.requested - r.failed, failed: r.failed };
     },
   },
   {

@@ -21,8 +21,10 @@ function binding(): D1Database | undefined {
  * Paths an anonymous visitor polls right after a write elsewhere created the
  * row: a just-shared multisig vote, a just-submitted governance action. A
  * lagging replica would answer "not found" there, so they stay on the primary.
+ * The protocol parameter cards are warmed by the sync right after it wrote the
+ * log, and a lagging replica would store the card of the old data.
  */
-const PRIMARY_ONLY_PREFIXES = ['/api/drep/multisig', '/api/gov-action/status'];
+const PRIMARY_ONLY_PREFIXES = ['/api/drep/multisig', '/api/gov-action/status', '/api/protocol-parameters/cards.json', '/og/protocol-parameters'];
 
 /**
  * True when a request may read from a replica: an anonymous GET or HEAD

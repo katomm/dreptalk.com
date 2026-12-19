@@ -115,6 +115,14 @@ describe('governancePhases', () => {
     expect(activePhaseNames(governancePhases, govCtx(true))).not.toContain('review-announce');
   });
 
+  it('warms the parameter share cards on heavy ticks with the app binding, after the epoch totals', () => {
+    const names = activePhaseNames(governancePhases, govCtx(true, { site: true }));
+    expectBefore(names, 'param-log', 'param-og');
+    expectBefore(names, 'epoch-totals', 'param-og');
+    expect(activePhaseNames(governancePhases, govCtx(false, { site: true }))).not.toContain('param-og');
+    expect(activePhaseNames(governancePhases, govCtx(true))).not.toContain('param-og');
+  });
+
   it('keeps the documented data dependencies in order', () => {
     const names = activePhaseNames(governancePhases, govCtx(true, { pinGc: true }));
     // A title recovered by metadata this run reaches its topic in the same run.
