@@ -656,25 +656,56 @@ function paramSparkSvg(values: number[], accent: string): string | null {
   return `<img src="data:image/svg+xml;base64,${btoa(svg)}" width="${PARAM_SPARK_WIDTH}" height="${PARAM_SPARK_HEIGHT}" />`;
 }
 
+const PARAM_CARD_INNER = 1104;
+const PARAM_SUBS_WIDTH = 540;
+const PARAM_SIDE_GAP = 24;
+
+/**
+ * The font size that keeps a parameter value on one line in the given width:
+ * the full 56px while it fits, smaller in steps of 2px for a longer value,
+ * never below 30px. The width per character is a conservative estimate for
+ * the extra bold face, so a value made of wide glyphs still fits.
+ */
+export function paramValueSize(value: string, width: number): number {
+  const fit = Math.floor(width / (value.length * 0.6));
+  if (fit >= 56) return 56;
+  return Math.max(30, fit - (fit % 2));
+}
+
+// The key sub-values of a composite, one row each, in place of the line.
+function paramSubsHtml(subs: ParamCardModel['subValues']): string {
+  const rows = subs
+    .map(
+      (s, i) => `<div style="display:flex;justify-content:space-between;align-items:baseline;padding:${i === 0 ? '0' : '12px'} 0 12px;${i > 0 ? `border-top:2px solid ${HAIRLINE};` : ''}">
+        <span style="display:flex;font-size:24px;font-weight:500;color:${MUTED};">${esc(s.label)}</span>
+        <span style="display:flex;font-size:28px;font-weight:800;color:${INK};margin-left:20px;">${esc(s.value)}</span>
+      </div>`,
+    )
+    .join('');
+  return `<div style="display:flex;flex-direction:column;width:${PARAM_SUBS_WIDTH}px;">${rows}</div>`;
+}
+
 // One protocol parameter: the ledger name as the title, the plain name under
 // it, then today's value (or the last one of a retired parameter) beside its
-// history line. A long value (a summary such as "one table per Plutus
-// version") is set smaller so it keeps to one or two lines beside the line.
+// history line, or beside its key sub-values for a composite. The value is set
+// smaller as it gets longer, so it stays on one line.
 export function paramCardHtml(m: ParamCardModel): string {
   const spark = paramSparkSvg(m.spark, BRAND_ACCENT);
-  const valueWidth = spark ? 540 : 1010;
-  const size = m.value.length > 22 ? 40 : 56;
+  const side = spark ?? (m.subValues.length > 0 ? paramSubsHtml(m.subValues) : null);
+  const sideWidth = spark ? PARAM_SPARK_WIDTH : PARAM_SUBS_WIDTH;
+  const valueWidth = side ? PARAM_CARD_INNER - sideWidth - PARAM_SIDE_GAP : 1010;
+  const size = paramValueSize(m.value, valueWidth);
   const caption = m.retiredSince ? `Last value, retired since ${m.retiredSince}` : 'Today';
   const body = `<div style="display:flex;flex-direction:column;">
       ${title(m.ledgerKey)}
       <div style="display:flex;font-size:30px;font-weight:500;color:${MUTED};margin-top:10px;max-width:1010px;">${esc(m.plainName)}</div>
     </div>
-    <div style="display:flex;align-items:flex-end;justify-content:space-between;width:1104px;">
-      <div style="display:flex;flex-direction:column;max-width:${valueWidth}px;">
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;width:${PARAM_CARD_INNER}px;">
+      <div style="display:flex;flex-direction:column;width:${valueWidth}px;">
         <span style="display:flex;font-size:24px;font-weight:600;color:${SUBTLE};margin-bottom:6px;">${esc(caption)}</span>
-        <span style="display:flex;font-size:${size}px;font-weight:800;color:${INK};letter-spacing:-1px;line-height:1.15;">${esc(m.value)}</span>
+        <span style="display:flex;font-size:${size}px;font-weight:800;color:${INK};letter-spacing:-1px;line-height:1.15;white-space:nowrap;">${esc(m.value)}</span>
       </div>
-      ${spark ?? ''}
+      ${side ?? ''}
     </div>`;
   return cardShell(BRAND_ACCENT, 'Protocol parameter', body);
 }

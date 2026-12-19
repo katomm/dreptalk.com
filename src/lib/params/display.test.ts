@@ -65,6 +65,8 @@ describe('values', () => {
     expect(fieldText('max_block_size', '90112')).toBe('90,112 bytes');
     expect(fieldText('gov_action_lifetime', '6')).toBe('6 epochs');
     expect(fieldText('coins_per_utxo_size', '4310.25')).toBe('4,310.25 lovelace per byte');
+    expect(fieldText('dvt_hard_fork_initiation', '0.6')).toBe('60%');
+    expect(fieldText('pvtpp_security_group', '0.51')).toBe('51%');
     expect(adaText('44')).toBe('0.000044 ada');
   });
 

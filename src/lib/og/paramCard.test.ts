@@ -12,7 +12,7 @@ import {
   sampleSteps,
   SPARK_POINTS,
 } from './paramCard.js';
-import { paramCardHtml } from './templates.js';
+import { paramCardHtml, paramValueSize } from './templates.js';
 
 const entryOf = (slug: string): ArchiveEntry => {
   const e = archiveBySlug(slug);
@@ -70,14 +70,29 @@ describe('paramCardModel', () => {
     expect(m.retiredSince).toBeNull();
   });
 
-  it('draws the effect series when the page has one', () => {
+  it('draws the value steps of the parameter itself, never the effect series', () => {
     const m = paramCardModel(utxo(), 'x');
     expect(m.spark).toHaveLength(SPARK_POINTS);
-    expect(m.spark[0]).toBe(0.3);
-    expect(m.spark.at(-1)).toBe(0.29);
+    expect(m.spark[0]).toBe(4310.25);
+    expect(m.spark.at(-1)).toBe(4310);
   });
 
-  it('falls back to the numeric steps of the history without an effect series', () => {
+  it('draws a flat line for a rate that never changed while the rewards fall', () => {
+    const p = page('monetary-expansion', {
+      current: { values: { monetary_expand_rate: '0.003' }, retiredSince: null },
+      events: [ev(208, 'monetary_expand_rate', '0.003')],
+      series: [
+        { epoch: 210, value: 40 },
+        { epoch: 600, value: 10 },
+      ],
+      seriesMetric: 'yearlyReturnPer10k',
+    });
+    const m = paramCardModel(p, 'x');
+    expect(m.spark).toHaveLength(SPARK_POINTS);
+    expect(new Set(m.spark)).toEqual(new Set([0.003]));
+  });
+
+  it('follows every change of a numeric field up to the epoch the log has reached', () => {
     const p = page('max-tx-size', {
       current: { values: { max_tx_size: '16384' }, retiredSince: null },
       events: [ev(208, 'max_tx_size', '16384'), ev(300, 'max_tx_size', '32768'), ev(400, 'max_tx_size', '16384')],
@@ -103,12 +118,77 @@ describe('paramCardModel', () => {
   it('never puts a cost model value on the card', () => {
     const p = page('cost-models', {
       current: { values: { cost_models: '987654321' }, retiredSince: null },
-      events: [ev(290, 'cost_models', null)],
+      events: [ev(290, 'cost_models', null, { era: 'Alonzo' }), ev(537, 'cost_models', null, { era: 'Conway' })],
     });
     const m = paramCardModel(p, 'Script cost tables');
     expect(m.value).toBe('one table per Plutus version');
     expect(m.spark).toEqual([]);
+    expect(m.subValues).toEqual([
+      { label: 'Plutus versions', value: 'V1, V2, V3' },
+      { label: 'Last change', value: 'Epoch 537' },
+    ]);
     expect(JSON.stringify(m)).not.toContain('987654321');
+    expect(paramCardHtml(m)).not.toContain('987654321');
+  });
+
+  it('names only the Plutus versions of an era it knows', () => {
+    const p = page('cost-models', { events: [ev(400, 'cost_models', null, { era: 'Babbage' })] });
+    expect(paramCardModel(p, 'x').subValues[0]).toEqual({ label: 'Plutus versions', value: 'V1, V2' });
+    const future = page('cost-models', { events: [ev(900, 'cost_models', null, { era: 'Dijkstra' })] });
+    expect(paramCardModel(future, 'x').subValues).toEqual([{ label: 'Last change', value: 'Epoch 900' }]);
+  });
+
+  it('lists the key DRep thresholds in a fixed order with the page labels', () => {
+    const p = page('drep-voting-thresholds', {
+      current: {
+        values: {
+          dvt_p_p_gov_group: '0.75',
+          dvt_treasury_withdrawal: '0.67',
+          dvt_hard_fork_initiation: '0.6',
+          dvt_motion_no_confidence: '0.67',
+          dvt_update_to_constitution: '0.75',
+        },
+        retiredSince: null,
+      },
+      events: [ev(507, 'dvt_p_p_gov_group', '0.75')],
+    });
+    expect(paramCardModel(p, 'x').subValues).toEqual([
+      { label: 'Motion of no confidence', value: '67%' },
+      { label: 'Hard fork initiation', value: '60%' },
+      { label: 'Treasury withdrawal', value: '67%' },
+      { label: 'New constitution', value: '75%' },
+    ]);
+  });
+
+  it('lists the key pool thresholds and skips the ones without a value', () => {
+    const p = page('pool-voting-thresholds', {
+      current: { values: { pvt_hard_fork_initiation: '0.51', pvtpp_security_group: '0.51' }, retiredSince: null },
+      events: [ev(507, 'pvt_hard_fork_initiation', '0.51')],
+    });
+    expect(paramCardModel(p, 'x').subValues).toEqual([
+      { label: 'Hard fork initiation', value: '51%' },
+      { label: 'Security relevant parameter changes', value: '51%' },
+    ]);
+  });
+
+  it('shows both halves of the execution unit limits', () => {
+    const p = page('max-tx-execution-units', {
+      current: { values: { max_tx_ex_mem: '14000000', max_tx_ex_steps: '10000000000' }, retiredSince: null },
+      events: [ev(290, 'max_tx_ex_mem', '14000000')],
+    });
+    expect(paramCardModel(p, 'x').subValues).toEqual([
+      { label: 'Memory', value: '14,000,000' },
+      { label: 'Steps', value: '10,000,000,000' },
+    ]);
+  });
+
+  it('keeps a single value parameter and the protocol version free of sub-values', () => {
+    expect(paramCardModel(utxo(), 'x').subValues).toEqual([]);
+    const pv = page('protocol-version', {
+      current: { values: { protocol_major: '10', protocol_minor: '0' }, retiredSince: null },
+      events: [ev(537, 'protocol_major', '10')],
+    });
+    expect(paramCardModel(pv, 'x').subValues).toEqual([]);
   });
 
   it('summarises a composite and draws no line for it', () => {
@@ -168,7 +248,7 @@ describe('paramCardVersion', () => {
 
   const totals = (epoch: number) => ({ epoch, reservesAda: 1, treasuryAda: 1, supplyAda: 1 }) as ParamPage['latestTotals'];
 
-  it('changes with the newest totals epoch for a reward card', () => {
+  it('ignores the reward series and the totals epoch', () => {
     const rho = (epoch: number) =>
       page('monetary-expansion', {
         current: { values: { monetary_expand_rate: '0.003' }, retiredSince: null },
@@ -180,13 +260,19 @@ describe('paramCardVersion', () => {
         seriesMetric: 'yearlyReturnPer10k',
         latestTotals: totals(epoch),
       });
-    expect(paramCardVersion(rho(600), 'a')).not.toBe(paramCardVersion(rho(601), 'a'));
+    expect(paramCardVersion(rho(600), 'a')).toBe(paramCardVersion(rho(601), 'a'));
   });
 
-  it('ignores the totals epoch for a card without a reward line', () => {
-    const a = { ...utxo(), latestTotals: totals(600) };
-    const b = { ...utxo(), latestTotals: totals(601) };
+  it('does not turn over when only the epoch the log has reached moves on', () => {
+    const a = utxo();
+    const b = { ...a, freshness: { asOfEpoch: 650, currentEpoch: 650, behind: false } };
     expect(paramCardVersion(a, 'a')).toBe(paramCardVersion(b, 'a'));
+  });
+
+  it('changes with an earlier step of the line', () => {
+    const a = utxo();
+    const b = { ...a, events: [ev(290, 'coins_per_utxo_size', '4000'), a.events[1]] };
+    expect(paramCardVersion(a, 'a')).not.toBe(paramCardVersion(b, 'a'));
   });
 });
 
@@ -245,8 +331,35 @@ describe('paramCardHtml', () => {
   });
 
   it('drops the line when there is nothing to draw and notes a retirement', () => {
-    const html = paramCardHtml({ ledgerKey: 'minUTxOValue', plainName: 'x', value: '1 ada', spark: [], retiredSince: 'Alonzo' });
+    const html = paramCardHtml({ ledgerKey: 'minUTxOValue', plainName: 'x', value: '1 ada', spark: [], subValues: [], retiredSince: 'Alonzo' });
     expect(html).toContain('Last value, retired since Alonzo');
     expect(html.match(/<img /g)).toHaveLength(1);
+  });
+
+  it('lists the sub-values in place of the line', () => {
+    const html = paramCardHtml({
+      ledgerKey: 'dRepVotingThresholds',
+      plainName: 'x',
+      value: '10 thresholds',
+      spark: [],
+      subValues: [{ label: 'Hard fork initiation', value: '60%' }],
+      retiredSince: null,
+    });
+    expect(html).toContain('Hard fork initiation');
+    expect(html).toContain('60%');
+  });
+});
+
+describe('paramValueSize', () => {
+  it('keeps short values at full size and shrinks long ones to fit one line', () => {
+    expect(paramValueSize('0.3%', 560)).toBe(56);
+    const long = paramValueSize('4,310 lovelace per byte', 560);
+    expect(long).toBeLessThan(56);
+    expect(long).toBeGreaterThanOrEqual(30);
+    expect(paramValueSize('one table per Plutus version', 560)).toBeLessThanOrEqual(long);
+  });
+
+  it('gives a full width value the full size', () => {
+    expect(paramValueSize('44 lovelace per byte', 1010)).toBe(56);
   });
 });

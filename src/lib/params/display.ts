@@ -49,8 +49,10 @@ const UNITS: Readonly<Record<string, Unit>> = {
   price_step: 'lovelace',
 };
 
-const unitOf = (field: string): Unit =>
-  Object.hasOwn(UNITS, field) ? UNITS[field] : field.startsWith('dvt_') || field.startsWith('pvt_') ? 'percent' : 'count';
+// Voting thresholds are ratios: dvt_ for DReps, pvt_ and the security group's pvtpp_ for pools.
+const isThreshold = (field: string): boolean => field.startsWith('dvt_') || field.startsWith('pvt_') || field.startsWith('pvtpp_');
+
+const unitOf = (field: string): Unit => (Object.hasOwn(UNITS, field) ? UNITS[field] : isThreshold(field) ? 'percent' : 'count');
 
 function toRational(value: string): Rational | null {
   const r = parseDecimal(value, 40);
@@ -95,6 +97,36 @@ export function fieldText(field: string, value: string): string {
       return plain;
   }
 }
+
+/** Plain labels of the sub-values of the composite parameters, by Koios field. */
+export const SUB_FIELD_LABELS: Readonly<Record<string, string>> = {
+  max_tx_ex_mem: 'Memory',
+  max_tx_ex_steps: 'Steps',
+  max_block_ex_mem: 'Memory',
+  max_block_ex_steps: 'Steps',
+  price_mem: 'Price per memory unit',
+  price_step: 'Price per step',
+  dvt_motion_no_confidence: 'Motion of no confidence',
+  dvt_committee_normal: 'Committee update, normal state',
+  dvt_committee_no_confidence: 'Committee update, state of no confidence',
+  dvt_update_to_constitution: 'New constitution',
+  dvt_hard_fork_initiation: 'Hard fork initiation',
+  dvt_p_p_network_group: 'Network parameter changes',
+  dvt_p_p_economic_group: 'Economic parameter changes',
+  dvt_p_p_technical_group: 'Technical parameter changes',
+  dvt_p_p_gov_group: 'Governance parameter changes',
+  dvt_treasury_withdrawal: 'Treasury withdrawal',
+  pvt_motion_no_confidence: 'Motion of no confidence',
+  pvt_committee_normal: 'Committee update, normal state',
+  pvt_committee_no_confidence: 'Committee update, state of no confidence',
+  pvt_hard_fork_initiation: 'Hard fork initiation',
+  pvtpp_security_group: 'Security relevant parameter changes',
+  protocol_major: 'Major version',
+  protocol_minor: 'Minor version',
+};
+
+/** A sub-value's plain label, the Koios field itself when it has none. */
+export const subFieldLabel = (field: string): string => (Object.hasOwn(SUB_FIELD_LABELS, field) ? SUB_FIELD_LABELS[field] : field);
 
 /** Whether the parameter spans several epoch_params fields. */
 export function isMultiField(entry: Pick<ArchiveEntry, 'koiosFields'>): boolean {
