@@ -403,6 +403,14 @@ const groupActive = (group: NavGroup) => group.items.some((item) => isActive(ite
     </script>
 
     <script>
+      // Posts link every protocol parameter name on the server. Keep only the
+      // first link per parameter on the page and turn the repeats back into
+      // plain text. Global because many components render post bodies.
+      import { unlinkRepeatParameters } from '@/lib/params/firstMentions.js';
+      unlinkRepeatParameters(document);
+    </script>
+
+    <script>
       // Deep-link a single item (a shared vote+rationale link, #voter-<id> on the
       // Positions tab or #vote-<gaId> on a profile). The browser's native hash
       // scroll cannot open a collapsed <details> row, so on load and on hashchange

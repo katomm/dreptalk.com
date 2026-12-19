@@ -76,7 +76,9 @@ function paramLookup(): { byName: ReadonlyMap<string, ArchiveEntry>; token: RegE
 
 /**
  * Display-time pass: turn each parameter name in already-sanitized stored HTML
- * into a link to its archive page. The text stays the name the author wrote,
+ * into a link to its archive page. Every mention links here, data-param marks
+ * the slug so the client pass in firstMentions.ts can keep only the first link
+ * per parameter on the page. The text stays the name the author wrote,
  * the title carries the plain name. Names inside a tag's attributes or inside
  * <a>/<code>/<pre>/<h1> to <h6> are left as they are. Idempotent, since a
  * second pass sees the names inside the links it made and skips them.
@@ -93,6 +95,6 @@ export function linkifyParameters(html: string): string {
     const entry = skipDepth > 0 ? undefined : byName.get(token);
     if (!entry) return token;
     const title = escapeHtml(PARAM_PLAIN_NAMES[entry.slug] ?? entry.ledgerKey);
-    return `<a class="chainid" href="${archivePath(entry.slug)}" rel="noopener" title="${title}">${token}</a>`;
+    return `<a class="chainid" data-param="${entry.slug}" href="${archivePath(entry.slug)}" rel="noopener" title="${title}">${token}</a>`;
   });
 }
