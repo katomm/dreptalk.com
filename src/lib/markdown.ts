@@ -32,6 +32,7 @@ import { ALLOWED_TAGS, shiftContentHeadings } from './sanitizedHtmlGrammar.js';
 
 export { shiftContentHeadings };
 import { escapeHtml } from './html/escape.js';
+import { linkifyParameters } from './params/mentions.js';
 
 const { FilterXSS, escapeAttrValue } = xssModule as unknown as typeof import('xss');
 
@@ -305,11 +306,11 @@ export function repairLooseBold(html: string): string {
 /**
  * Final display-time enhancement applied to stored rationale/post HTML before it
  * is set as innerHTML: repair loosely wrapped bold, link on-chain identifiers into
- * chips, ensure all links open in a new tab, and demote content headings below the
- * page's h1.
+ * chips, link protocol parameter names to their archive page, ensure all links
+ * open in a new tab, and demote content headings below the page's h1.
  */
 export function enhanceStoredHtml(html: string): string {
-  return shiftContentHeadings(ensureLinkTarget(linkifyChainIds(repairLooseBold(html))));
+  return shiftContentHeadings(ensureLinkTarget(linkifyParameters(linkifyChainIds(repairLooseBold(html)))));
 }
 
 /**
