@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { env } from 'cloudflare:test';
 import { epochStartUnix, resolveNetwork } from '../config/network.js';
-import { loadOverview, loadParamPage, payloadFieldValues } from './data.js';
+import { loadChangeSummaries, loadOverview, loadParamPage, payloadFieldValues } from './data.js';
 
 const mainnet = resolveNetwork('mainnet');
 const preprod = resolveNetwork('preprod');
@@ -315,5 +315,39 @@ describe('loadParamPage', () => {
     expect(p.freshness.asOfEpoch).toBeNull();
     expect(p.series).toEqual([]);
     expect(p.inForce).toEqual({});
+  });
+});
+
+describe('loadChangeSummaries', () => {
+  const KEYS = ['dRepVotingThresholds', 'utxoCostPerByte', 'govActionLifetime', 'txFeePerByte'];
+
+  it('counts change epochs the way the overview does, a composite parameter once per epoch', async () => {
+    await seedLog(
+      [...MAINNET_LOG, ['dvt_treasury_withdrawal', 507, '0.67', null], ['dvt_treasury_withdrawal', 600, '0.7', 'pc600#0']],
+      620,
+    );
+    const summaries = await loadChangeSummaries(env.DB, mainnet, [...KEYS, 'someNewParam']);
+    expect(summaries.get('dRepVotingThresholds')).toEqual({ changes: 1, sinceEra: 'Chang', lastEra: 'Plomin' });
+    expect(summaries.get('utxoCostPerByte')).toEqual({ changes: 1, sinceEra: 'Alonzo', lastEra: 'Vasil' });
+    expect(summaries.get('govActionLifetime')).toEqual({ changes: 0, sinceEra: 'Chang', lastEra: null });
+    expect(summaries.get('txFeePerByte')).toEqual({ changes: 0, sinceEra: 'Shelley', lastEra: null });
+    expect(summaries.has('someNewParam')).toBe(false);
+
+    const overview = await loadOverview(env.DB, mainnet, nowIn(620));
+    for (const key of KEYS) {
+      expect(overview.rows.find((r) => r.entry.ledgerKey === key)?.changeCount, key).toBe(summaries.get(key)?.changes);
+    }
+  });
+
+  it('ignores log rows beyond the logged epoch', async () => {
+    await seedLog(MAINNET_LOG, 590);
+    const summaries = await loadChangeSummaries(env.DB, mainnet, ['dRepVotingThresholds']);
+    expect(summaries.get('dRepVotingThresholds')).toEqual({ changes: 0, sinceEra: 'Chang', lastEra: null });
+  });
+
+  it('is empty without a log or without parameters', async () => {
+    expect((await loadChangeSummaries(env.DB, mainnet, KEYS)).size).toBe(0);
+    await seedLog(MAINNET_LOG, 620);
+    expect((await loadChangeSummaries(env.DB, mainnet, [])).size).toBe(0);
   });
 });

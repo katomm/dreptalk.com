@@ -22,7 +22,7 @@ faqs:
 
 DRepTalk can submit the three on-chain DRep lifecycle actions for you:
 registering, changing your metadata, and deregistering (which returns your
-deposit). All of them are **non-custodial**: dreptalk.com never sees your keys.
+[deposit](/protocol-parameters/drep-deposit/)). All of them are **non-custodial**: dreptalk.com never sees your keys.
 Your wallet signs and submits each transaction, so you always confirm the exact
 certificate and cost in your wallet. You need a CIP-95 capable wallet (for
 example Lace, Eternl, or Typhon).

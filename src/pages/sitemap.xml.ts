@@ -9,6 +9,7 @@ import { listIndexableDrepIds } from '../lib/db/dreps.js';
 import { listAllTreasuryRows } from '../lib/db/treasury.js';
 import { ccProfilePath } from '../lib/governance/ccNames.js';
 import { drepGroupsAvailable } from '../lib/groups/gate.js';
+import { archivePaths } from '../lib/params/archive.js';
 import { slugFor } from '../lib/review/windows.js';
 import { surveysEnabled } from '../lib/surveys/switch.js';
 import { DEFAULT_OPTION_LIST, defaultOptionHref } from '@/lib/dreps/defaultOptions.js';
@@ -50,6 +51,7 @@ export const GET: APIRoute = async ({ site }) => {
     })),
     { path: '/glossary/' },
     { path: '/constitution/' },
+    ...archivePaths().map((path) => ({ path })),
     ...(await getCollection('glossary')).map((g) => ({
       path: `/glossary/${g.id}/`,
       ...(g.data.updated ? { lastmod: g.data.updated.toISOString() } : {}),

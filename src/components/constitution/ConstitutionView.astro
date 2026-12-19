@@ -10,6 +10,8 @@ import type { ConstitutionVersion, ConstitutionVersionMeta } from '@/lib/db/cons
 import { constitutionPath } from '@/lib/constitution/paths.js';
 import { resolveNetwork } from '@/lib/config/network.js';
 import { truncateIdMiddle } from '@/lib/forum/view.js';
+import { archivePath } from '@/lib/params/archive.js';
+import { guardrailParam } from '@/lib/params/links.js';
 
 interface Props {
   version: ConstitutionVersion;
@@ -44,6 +46,8 @@ const actionHref = network === 'mainnet' ? `/ga/${version.actionId}/` : `${resol
 const md = (text: string) => renderMarkdown(unwrapLines(text));
 // Template expressions cannot hold a bare less-than, so the comparisons live here.
 const isMajor = (level: number) => level <= 3;
+// The parameter page of a guardrail that belongs to exactly one parameter.
+const paramOf = (b: ConstitutionBlock) => (b.kind === 'item' && b.itemKind === 'guardrail' ? guardrailParam(b.label) : null);
 const anchorLevel = (level: number): 2 | 3 => (level <= 2 ? 2 : 3);
 const hTag = (level: number) => (level <= 2 ? 'h2' : level === 3 ? 'h3' : level === 4 ? 'h4' : 'h5');
 ---
@@ -124,6 +128,7 @@ const hTag = (level: number) => (level <= 2 ? 'h2' : level === 3 ? 'h3' : level 
             const Tag = hTag(b.level);
             return <Tag id={b.id} class={`cst-h cst-h--${b.level}`} data-anchor-heading>{b.title}</Tag>;
           }
+          const param = paramOf(b);
           return (
             <section id={b.id} class={`cst-item cst-item--${b.itemKind}`} data-anchor-heading aria-label={b.itemKind === 'guardrail' ? b.label : undefined}>
               <p class="cst-item__head">
@@ -136,6 +141,11 @@ const hTag = (level: number) => (level <= 2 ? 'h2' : level === 3 ? 'h3' : level 
                 {b.check && (
                   <span class={`cst-check cst-check--${b.check}`} title={CHECK_LABEL[b.check].long}>
                     {CHECK_LABEL[b.check].short}{b.checkNote && <span class="cst-check__note">: {b.checkNote}</span>}
+                  </span>
+                )}
+                {param && (
+                  <span class="cst-param">
+                    Parameter <a href={archivePath(param.slug)}>{param.ledgerKey}</a>
                   </span>
                 )}
               </p>
@@ -185,6 +195,8 @@ const hTag = (level: number) => (level <= 2 ? 'h2' : level === 3 ? 'h3' : level 
   .cst-item__head { margin: 0 0 0.15rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; }
   .cst-item__label { font-weight: 700; color: var(--fg); text-decoration: none; font-variant-numeric: tabular-nums; }
   .cst-item__label:hover { color: var(--accent); text-decoration: underline; }
+  .cst-param { font-size: 0.8rem; color: var(--muted); }
+  .cst-param a { font-family: var(--font-mono, ui-monospace, monospace); }
   .cst-item--guardrail .cst-item__label { font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.9rem; }
   .cst-item__text { line-height: 1.6; }
   .cst-item__text :global(p:first-child) { margin-top: 0; }

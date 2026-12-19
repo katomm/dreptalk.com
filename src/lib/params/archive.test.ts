@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import mainnetLogKeys from './__fixtures__/mainnetLogKeys.json';
-import { ARCHIVE, archiveByField, archiveBySlug, SECURITY_GROUP } from './archive.js';
+import { ARCHIVE, ARCHIVE_INDEX_PATH, archiveByField, archiveByLedgerKey, archiveBySlug, archivePath, archivePaths, SECURITY_GROUP } from './archive.js';
 import { PARAM_REGISTRY } from '../governance/onchain.js';
 import { payloadKoiosFields } from '../governance/paramLog.js';
 
@@ -53,6 +53,18 @@ describe('ARCHIVE', () => {
     expect(archiveByField('dvt_treasury_withdrawal')!.slug).toBe('drep-voting-thresholds');
     expect(archiveByField('protocol_minor')!.slug).toBe('protocol-version');
     expect(archiveByField('epoch_no')).toBeNull();
+    expect(archiveByLedgerKey('utxoCostPerByte')!.slug).toBe('utxo-cost-per-byte');
+    expect(archiveByLedgerKey('coinsPerUTxOByte')).toBeNull();
+    expect(archiveByLedgerKey('nope')).toBeNull();
+  });
+
+  test('paths: the overview first, then one page per entry', () => {
+    expect(ARCHIVE_INDEX_PATH).toBe('/protocol-parameters/');
+    expect(archivePath('tx-fee-per-byte')).toBe('/protocol-parameters/tx-fee-per-byte/');
+    const paths = archivePaths();
+    expect(paths).toHaveLength(34);
+    expect(paths[0]).toBe('/protocol-parameters/');
+    for (const e of ARCHIVE) expect(paths).toContain(`/protocol-parameters/${e.slug}/`);
   });
 
   test('forYou templates follow the writing rules', () => {

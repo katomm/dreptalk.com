@@ -7,6 +7,7 @@ import GaOnchainChanges from './GaOnchainChanges.astro';
 import type { GaParamImpactProps } from './GaParamImpact.js';
 import type { GovernanceAction } from '@/lib/db/governance.js';
 import type { OnchainChanges } from '@/lib/governance/onchain.js';
+import type { ChangeSummary } from '@/lib/params/links.js';
 import type { RecipientHistory } from '@/lib/treasury/recipientHistory.js';
 import type { CardanoNetwork } from '@/lib/config/network.js';
 import { enhanceStoredHtml, renderMarkdown } from '@/lib/markdown.js';
@@ -19,10 +20,11 @@ interface Props {
   committeeNames?: Map<string, string>;
   paramImpact?: GaParamImpactProps | null;
   recipientHistories?: Map<string, RecipientHistory> | null;
+  paramArchive?: Map<string, ChangeSummary> | null;
   network: CardanoNetwork;
 }
 
-const { action, onchain, committeeNames, paramImpact, recipientHistories, network } = Astro.props;
+const { action, onchain, committeeNames, paramImpact, recipientHistories, paramArchive, network } = Astro.props;
 
 // Every CIP-108 action carries an abstract (a short summary). It is the always-
 // visible lede and the natural fold line: the reader gets the summary, and the
@@ -61,6 +63,7 @@ const missing = hasBody
     committeeNames={committeeNames}
     paramImpact={paramImpact}
     recipientHistories={recipientHistories}
+    paramArchive={paramArchive}
     actionStatus={action.status}
     returnAddress={action.returnAddress}
     network={network}

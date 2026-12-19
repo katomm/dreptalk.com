@@ -23,6 +23,10 @@ const input: LlmsInput = {
     },
     { edition: 2, epochFrom: 514, epochTo: 516, title: 'Second window', standfirst: 'Only a standfirst.' },
   ],
+  parameters: [
+    { slug: 'tx-fee-per-byte', ledgerKey: 'txFeePerByte', plainName: 'Fee per byte of a transaction', description: 'What each byte costs.' },
+    { slug: 'utxo-cost-per-byte', ledgerKey: 'utxoCostPerByte', plainName: 'Minimum ada per byte of an output', description: 'Min ada.' },
+  ],
 };
 
 describe('renderLlmsText', () => {
@@ -58,6 +62,16 @@ describe('renderLlmsText', () => {
     expect(text).toContain(`${origin}/sitemap-cip100.xml`);
   });
 
+  it('links the protocol parameter overview and lists every parameter page in the given order', () => {
+    expect(text).toContain(`- [Protocol parameters](${origin}/protocol-parameters/): `);
+    const lines = text.split('\n');
+    const fee = lines.indexOf(`- [txFeePerByte: Fee per byte of a transaction](${origin}/protocol-parameters/tx-fee-per-byte/): What each byte costs.`);
+    const utxo = lines.indexOf(`- [utxoCostPerByte: Minimum ada per byte of an output](${origin}/protocol-parameters/utxo-cost-per-byte/): Min ada.`);
+    expect(fee).toBeGreaterThan(lines.indexOf('## Protocol parameters'));
+    expect(utxo).toBe(fee + 1);
+    expect(fee).toBeLessThan(lines.indexOf('## Optional'));
+  });
+
   it('keeps every entry on one line and never breaks link text', () => {
     const out = renderLlmsText(origin, {
       guides: [
@@ -71,6 +85,7 @@ describe('renderLlmsText', () => {
       ],
       glossary: [],
       editions: [],
+      parameters: [],
     });
     expect(out).toContain(`- [A bracketed title](${origin}/help/x/): Line one line two`);
   });

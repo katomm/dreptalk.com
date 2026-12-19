@@ -56,6 +56,7 @@ export const NAV: readonly NavEntry[] = [
     items: [
       { label: 'Help guides', href: '/help/', hint: 'How Cardano governance and DRepTalk work' },
       { label: 'Glossary', href: '/glossary/', hint: 'Governance terms explained' },
+      { label: 'Protocol parameters', href: '/protocol-parameters/', hint: 'Every parameter, its limits and its history' },
       { label: 'Constitution', href: '/constitution/', hint: 'Full text, link to any article or guardrail' },
     ],
   },

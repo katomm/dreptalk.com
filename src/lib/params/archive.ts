@@ -235,3 +235,21 @@ export function archiveBySlug(slug: string): ArchiveEntry | null {
 export function archiveByField(koiosField: string): ArchiveEntry | null {
   return BY_FIELD.get(koiosField) ?? null;
 }
+
+const BY_LEDGER_KEY = new Map(ARCHIVE.map((e) => [e.ledgerKey, e]));
+
+/** The entry of a ledger key (the Conway name, old payload names are resolved by the caller), or null. */
+export function archiveByLedgerKey(ledgerKey: string): ArchiveEntry | null {
+  return BY_LEDGER_KEY.get(ledgerKey) ?? null;
+}
+
+/** The overview page of the archive. */
+export const ARCHIVE_INDEX_PATH = '/protocol-parameters/';
+
+/** The page of one parameter. */
+export const archivePath = (slug: string): string => `${ARCHIVE_INDEX_PATH}${slug}/`;
+
+/** The overview and every parameter page, for the sitemap. */
+export function archivePaths(): string[] {
+  return [ARCHIVE_INDEX_PATH, ...ARCHIVE.map((e) => archivePath(e.slug))];
+}

@@ -9,10 +9,11 @@ import { parameterChangeMap, payloadRational, registryKey } from '../governance/
 import { payloadKoiosFields } from '../governance/paramLog.js';
 import type { ModelParams } from '../governance/paramImpact.js';
 import { EXAMPLE_OUTPUTS, UTXO_OVERHEAD_BYTES } from '../governance/utxoImpact.js';
-import { ARCHIVE, type ArchiveEntry, archiveBySlug } from './archive.js';
+import { ARCHIVE, type ArchiveEntry, archiveByLedgerKey, archiveBySlug } from './archive.js';
 import { refScriptFeeLovelace, rewardSeries, SIMPLE_TRANSFER_BYTES, type SeriesPoint, stepSeries, txFeeLovelace } from './effects.js';
 import { type EpochTotalsRow, loadEpochTotals } from './epochTotals.js';
 import { eraName, hardForkLabel } from './eras.js';
+import type { ChangeSummary } from './links.js';
 import { changeCount, currentValue, type HistoryEvent, historyEvents, type LogRow, majorAt, majorTimeline, normaliseValue } from './history.js';
 
 export interface Freshness {
@@ -269,6 +270,44 @@ export async function loadOverview(db: D1Database, cfg: NetworkConfig, now: numb
   let firstEpoch: number | null = null;
   for (const r of rows) if (firstEpoch === null || r.epoch < firstEpoch) firstEpoch = r.epoch;
   return { rows: overviewRows, strip: stripOf(perEntry), firstYear: firstYearOf(rows, cfg), firstEpoch, freshness, protocol };
+}
+
+/**
+ * How often each of the given parameters changed, for the rows of a
+ * ParameterChange proposal. Counted like the overview (one change per epoch,
+ * the first value and a retirement excluded), from one log read of the touched
+ * fields up to the logged epoch. Keys outside the archive are left out.
+ */
+export async function loadChangeSummaries(
+  db: D1Database,
+  cfg: NetworkConfig,
+  ledgerKeys: readonly string[],
+): Promise<Map<string, ChangeSummary>> {
+  const out = new Map<string, ChangeSummary>();
+  const entries = [...new Set(ledgerKeys)].map(archiveByLedgerKey).filter((e): e is ArchiveEntry => e !== null);
+  if (entries.length === 0) return out;
+  const lastEpoch = await getParamLogState(db);
+  if (lastEpoch === null) return out;
+
+  // The protocol major gives the era of each event. At most the 33 entries'
+  // fields, well under the bound parameter limit.
+  const fields = [...new Set([...entries.flatMap((e) => e.koiosFields), 'protocol_major'])];
+  const { results } = await db
+    .prepare(
+      `SELECT param_key, epoch, value_json, gov_action_id FROM param_changes
+       WHERE epoch <= ? AND param_key IN (${fields.map(() => '?').join(', ')})`,
+    )
+    .bind(lastEpoch, ...fields)
+    .all<DbRow>();
+  const rows = toLogRows(results);
+  const timeline = majorTimeline(rows);
+  for (const entry of entries) {
+    const events = historyEvents(entry, rows, timeline, cfg.network, { warnUnlinked: false });
+    if (events.length === 0) continue;
+    const last = events.slice(1).filter((e) => !e.retirement).at(-1);
+    out.set(entry.ledgerKey, { changes: changeCount(events), sinceEra: events[0].eraName, lastEra: last?.eraName ?? null });
+  }
+  return out;
 }
 
 /** Whether the entry's effect reads the reward model (and with it the epoch totals). */

@@ -6,7 +6,7 @@ order: 1
 updated: 2026-07-14
 ---
 
-A **governance action** is an on-chain proposal in Cardano's governance system. Anyone can submit one by locking a deposit. The action then enters a voting window measured in epochs, during which [DReps](/glossary/drep/), [SPOs](/glossary/spo/), and the [Constitutional Committee](/glossary/constitutional-committee/) cast their votes. Which of the three bodies vote, and what share of their [voting power](/glossary/voting-power/) must approve, depends on the action's type.
+A **governance action** is an on-chain proposal in Cardano's governance system. Anyone can submit one by locking a [deposit](/protocol-parameters/gov-action-deposit/). The action then enters a [voting window](/protocol-parameters/gov-action-lifetime/) measured in epochs, during which [DReps](/glossary/drep/), [SPOs](/glossary/spo/), and the [Constitutional Committee](/glossary/constitutional-committee/) cast their votes. Which of the three bodies vote, and what share of their [voting power](/glossary/voting-power/) must approve, depends on the action's type.
 
 CIP-1694 defines seven types: [motion of no confidence](/glossary/motion-of-no-confidence/), [update the constitutional committee](/glossary/update-constitutional-committee/), [new constitution or guardrails script](/glossary/new-constitution/), [hard fork initiation](/glossary/hard-fork-initiation/), [protocol parameter change](/glossary/protocol-parameter-change/), [treasury withdrawal](/glossary/treasury-withdrawal/), and [info action](/glossary/info-action/).
 

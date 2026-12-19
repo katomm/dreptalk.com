@@ -120,7 +120,8 @@ import { drepPath as drepProfilePath } from '@/lib/dreps/profile.js';
 import { parsePage, pageToOffset, cacheControlFor, formatRelativeTime, truncateId, excerptFromHtml, SITE_ORIGIN } from '@/lib/forum/view.js';
 import { parseGaTab } from '@/lib/governance/tab.js';
 import { ogCardVersion } from '@/lib/og/version.js';
-import { decodeOnchainChanges } from '@/lib/governance/onchain.js';
+import { decodeOnchainChanges, parameterChangeMap, registryKey } from '@/lib/governance/onchain.js';
+import { loadChangeSummaries } from '@/lib/params/data.js';
 import { getProtocolParams } from '@/lib/db/protocolParams.js';
 import { getActiveDrepStake } from '@/lib/db/stakeParticipation.js';
 import NclPanel from '@/components/ncl/NclPanel.astro';
@@ -499,6 +500,12 @@ const round2 = await awaitAll({
   // the DRep stake buckets the card needs and is not already above its threshold.
   passCandidates: db && govAction && needsPassCandidates(govAction) ? listPassCandidates(db, govAction.id) : Promise.resolve(null),
   basisData: db && (isParamChange || isHardFork) && basis !== null ? loadBasisData(db, basis) : Promise.resolve(null),
+  // How often each changed parameter changed before, for the links into the
+  // parameter archive. One log read of the touched fields.
+  paramArchive:
+    db && isParamChange && govAction
+      ? loadChangeSummaries(db, netCfg, Object.keys(parameterChangeMap(govAction.onchainPayload ?? null) ?? {}).map(registryKey))
+      : Promise.resolve(null),
   // Committee member names for the Overview's "On-chain changes" block, only
   // for the action types whose payload adds or removes members.
   committeeNameRows:
@@ -1189,6 +1196,7 @@ if (isDraftTopic && db && topic) {
                     committeeNames={committeeNames}
                     paramImpact={paramImpact}
                     recipientHistories={recipientHistories}
+                    paramArchive={round2.paramArchive}
                     network={network}
                   />
                   {nclProps && (
