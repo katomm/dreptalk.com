@@ -149,9 +149,19 @@ export function approxAda(ada: number): string {
   return `${ada.toLocaleString('en-US', { maximumFractionDigits: digits })} ada`;
 }
 
-const num = (ctx: EffectContext, field: string): number | null => {
-  const v = Object.hasOwn(ctx.inForce, field) ? Number(ctx.inForce[field]) : Number.NaN;
+/** A value in force as a number, null when it is missing or not a number. */
+export function inForceNumber(inForce: Readonly<Record<string, string>>, field: string): number | null {
+  const v = Object.hasOwn(inForce, field) ? Number(inForce[field]) : Number.NaN;
   return Number.isFinite(v) ? v : null;
+}
+
+const num = (ctx: EffectContext, field: string): number | null => inForceNumber(ctx.inForce, field);
+
+/** What a rule's binding means, in words. */
+export const BINDING_LABELS: Readonly<Record<Guardrail['binding'], string>> = {
+  y: 'checked by the guardrails script',
+  '~': 'not checked by the guardrails script',
+  x: 'not checkable on chain',
 };
 
 /** The reward model parameters in force, with one of them replaced by the value under test. */

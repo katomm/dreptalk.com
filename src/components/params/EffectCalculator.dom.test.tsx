@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { maxPool, pot } from '@/lib/governance/paramImpact.js';
 import EffectCalculator from './EffectCalculator';
 
 afterEach(cleanup);
@@ -41,8 +42,12 @@ describe('EffectCalculator', () => {
       fireEvent.change(screen.getByRole('slider'), { target: { value } });
       return Number((/about ([\d,.]+) ada a year/.exec(result())?.[1] ?? '').replaceAll(',', ''));
     };
+    // At 200,000,000 ada the reward equals the reward at the saturation point (supply / k).
+    const point = props.supplyAda / props.k;
+    const atPoint = maxPool(point, 0, props.k, props.a0, props.supplyAda) * pot(props, props) * 73;
     const top = at('1000');
-    expect(top).toBeGreaterThan(0);
+    expect(top).toBeCloseTo(atPoint, 0);
+    expect(at('990')).toBe(top);
     expect(result()).toContain('saturation');
   });
 

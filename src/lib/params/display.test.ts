@@ -87,6 +87,17 @@ describe('values', () => {
     expect(forYouText(entry('tx-fee-fixed'), VALUES)).toBe('Every transaction pays 0.155381 ada plus a fee per byte.');
   });
 
+  it('never repeats a unit word after the filled value', () => {
+    for (const e of ARCHIVE) {
+      for (const values of [VALUES, { ...VALUES, gov_action_lifetime: '1', max_epoch: '1' }]) {
+        const text = forYouText(e, values) ?? '';
+        expect(text, e.slug).not.toMatch(/\b(\w+) \1\b/i);
+        expect(text, e.slug).not.toMatch(/\b(epochs?|bytes?|ada|lovelace) (epochs?|bytes?|ada|lovelace)\b/i);
+      }
+    }
+    expect(forYouText(entry('gov-action-lifetime'), VALUES)).toBe('A governance action can be voted on for 6 epochs before it expires.');
+  });
+
   it('gives no sentence when the value is missing', () => {
     expect(forYouText(entry('tx-fee-fixed'), {})).toBeNull();
   });

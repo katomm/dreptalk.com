@@ -4,7 +4,7 @@
 // meant in ada where the page has a step chart) and who decided the change.
 // Cost model events never carry the values.
 import { epochStartUnix, type NetworkConfig, txExplorerUrl } from '@/lib/config/network.js';
-import type { ArchiveEntry } from '@/lib/params/archive.js';
+import { type ArchiveEntry, SECURITY_GROUP } from '@/lib/params/archive.js';
 import { fieldText } from '@/lib/params/display.js';
 import type { SeriesPoint } from '@/lib/params/effects.js';
 import { changeCount, type HistoryChange, type HistoryEvent } from '@/lib/params/history.js';
@@ -66,8 +66,9 @@ function effectText(e: HistoryEvent): string | null {
   return `${effectLabel} ${adaShort(before)} before and ${adaShort(after)} after.`;
 }
 
-const BOOTSTRAP =
-  'This was the bootstrap phase between the Chang and Plomin hard forks: only parameter changes, hard fork initiations and info actions were possible, and DReps voted on info actions only. Changes in this window were decided by the constitutional committee and the stake pools.';
+const BOOTSTRAP = `This was the bootstrap phase between the Chang and Plomin hard forks: only parameter changes, hard fork initiations and info actions were possible, and DReps voted on info actions only. The constitutional committee approved it${
+  SECURITY_GROUP.has(entry.ledgerKey) ? ', and the stake pools voted on it as well' : ''
+}.`;
 
 const newestFirst = [...events].reverse();
 ---

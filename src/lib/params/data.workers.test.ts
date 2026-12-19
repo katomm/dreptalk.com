@@ -289,6 +289,8 @@ describe('loadParamPage', () => {
     expect(p.seriesMetric).toBe('minAdaPlain');
     expect(p.series![0]).toEqual({ epoch: 290, value: (231 * 4310.25) / 1e6 });
     expect(p.series!.at(-1)).toEqual({ epoch: 670, value: (231 * 4310) / 1e6 });
+    expect(p.eraMarks).toContainEqual({ epoch: 290, name: 'Alonzo' });
+    expect(p.eraMarks.at(-1)).toEqual({ epoch: 537, name: 'Plomin' });
   });
 
   it('gives sentence and epoch parameters no series', async () => {

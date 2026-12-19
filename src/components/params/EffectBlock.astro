@@ -4,6 +4,7 @@
 // effect over time in ada.
 import EffectCalculator, { type EffectCalculatorProps } from './EffectCalculator.tsx';
 import EffectChart from './EffectChart.astro';
+import { inForceNumber } from './corridor.js';
 import type { NetworkConfig } from '@/lib/config/network.js';
 import type { ParamPage } from '@/lib/params/data.js';
 import { forYouText, valueText } from '@/lib/params/display.js';
@@ -17,10 +18,7 @@ interface Props {
 const { page, cfg } = Astro.props;
 const { entry, inForce, latestTotals, series, seriesMetric } = page;
 
-const num = (field: string): number | null => {
-  const v = Object.hasOwn(inForce, field) ? Number(inForce[field]) : Number.NaN;
-  return Number.isFinite(v) ? v : null;
-};
+const num = (field: string): number | null => inForceNumber(inForce, field);
 
 /** The calculator's inputs from the values in force, null when the effect has none or an input is missing. */
 function calculatorProps(): EffectCalculatorProps | null {
@@ -81,7 +79,11 @@ const today = valueText(entry, page.current.values);
   <h2 id="effect-title">What it means for you</h2>
   {sentence && <p class="effect__sentence">{sentence}</p>}
   {epochs !== null && (
-    <p class="effect__note">One epoch is 5 days, so {today} are about {(epochs * 5).toLocaleString('en-US')} days.</p>
+    <p class="effect__note">
+      {epochs === 1
+        ? '1 epoch is about 5 days.'
+        : `One epoch is 5 days, so ${today} are about ${(epochs * 5).toLocaleString('en-US')} days.`}
+    </p>
   )}
   {calc && <EffectCalculator client:load {...calc} />}
   {series && chartTitle && series.length >= 2 && (

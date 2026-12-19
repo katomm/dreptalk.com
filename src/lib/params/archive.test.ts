@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import mainnetLogKeys from './__fixtures__/mainnetLogKeys.json';
-import { ARCHIVE, archiveByField, archiveBySlug } from './archive.js';
+import { ARCHIVE, archiveByField, archiveBySlug, SECURITY_GROUP } from './archive.js';
 import { PARAM_REGISTRY } from '../governance/onchain.js';
 import { payloadKoiosFields } from '../governance/paramLog.js';
 
@@ -62,5 +62,17 @@ describe('ARCHIVE', () => {
       expect(e.forYou).not.toMatch(/[;\u2013\u2014\u2015]|ADA/);
       expect(e.roles.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('SECURITY_GROUP', () => {
+  test('names ten archive parameters that are in use', () => {
+    expect(SECURITY_GROUP.size).toBe(10);
+    for (const key of SECURITY_GROUP) {
+      const e = ARCHIVE.find((x) => x.ledgerKey === key);
+      expect(e, key).toBeDefined();
+      expect(e?.retiredSinceMajor, key).toBeNull();
+    }
+    expect(SECURITY_GROUP.has('monetaryExpansion')).toBe(false);
   });
 });

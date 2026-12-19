@@ -107,7 +107,7 @@ const ROWS: readonly Row[] = [
   {
     slug: 'pool-retire-max-epoch', ledgerKey: 'poolRetireMaxEpoch', koiosFields: ['max_epoch'], group: 'Technical',
     roles: ['spo'], effect: 'epochs',
-    forYou: 'A pool can announce its retirement at most {value} epochs ahead.',
+    forYou: 'A pool can announce its retirement at most {value} ahead.',
   },
   {
     slug: 'max-block-body-size', ledgerKey: 'maxBlockBodySize', koiosFields: ['max_block_size'], group: 'Network',
@@ -162,12 +162,12 @@ const ROWS: readonly Row[] = [
   {
     slug: 'gov-action-lifetime', ledgerKey: 'govActionLifetime', koiosFields: ['gov_action_lifetime'], group: 'Governance',
     roles: ['holder', 'drep'], effect: 'epochs',
-    forYou: 'A governance action can be voted on for {value} epochs before it expires.',
+    forYou: 'A governance action can be voted on for {value} before it expires.',
   },
   {
     slug: 'drep-activity', ledgerKey: 'dRepActivity', koiosFields: ['drep_activity'], group: 'Governance',
     roles: ['drep'], effect: 'epochs',
-    forYou: 'A DRep who does not vote for {value} epochs becomes inactive, and their stake stops counting until they vote again.',
+    forYou: 'A DRep who does not vote for {value} becomes inactive, and their stake stops counting until they vote again.',
   },
   {
     slug: 'committee-min-size', ledgerKey: 'committeeMinSize', koiosFields: ['committee_min_size'], group: 'Governance',
@@ -177,7 +177,7 @@ const ROWS: readonly Row[] = [
   {
     slug: 'committee-max-term-length', ledgerKey: 'committeeMaxTermLength', koiosFields: ['committee_max_term_length'], group: 'Governance',
     roles: ['drep'], effect: 'epochs',
-    forYou: 'A constitutional committee member can be elected for at most {value} epochs at a time.',
+    forYou: 'A constitutional committee member can be elected for at most {value} at a time.',
   },
   {
     slug: 'drep-voting-thresholds', ledgerKey: 'dRepVotingThresholds', koiosFields: DREP_THRESHOLD_FIELDS, group: 'Governance',
@@ -206,6 +206,23 @@ export const ARCHIVE: readonly ArchiveEntry[] = ROWS.map((row) => ({
   retiredSinceMajor: row.retiredSinceMajor ?? null,
   constitutionName: row.constitutionName ?? null,
 }));
+
+/**
+ * The ledger keys of the Conway security group: changes to them need the
+ * stake pools' vote as well as the DReps' and the committee's.
+ */
+export const SECURITY_GROUP: ReadonlySet<string> = new Set([
+  'maxBlockBodySize',
+  'maxTxSize',
+  'maxBlockHeaderSize',
+  'maxValueSize',
+  'maxBlockExecutionUnits',
+  'txFeePerByte',
+  'txFeeFixed',
+  'utxoCostPerByte',
+  'govActionDeposit',
+  'minFeeRefScriptCostPerByte',
+]);
 
 const BY_SLUG = new Map(ARCHIVE.map((e) => [e.slug, e]));
 const BY_FIELD = new Map(ARCHIVE.flatMap((e) => e.koiosFields.map((f) => [f, e] as const)));
