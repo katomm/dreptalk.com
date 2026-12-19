@@ -21,7 +21,6 @@ const hotToCold = new Map([
 const nameIndex: CcNameIndex = {
   byHot: () => null,
   byCold: (c: string) => (c === 'cold1' ? 'Alice Org' : null),
-  sourceByCold: (c: string) => (c === 'cold1' ? { kind: 'declared' } : null),
 };
 
 const action = (over: Partial<DecidedCcAction>): DecidedCcAction => ({
@@ -74,7 +73,7 @@ describe('buildCcMemberProfile', () => {
       expect(p?.tenure).toEqual(row.tenure);
     }
     const alice = profile('cold1');
-    expect(alice).toMatchObject({ name: 'Alice Org', nameSource: { kind: 'declared' }, voted: 3, eligible: 3, pct: 100 });
+    expect(alice).toMatchObject({ name: 'Alice Org', voted: 3, eligible: 3, pct: 100 });
     expect(alice?.counts).toEqual({ yes: 2, no: 1, abstain: 0 });
     expect(alice?.hotKeys).toEqual(['hot1', 'hot1b']);
     // Newest first, each row carries the winning ballot.
