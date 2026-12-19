@@ -92,13 +92,13 @@ const newestFirst = [...events].reverse();
               </p>
               {e.retirement ? (
                 <p>
-                  Removed by the {e.eraName} hard fork.
+                  Removed by the {e.eraName} hard fork.{' '}
                   {e.changes.map((c) => {
                     const last = valueWithRaw(c.field, c.before, c.rawBefore, c.rawUnitBefore);
-                    return last && <> {subLabel(c)}The last value was {last}.</>;
+                    return last && <>{subLabel(c)}The last value was {last}.{' '}</>;
                   })}
                   {entry.slug === 'min-utxo-value' && (
-                    <> Its successor is <a href="/protocol-parameters/utxo-cost-per-byte/">utxoCostPerByte</a>, a price per byte of each output.</>
+                    <>Its successor is <a href="/protocol-parameters/utxo-cost-per-byte/">utxoCostPerByte</a>, a price per byte of each output.</>
                   )}
                 </p>
               ) : isCostModels ? (

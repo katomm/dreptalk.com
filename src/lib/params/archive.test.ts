@@ -67,7 +67,18 @@ describe('ARCHIVE', () => {
 
 describe('SECURITY_GROUP', () => {
   test('names ten archive parameters that are in use', () => {
-    expect(SECURITY_GROUP.size).toBe(10);
+    expect([...SECURITY_GROUP].sort()).toEqual([
+      'govActionDeposit',
+      'maxBlockBodySize',
+      'maxBlockExecutionUnits',
+      'maxBlockHeaderSize',
+      'maxTxSize',
+      'maxValueSize',
+      'minFeeRefScriptCostPerByte',
+      'txFeeFixed',
+      'txFeePerByte',
+      'utxoCostPerByte',
+    ]);
     for (const key of SECURITY_GROUP) {
       const e = ARCHIVE.find((x) => x.ledgerKey === key);
       expect(e, key).toBeDefined();
