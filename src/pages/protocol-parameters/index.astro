@@ -78,10 +78,10 @@ const jump = [...byGroup.filter((g) => g.rows.length > 0), ...(retired.length > 
     {ready && overview ? (
       <>
         <p class="pp-intro">
-          The {currentCount} protocol parameters that set fees, deposits, rewards, block limits and how governance works on
-          Cardano, with today's value, what it means for you, the limits the constitution allows and every change since
-          {' '}{overview.firstYear}.{retired.length === 1 && ' One retired parameter keeps its history at the end.'}
-          {retired.length > 1 && ` ${retired.length} retired parameters keep their history at the end.`}
+          Cardano's {currentCount} active protocol parameters set fees, deposits, rewards, block limits and governance rules.
+          For each parameter you can see its current value, what it means for you, its constitutional limits and every change
+          since {overview.firstYear}.{retired.length === 1 && ' The history of one retired parameter appears at the end.'}
+          {retired.length > 1 && ` The histories of ${retired.length} retired parameters appear at the end.`}
         </p>
 
         <FreshnessNote freshness={overview.freshness} />
@@ -111,7 +111,7 @@ const jump = [...byGroup.filter((g) => g.rows.length > 0), ...(retired.length > 
               )}
             </ParamTable>
           ))}
-          <ParamTable id="retired" title="Retired" rows={retired} cfg={cfg} names={names}>
+          <ParamTable id="retired" title="Retired" rows={retired} cfg={cfg} names={names} valueHeader="Last value">
             <p class="pp-note">Parameters that a hard fork removed. Their last value and full history stay here.</p>
           </ParamTable>
         </div>

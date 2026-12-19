@@ -20,7 +20,7 @@ export interface ArchiveEntry {
   roles: readonly Role[];
   effect: EffectKind;
   /**
-   * One plain sentence. Placeholders: {value} is the display-formatted value
+   * One or two plain sentences. Placeholders: {value} is the display-formatted value
    * including its unit (e.g. "5%" or "44 lovelace"), {valueAda} is the value
    * in ada. Templates never add a unit of their own.
    */
@@ -102,7 +102,7 @@ const ROWS: readonly Row[] = [
   {
     slug: 'monetary-expansion', ledgerKey: 'monetaryExpansion', koiosFields: ['monetary_expand_rate'], group: 'Economic',
     roles: ['holder', 'spo'], effect: 'reward',
-    forYou: 'Each epoch {value} of the remaining reserves is paid out as rewards and treasury income.',
+    forYou: 'Each epoch, up to {value} of the remaining reserves is released to fund staking rewards and the treasury.',
   },
   {
     slug: 'treasury-cut', ledgerKey: 'treasuryCut', koiosFields: ['treasury_growth_rate'], group: 'Economic',
@@ -112,12 +112,12 @@ const ROWS: readonly Row[] = [
   {
     slug: 'stake-pool-target-num', ledgerKey: 'stakePoolTargetNum', koiosFields: ['optimal_pool_count'], group: 'Technical',
     roles: ['holder', 'spo'], effect: 'saturation',
-    forYou: "Rewards are tuned for {value} equal pools, so stake above a pool's saturation point earns no extra rewards.",
+    forYou: "The reward formula encourages stake to spread across {value} pools of equal size. Stake above a pool's saturation point earns no extra rewards.",
   },
   {
     slug: 'min-pool-cost', ledgerKey: 'minPoolCost', koiosFields: ['min_pool_cost'], group: 'Economic',
     roles: ['holder', 'spo'], effect: 'rewardNoHistory',
-    forYou: 'Every pool takes at least {valueAda} per epoch from its rewards before its delegators are paid.',
+    forYou: 'Each pool must set a fixed cost of at least {valueAda} per epoch. The pool takes it from its rewards before delegators are paid, but never more than it earned.',
   },
   {
     slug: 'pool-pledge-influence', ledgerKey: 'poolPledgeInfluence', koiosFields: ['influence'], group: 'Technical',
@@ -162,7 +162,7 @@ const ROWS: readonly Row[] = [
   {
     slug: 'execution-unit-prices', ledgerKey: 'executionUnitPrices', koiosFields: ['price_mem', 'price_step'], group: 'Economic',
     roles: ['builder'], effect: 'sentence',
-    forYou: 'Scripts pay {value} for the memory and CPU steps they use.',
+    forYou: 'Running Plutus scripts costs {value}.',
   },
   {
     slug: 'max-collateral-inputs', ledgerKey: 'maxCollateralInputs', koiosFields: ['max_collateral_inputs'], group: 'Network',
@@ -177,7 +177,7 @@ const ROWS: readonly Row[] = [
   {
     slug: 'cost-models', ledgerKey: 'costModels', koiosFields: ['cost_models'], group: 'Technical',
     roles: ['builder'], effect: 'sentence',
-    forYou: 'The cost models set how much memory and CPU each Plutus operation counts, and so what scripts pay.',
+    forYou: 'Cost models assign memory units and CPU steps to each Plutus operation. These values determine script fees.',
   },
   {
     slug: 'gov-action-lifetime', ledgerKey: 'govActionLifetime', koiosFields: ['gov_action_lifetime'], group: 'Governance',
@@ -187,7 +187,7 @@ const ROWS: readonly Row[] = [
   {
     slug: 'drep-activity', ledgerKey: 'dRepActivity', koiosFields: ['drep_activity'], group: 'Governance',
     roles: ['drep'], effect: 'epochs',
-    forYou: 'A DRep who does not vote for {value} becomes inactive, and their stake stops counting until they vote again.',
+    forYou: 'A DRep becomes inactive after {value} without voting or updating their registration. The stake delegated to them stops counting until they do either again.',
   },
   {
     slug: 'committee-min-size', ledgerKey: 'committeeMinSize', koiosFields: ['committee_min_size'], group: 'Governance',
@@ -202,22 +202,22 @@ const ROWS: readonly Row[] = [
   {
     slug: 'drep-voting-thresholds', ledgerKey: 'dRepVotingThresholds', koiosFields: DREP_THRESHOLD_FIELDS, group: 'Governance',
     roles: ['drep'], effect: 'sentence',
-    forYou: 'These set the share of active DRep stake that must vote yes for each type of governance action.',
+    forYou: 'Each threshold sets the share of active DRep stake that must vote yes on one type of governance action.',
   },
   {
     slug: 'pool-voting-thresholds', ledgerKey: 'poolVotingThresholds', koiosFields: POOL_THRESHOLD_FIELDS, group: 'Governance',
     roles: ['spo'], effect: 'sentence',
-    forYou: 'These set the share of stake pool stake that must vote yes on the action types that pools vote on.',
+    forYou: 'Each threshold sets the share of pool voting stake needed to approve a particular type of governance action.',
   },
   {
     slug: 'decentralisation-param', ledgerKey: 'decentralisationParam', koiosFields: ['decentralisation'], group: 'Technical',
     roles: ['spo'], effect: 'sentence', retiredSinceMajor: 7,
-    forYou: 'This set the share of blocks made by the federated nodes, until stake pools made every block.',
+    forYou: 'It set the share of blocks made by federated core nodes until stake pools made every block.',
   },
   {
     slug: 'protocol-version', ledgerKey: 'protocolVersion', koiosFields: ['protocol_major', 'protocol_minor'], group: 'Protocol',
     roles: ['holder', 'drep', 'spo', 'builder'], effect: 'sentence',
-    forYou: 'The network runs protocol version {value}, and each step of the major version is a hard fork.',
+    forYou: 'The network runs protocol version {value}. Each increase in the major version number is a hard fork.',
   },
 ];
 

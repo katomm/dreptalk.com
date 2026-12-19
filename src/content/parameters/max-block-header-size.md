@@ -1,7 +1,7 @@
 ---
 ledgerKey: maxBlockHeaderSize
 plainName: Maximum block header size
-description: "maxBlockHeaderSize caps the size of a Cardano block header, the part nodes check before fetching a block. Its limits and its history."
+description: "maxBlockHeaderSize caps the size of a Cardano block header in bytes. Nodes pass headers around and check them before they fetch the full block."
 related:
   glossary: [spo]
   guides: [voting-as-an-spo]

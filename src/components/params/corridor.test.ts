@@ -42,11 +42,28 @@ describe('corridorModel', () => {
     expect(m.texts.map((g) => g.id)).toEqual(['PCM-01', 'PCM-02', 'PCM-03a', 'PCM-04']);
   });
 
-  it('treats a minimum of zero from "not negative" as no minimum, like the overview rail', () => {
+  it('keeps "not negative" alone out of the minimum and names it as the floor', () => {
     const m = corridorModel(GUARDRAILS.minPoolCost ?? [], null, 170_000_000, [], none);
     expect(m.kind).toBe('halfLine');
     expect(m.min).toBeNull();
     expect(m.max).toBe(500_000_000);
+    expect(m.floorRule?.id).toBe('MPC-01');
+  });
+
+  it('gives a parameter whose only limit is "not negative" a corridor with its floor', () => {
+    const m = corridorModel(GUARDRAILS.poolRetireMaxEpoch ?? [], null, 18, [], none);
+    expect(m.kind).toBe('halfLine');
+    expect(m.min).toBeNull();
+    expect(m.max).toBeNull();
+    expect(m.floorRule?.id).toBe('PRME-01');
+  });
+
+  it('names the floor of each sub-value by its own rule', () => {
+    expect(corridorModel(GUARDRAILS.maxTxExecutionUnits ?? [], 'max_tx_ex_steps', 1, [], none).floorRule?.id).toBe('MTEU-S-02');
+  });
+
+  it('has no floor where a real minimum is drawn', () => {
+    expect(corridorModel(GUARDRAILS.txFeePerByte ?? [], null, 44, [], none).floorRule).toBeNull();
   });
 
   it('keeps "should" rules that bound a value as text, not as drawn limits', () => {

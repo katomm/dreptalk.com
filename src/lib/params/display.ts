@@ -199,10 +199,11 @@ export function railModel(entry: ArchiveEntry, values: Readonly<Record<string, s
   const q = Object.hasOwn(values, field) ? toRational(values[field]) : null;
   if (!q) return null;
   const limits = effectiveLimits(GUARDRAILS[entry.ledgerKey]);
-  // "Not negative" alone is a minimum of zero, which is no limit worth drawing.
+  // "Not negative" alone is a minimum of zero: the rail starts there, and the text names it.
   const min = limits.min && limits.min.n > 0n ? limits.min : null;
+  const floor = !min && limits.min && limits.min.n === 0n ? limits.min : null;
   const max = limits.max;
-  if (!min && !max) return null;
+  if (!min && !max && !floor) return null;
   const value = rationalToNumber(q);
   const lo = min ? rationalToNumber(min) : 0;
   const hiLimit = max ? rationalToNumber(max) : null;
@@ -215,6 +216,7 @@ export function railModel(entry: ArchiveEntry, values: Readonly<Record<string, s
   const zoneFrom = pct(lo);
   const zoneTo = hiLimit !== null ? pct(hiLimit) : 100;
   const bound = (r: Rational) => fieldText(field, formatRationalDecimal(r));
-  const text = min && max ? `${bound(min)} to ${bound(max)}` : min ? `at least ${bound(min)}` : `at most ${bound(max as Rational)}`;
+  const low = min ?? floor;
+  const text = low && max ? `${bound(low)} to ${bound(max)}` : low ? `at least ${bound(low)}` : `at most ${bound(max as Rational)}`;
   return { zoneFrom, zoneWidth: zoneTo - zoneFrom, dot: pct(value), text };
 }

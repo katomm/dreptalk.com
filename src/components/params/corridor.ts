@@ -35,6 +35,11 @@ export interface CorridorModel {
   /** The rule that sets the drawn minimum or maximum, for its ID on the bound. */
   minRule: Guardrail | null;
   maxRule: Guardrail | null;
+  /**
+   * The checked "not negative" rule when it is the only lower limit. The rail
+   * starts at zero, and the lower end names the rule as "at least 0".
+   */
+  floorRule: Guardrail | null;
 }
 
 /** Whether a rule is drawn on the corridor (a checked limit) rather than listed as text. */
@@ -69,10 +74,15 @@ function boundingRule(rails: readonly Guardrail[], subField: string | null, kind
   return candidates.at(-1) ?? null;
 }
 
+/** The checked "not negative" rule of exactly this sub-value or of the whole parameter. */
+function notNegativeRule(rails: readonly Guardrail[], subField: string | null): Guardrail | null {
+  return rails.find((g) => g.kind === 'notNegative' && g.binding === 'y' && (g.subField === null || g.subField === subField)) ?? null;
+}
+
 /**
  * The numeric limits of one value: the intersection of the checked rules. A
- * minimum of zero from "not negative" alone is no limit worth drawing, the same
- * reading as the overview rail.
+ * minimum of zero from "not negative" alone stays out of min, so the rail
+ * starts at zero. The rule is kept as the floor, and the lower end names it.
  */
 export function corridorModel(
   rails: readonly Guardrail[],
@@ -84,7 +94,8 @@ export function corridorModel(
   const limits = effectiveLimits(rails, subField);
   const min = limits.min && limits.min.n > 0n ? rationalToNumber(limits.min) : null;
   const max = limits.max ? rationalToNumber(limits.max) : null;
-  const kind = min !== null && max !== null ? 'interval' : min !== null || max !== null ? 'halfLine' : 'none';
+  const floorRule = min === null && limits.min && limits.min.n === 0n ? notNegativeRule(rails, subField) : null;
+  const kind = min !== null && max !== null ? 'interval' : min !== null || max !== null || floorRule ? 'halfLine' : 'none';
   return {
     kind,
     min,
@@ -96,6 +107,7 @@ export function corridorModel(
     endLabels: [min === null ? null : toEffect(min), max === null ? null : toEffect(max)],
     minRule: min === null ? null : boundingRule(rails, subField, 'min', min),
     maxRule: max === null ? null : boundingRule(rails, subField, 'max', max),
+    floorRule,
   };
 }
 
@@ -186,7 +198,7 @@ export function effectFormatter(entry: ArchiveEntry, field: string, ctx: EffectC
     case 'min_fee_ref_script_cost_per_byte':
       return (v) => `a 10,000 byte reference script adds ${adaText(String(refScriptFeeLovelace(v, 10_000)))}`;
     case 'coins_per_utxo_size':
-      return (v) => `an output with ${CORRIDOR_OUTPUT.label.toLowerCase()} locks ${adaText(String(minAdaLovelace(CORRIDOR_OUTPUT.bytes, BigInt(Math.round(v)))))}`;
+      return (v) => `${CORRIDOR_OUTPUT.phrase} locks ${adaText(String(minAdaLovelace(CORRIDOR_OUTPUT.bytes, BigInt(Math.round(v)))))}`;
     case 'optimal_pool_count':
       return (v) => (ctx.totals && v > 0 ? `pools saturate at about ${approxAda(saturationPointAda(ctx.totals.supplyAda, v))}` : null);
     case 'monetary_expand_rate':

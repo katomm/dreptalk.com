@@ -1,7 +1,7 @@
 ---
 ledgerKey: committeeMaxTermLength
 plainName: Longest term of a committee member
-description: "committeeMaxTermLength sets the longest term a Cardano constitutional committee member can be elected for, in epochs. Its limits and its history."
+description: "committeeMaxTermLength sets the longest term, in epochs, that a Cardano constitutional committee member can be elected for at one time."
 related:
   glossary: [constitutional-committee, update-constitutional-committee]
   guides: [voting-as-a-cc-member]
@@ -12,7 +12,7 @@ updated: 2026-12-19
 
 Members of the constitutional committee are elected with an expiry epoch. This parameter caps how far ahead that expiry may be when a member is added or their term is extended. It makes sure every seat comes up for a new decision regularly. One epoch is 5 days.
 
-At 146 epochs, a member can be elected for at most about two years at a time.
+For example, at 146 epochs, a member can be elected for about two years at most.
 
 The constitution calls it the maximum term length for the constitutional committee members.
 

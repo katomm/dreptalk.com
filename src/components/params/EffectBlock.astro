@@ -98,8 +98,8 @@ const predecessor = archivePredecessor(entry);
   )}
   {perEpoch && series && series.length >= 2 && (
     <p class="effect__note">
-      Computed for every epoch from that epoch's reserves and supply with the parameters then in force, so the line moves
-      with the reserves even while the parameter stays the same. An estimate with the assumptions of the calculator above.
+      Each point uses the reserves, supply and parameter values of that epoch. The line can move as the reserves change,
+      even while this parameter stays the same. It is an estimate with the calculator's assumptions listed above.
     </p>
   )}
   {entry.effect === 'rewardNoHistory' && (

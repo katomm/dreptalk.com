@@ -51,6 +51,9 @@ const PLEDGE_MAX = 10_000_000;
 const STEPS = 1000;
 
 const n0 = (v: number) => v.toLocaleString('en-US', { maximumFractionDigits: 0 });
+/** A share as a percentage, e.g. 0.003 as "0.3%". */
+const percentText = (share: number) => `${(share * 100).toLocaleString('en-US', { maximumFractionDigits: 4 })}%`;
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** A lovelace amount as ada with every significant digit. */
 function lovelaceText(lovelace: bigint): string {
@@ -178,8 +181,8 @@ function RefScriptCalc({ costPerByte }: { costPerByte: number }) {
       <Result
         sentence={`Using a reference script of ${n0(bytes)} bytes adds ${lovelaceText(BigInt(fee))} to the fee.`}
         assumptions={[
-          `${costPerByte.toLocaleString('en-US')} lovelace per byte for the first ${n0(REF_SCRIPT_TIER_BYTES)} bytes. Every further started ${n0(REF_SCRIPT_TIER_BYTES)} bytes cost ${REF_SCRIPT_MULTIPLIER} times the rate of the part before.`,
-          "Only the reference script part of the fee. The transaction's own size and its script execution add to it.",
+          `${costPerByte.toLocaleString('en-US')} lovelace per byte for the first ${n0(REF_SCRIPT_TIER_BYTES)} bytes. The rate per byte rises by a factor of ${REF_SCRIPT_MULTIPLIER} for each further group of up to ${n0(REF_SCRIPT_TIER_BYTES)} bytes.`,
+          "This is only the reference script part of the fee. The transaction's own size and its script execution add to it.",
         ]}
       />
     </>
@@ -193,10 +196,10 @@ function MinUtxoCalc({ rate }: { rate: number }) {
     <>
       <OutputPicker value={output} onChange={setOutput} />
       <Result
-        sentence={`An output with ${output.label.toLowerCase()} (${output.bytes} bytes) must hold at least ${lovelaceText(lovelace)}. You get it back when you spend the output.`}
+        sentence={`${capitalize(output.phrase)} (${output.bytes} bytes) must hold at least ${lovelaceText(lovelace)}. You get it back when you spend the output.`}
         assumptions={[
           `The minimum is (160 + the output's size in bytes) times ${n0(rate)} lovelace per byte.`,
-          `The sizes are typical wallet outputs: ${EXAMPLE_OUTPUTS.map((o) => `${o.label.toLowerCase()} ${o.bytes} bytes`).join(', ')}. Yours can be larger, for example with long token names.`,
+          `These examples use typical output sizes: ${EXAMPLE_OUTPUTS.map((o) => `${o.bytes} bytes for ${o.phrase}`).join(', ')}. Yours can be larger, for example with long token names.`,
         ]}
       />
     </>
@@ -234,8 +237,9 @@ function RewardCalc(p: Pots & Model) {
       <Result
         sentence={`Delegating ${n0(stake)} ada earns about ${approxAda(yearly)} a year before pool fees.${above ? ` Above the saturation point of about ${approxAda(point)} a pool earns nothing extra, so this is capped there.` : ''}`}
         assumptions={[
-          'Your stake alone in a pool with zero pledge that makes every block it is due, before its fixed cost and margin.',
-          `Rewards come from the reserves only (${p.rho} of the reserves each epoch), transaction fees are left out. The treasury takes ${p.tau} of that first.`,
+          'Your stake is the only stake in the pool, and the pool has no pledge. It makes every block it is scheduled to make.',
+          "Rewards are shown before the pool's fixed cost and margin.",
+          `The estimate uses ${percentText(p.rho)} of the reserves per epoch and leaves out transaction fees. The treasury takes ${percentText(p.tau)} of this before staking rewards are paid.`,
           `Reserves and supply of ${potsText(p.epoch)}, with k ${n0(p.k)} and pledge influence ${p.a0} in force.`,
         ]}
       />
@@ -254,8 +258,8 @@ function MinPoolCostCalc(p: Pots & Model & { minPoolCostAda: number }) {
       <Result
         sentence={`Delegating ${n0(stake)} ada to a pool of ${n0(EXAMPLE_POOL_STAKE_ADA)} ada earns about ${approxAda(yearly)} a year after the pool takes its fixed cost of ${approxAda(p.minPoolCostAda)} per epoch.`}
         assumptions={[
-          `A pool of ${n0(EXAMPLE_POOL_STAKE_ADA)} ada with zero pledge and zero margin that makes every block it is due, charging the minimum pool cost.`,
-          'Rewards come from the reserves only, transaction fees are left out.',
+          `A pool of ${n0(EXAMPLE_POOL_STAKE_ADA)} ada with no pledge and no margin charges the minimum pool cost. It makes every block it is scheduled to make.`,
+          'Rewards come from the reserves only. Transaction fees are left out.',
           `Reserves and supply of ${potsText(p.epoch)}, with the reward parameters in force.`,
         ]}
       />
@@ -274,7 +278,7 @@ function PledgeCalc(p: Model & { supplyAda: number; epoch?: number }) {
       <Result
         sentence={`A pool of ${n0(EXAMPLE_POOL_STAKE_ADA)} ada with a pledge of ${n0(pledge)} ada earns about ${bonus.toLocaleString('en-US', { maximumFractionDigits: 2 })}% more rewards than the same pool without pledge.`}
         assumptions={[
-          `A pool of ${n0(EXAMPLE_POOL_STAKE_ADA)} ada below the saturation point that makes every block it is due.`,
+          `A pool of ${n0(EXAMPLE_POOL_STAKE_ADA)} ada stays below the saturation point. It makes every block it is scheduled to make.`,
           `Pledge influence ${p.a0} and k ${n0(p.k)} in force, with the supply of ${potsText(p.epoch)}.`,
         ]}
       />

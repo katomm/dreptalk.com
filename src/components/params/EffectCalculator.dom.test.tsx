@@ -16,7 +16,10 @@ describe('EffectCalculator', () => {
     fireEvent.click(screen.getByLabelText('10 tokens, 1 policy'));
     // (160 + 224 bytes) x 4,310 lovelace.
     expect(result()).toContain('1.65504 ada');
-    expect(result()).toContain('10 tokens, 1 policy');
+    expect(result()).toContain('An output with 10 tokens under 1 policy (224 bytes)');
+    fireEvent.click(screen.getByLabelText('With 1 token'));
+    expect(result()).toContain('An output with 1 token (116 bytes)');
+    expect(result()).not.toMatch(/with with/i);
   });
 
   it('updates the fee when the size slider moves', () => {
@@ -49,6 +52,13 @@ describe('EffectCalculator', () => {
     expect(top).toBeCloseTo(atPoint, 0);
     expect(at('990')).toBe(top);
     expect(result()).toContain('saturation');
+  });
+
+  it('writes the reward assumptions as percentages', () => {
+    render(<EffectCalculator kind="reward" reservesAda={6.5e9} supplyAda={38e9} k={500} a0={0.3} rho={0.003} tau={0.2} />);
+    const text = screen.getByRole('list').textContent ?? '';
+    expect(text).toContain('0.3% of the reserves per epoch');
+    expect(text).toContain('The treasury takes 20% of this');
   });
 
   it('keeps a single step of a logarithmic slider', () => {

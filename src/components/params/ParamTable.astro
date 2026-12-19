@@ -15,9 +15,11 @@ interface Props {
   rows: OverviewRow[];
   cfg: NetworkConfig;
   names: PlainNames;
+  /** The heading of the value column: "Today" for current parameters, "Last value" for retired ones. */
+  valueHeader?: string;
 }
 
-const { id, title, rows, cfg, names } = Astro.props;
+const { id, title, rows, cfg, names, valueHeader = 'Today' } = Astro.props;
 const yearOf = (epoch: number) => new Date(epochStartUnix(epoch, cfg) * 1000).getUTCFullYear();
 ---
 
@@ -30,7 +32,7 @@ const yearOf = (epoch: number) => new Date(epochStartUnix(epoch, cfg) * 1000).ge
       <thead>
         <tr>
           <th scope="col">Parameter</th>
-          <th scope="col">Today</th>
+          <th scope="col">{valueHeader}</th>
           <th scope="col">For you</th>
           <th scope="col">Allowed range</th>
           <th scope="col">Last change</th>
@@ -56,7 +58,7 @@ const yearOf = (epoch: number) => new Date(epochStartUnix(epoch, cfg) * 1000).ge
                   </a>
                 ))}
               </th>
-              <td class="ptable__value" data-label="Today">
+              <td class="ptable__value" data-label={valueHeader}>
                 {value ?? <span class="ptable__muted">no value logged</span>}
                 {current.retiredSince && <span class="ptable__sub">retired since {current.retiredSince}</span>}
               </td>

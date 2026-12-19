@@ -1,7 +1,7 @@
 ---
 // Section C of a parameter page: every change as one event, newest first,
 // with its epoch, date and era, the values before and after (with what they
-// meant in ada where the page has a step chart) and who decided the change.
+// meant in ada where the page has a step chart) and how the change was approved.
 // Cost model events never carry the values.
 import { epochStartUnix, type NetworkConfig, txExplorerUrl } from '@/lib/config/network.js';
 import { type ArchiveEntry, archivePath, archivePredecessor, archiveSuccessor, SECURITY_GROUP } from '@/lib/params/archive.js';
@@ -103,7 +103,7 @@ const newestFirst = [...events].reverse();
                   )}
                 </p>
               ) : isCostModels ? (
-                <p>{isFirst ? 'The first cost models in the log.' : 'The cost models changed.'}</p>
+                <p>{isFirst ? 'The first recorded cost models.' : 'The cost models changed.'}</p>
               ) : (
                 <ul class="tl__changes">
                   {e.changes.map((c) => {
@@ -112,21 +112,22 @@ const newestFirst = [...events].reverse();
                     return (
                       <li>
                         {subLabel(c)}
-                        {before === null ? <>first value {after}</> : <>from {before} to {after}</>}
+                        {before === null ? (e.decider.kind === 'first' ? after : <>first value {after}</>) : <>from {before} to {after}</>}
                       </li>
                     );
                   })}
                 </ul>
               )}
               {effect && <p class="tl__effect">{effect}</p>}
+              {!(isCostModels && e.decider.kind === 'first') && (
               <p class="tl__who">
                 {e.decider.kind === 'govAction' && (
-                  <>Decided by <a href={govActionHref(e.decider.id)}>governance action {e.decider.id.slice(0, 8)}</a>.</>
+                  <>Approved through <a href={govActionHref(e.decider.id)}>governance action {e.decider.id.slice(0, 8)}</a>.</>
                 )}
-                {e.decider.kind === 'updateProposal' && e.decider.txIds.length === 0 && <>Decided by a protocol update proposal.</>}
+                {e.decider.kind === 'updateProposal' && e.decider.txIds.length === 0 && <>Approved through a protocol update proposal.</>}
                 {e.decider.kind === 'updateProposal' && e.decider.txIds.length > 0 && (
                   <>
-                    Decided by a protocol update proposal, transaction{e.decider.txIds.length > 1 ? 's' : ''}{' '}
+                    Approved through a protocol update proposal, transaction{e.decider.txIds.length > 1 ? 's' : ''}{' '}
                     {e.decider.txIds.map((id, i) => (
                       <>
                         {i > 0 && ' and '}
@@ -135,10 +136,11 @@ const newestFirst = [...events].reverse();
                     ))}.
                   </>
                 )}
-                {e.decider.kind === 'conwayGenesis' && <>Set at the Chang hard fork by Conway genesis.</>}
+                {e.decider.kind === 'conwayGenesis' && <>Set at the Chang hard fork using the initial Conway configuration.</>}
                 {e.decider.kind === 'unlinked' && <>Change without a linked governance action.</>}
-                {e.decider.kind === 'first' && <>The first value in the log.</>}
+                {e.decider.kind === 'first' && <>The first recorded value.</>}
               </p>
+              )}
               {e.bootstrap && e.decider.kind === 'govAction' && <p class="tl__bootstrap">{BOOTSTRAP}</p>}
             </li>
           );

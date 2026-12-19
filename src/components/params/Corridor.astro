@@ -43,6 +43,10 @@ const inclusiveHalf = model.minRule?.id === 'VT-GEN-01' ? model.minRule : null;
               <a href={ruleHref(model.minRule)}>{model.minRule.id}</a> at least {text(model.min)}
               {model.endLabels[0] && <span class="corr__effect">{model.endLabels[0]}</span>}
             </>
+          ) : model.floorRule ? (
+            <>
+              <a href={ruleHref(model.floorRule)}>{model.floorRule.id}</a> at least {text(0)}
+            </>
           ) : (
             <span class="corr__open">no minimum</span>
           )}

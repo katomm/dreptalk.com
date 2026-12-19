@@ -96,6 +96,9 @@ describe('values', () => {
       }
     }
     expect(forYouText(entry('gov-action-lifetime'), VALUES)).toBe('A governance action can be voted on for 6 epochs before it expires.');
+    expect(forYouText(entry('execution-unit-prices'), { price_mem: '0.0577', price_step: '0.0000721' })).toBe(
+      'Running Plutus scripts costs 0.0577 lovelace per memory unit and 0.0000721 lovelace per step.',
+    );
   });
 
   it('gives no sentence when the value is missing', () => {
@@ -114,6 +117,14 @@ describe('railModel', () => {
   it('draws a minimum only limit open to the right', () => {
     const r = railModel(entry('max-collateral-inputs'), VALUES)!;
     expect(r.text).toBe('at least 1');
+    expect(r.zoneFrom + r.zoneWidth).toBe(100);
+  });
+
+  it('names the zero floor of a "not negative" rule as the lower end', () => {
+    expect(railModel(entry('min-pool-cost'), { ...VALUES, min_pool_cost: '170000000' })?.text).toBe('0 ada to 500 ada');
+    const r = railModel(entry('pool-retire-max-epoch'), { ...VALUES, max_epoch: '18' })!;
+    expect(r.text).toBe('at least 0 epochs');
+    expect(r.zoneFrom).toBe(0);
     expect(r.zoneFrom + r.zoneWidth).toBe(100);
   });
 

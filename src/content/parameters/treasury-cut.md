@@ -1,7 +1,7 @@
 ---
 ledgerKey: treasuryCut
 plainName: Share of rewards that goes to the treasury
-description: "treasuryCut (tau) sets the share of each epoch's rewards that goes to the Cardano treasury before pools are paid. Its effect, limits and history."
+description: "treasuryCut (tau) sets the share of each epoch's rewards that goes to the Cardano treasury before stake pools and their delegators are paid."
 related:
   glossary: [treasury-withdrawal, delegation]
   guides: [for-delegators, treasury-recipients]
@@ -10,9 +10,9 @@ updated: 2026-12-19
 
 ## What it does
 
-Each epoch the ada released from the reserves and the fees of the epoch form the reward pot. Before any stake pool or delegator is paid, the treasury takes this share of the pot. The rest is the pot that pools and their delegators are paid from. The treasury pays for the work the community approves through treasury withdrawal actions. This parameter is often called tau.
+Each epoch, the ada released from the reserves and the fees of the epoch form the reward pot. Before any stake pool or delegator is paid, the treasury takes this share of the pot. The rest pays the rewards of pools and their delegators. The treasury pays for the work the community approves through treasury withdrawal actions. This parameter is often called tau.
 
-At 20%, one fifth of each epoch's reward pot goes to the treasury, and pools and delegators are paid from the other four fifths. A higher value grows the treasury faster and lowers staking rewards, a lower value does the opposite.
+For example, at 20%, one fifth of each epoch's reward pot goes to the treasury, and pools and delegators are paid from the other four fifths. A higher value grows the treasury faster and lowers staking rewards. A lower value does the opposite.
 
 The constitution also calls it treasury expansion.
 
