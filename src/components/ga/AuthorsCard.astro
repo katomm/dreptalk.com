@@ -20,7 +20,6 @@ const { authors } = Astro.props;
     <ul class="authors">
       {authors.map((name) => <li class="authors__item">{name}</li>)}
     </ul>
-    <p class="authors__hint">Named in the action metadata document.</p>
   </div>
 )}
 
@@ -48,5 +47,4 @@ const { authors } = Astro.props;
     gap: 0.3rem;
   }
   .authors__item { font-size: 0.9rem; color: var(--fg); }
-  .authors__hint { font-size: 0.72rem; color: var(--muted); margin: 0.55rem 0 0; }
 </style>
