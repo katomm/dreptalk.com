@@ -1,6 +1,16 @@
 import { describe, expect, test } from 'vitest';
 import mainnetLogKeys from './__fixtures__/mainnetLogKeys.json';
-import { ARCHIVE, ARCHIVE_INDEX_PATH, archiveByLedgerKey, archiveBySlug, archivePath, archivePaths, SECURITY_GROUP } from './archive.js';
+import {
+  ARCHIVE,
+  ARCHIVE_INDEX_PATH,
+  archiveByLedgerKey,
+  archiveBySlug,
+  archivePath,
+  archivePaths,
+  archivePredecessor,
+  archiveSuccessor,
+  SECURITY_GROUP,
+} from './archive.js';
 import { PARAM_REGISTRY } from '../governance/onchain.js';
 import { payloadKoiosFields } from '../governance/paramLog.js';
 
@@ -93,5 +103,19 @@ describe('SECURITY_GROUP', () => {
       expect(e?.retiredSinceMajor, key).toBeNull();
     }
     expect(SECURITY_GROUP.has('monetaryExpansion')).toBe(false);
+  });
+});
+
+describe('successors', () => {
+  test('a successor is a current entry and a retired entry names it', () => {
+    for (const e of ARCHIVE.filter((x) => x.successorSlug !== null)) {
+      const next = archiveSuccessor(e);
+      expect(e.retiredSinceMajor, e.slug).not.toBeNull();
+      expect(next?.retiredSinceMajor, e.slug).toBeNull();
+      expect(e.successorNote, e.slug).not.toBeNull();
+      expect(archivePredecessor(next!)).toBe(e);
+    }
+    expect(archivePredecessor(archiveBySlug('utxo-cost-per-byte')!)?.slug).toBe('min-utxo-value');
+    expect(archivePredecessor(archiveBySlug('tx-fee-per-byte')!)).toBeNull();
   });
 });

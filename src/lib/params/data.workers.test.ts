@@ -2,7 +2,10 @@
 import { describe, it, expect } from 'vitest';
 import { env } from 'cloudflare:test';
 import { epochStartUnix, resolveNetwork } from '../config/network.js';
-import { loadChangeSummaries, loadOverview, loadParamPage, payloadFieldValues } from './data.js';
+import { paramCardPath, paramCardVersion } from '../og/paramCard.js';
+import { ARCHIVE } from './archive.js';
+import { loadChangeSummaries, loadOpenProposals, loadOverview, loadParamPage, payloadFieldValues } from './data.js';
+import { loadEpochTotals } from './epochTotals.js';
 
 const mainnet = resolveNetwork('mainnet');
 const preprod = resolveNetwork('preprod');
@@ -306,6 +309,25 @@ describe('loadParamPage', () => {
     const p = (await loadParamPage(env.DB, mainnet, 'cost-models', nowIn(674)))!;
     expect(p.events).toHaveLength(1);
     expect(JSON.stringify(p)).not.toContain(String(COST_MODEL_MARKER));
+  });
+
+  it('gives every page and card path the same with the reads shared by the card list', async () => {
+    await seedLog([...MAINNET_LOG, ['dvt_treasury_withdrawal', 600, '0.7', 'pc600#0']], 670);
+    await seedTotals(660, 670);
+    await seedProposal('ratified#0', 'ratified', { txFeePerByte: 47 });
+    const overview = await loadOverview(env.DB, mainnet, nowIn(674));
+    const shared = { lastEpoch: overview.freshness.asOfEpoch, open: await loadOpenProposals(env.DB), totals: await loadEpochTotals(env.DB) };
+    for (const entry of ARCHIVE) {
+      const own = await loadParamPage(env.DB, mainnet, entry.slug, nowIn(674));
+      const withShared = await loadParamPage(env.DB, mainnet, entry.slug, nowIn(674), shared);
+      expect(withShared, entry.slug).toEqual(own);
+      expect(paramCardPath(entry.slug, paramCardVersion(withShared!, 'name')), entry.slug).toBe(paramCardPath(entry.slug, paramCardVersion(own!, 'name')));
+    }
+  });
+
+  it('shares an empty log state as well', async () => {
+    const own = await loadParamPage(env.DB, mainnet, 'monetary-expansion', nowIn(674));
+    expect(await loadParamPage(env.DB, mainnet, 'monetary-expansion', nowIn(674), { lastEpoch: null })).toEqual(own);
   });
 
   it('renders an empty page without a log', async () => {

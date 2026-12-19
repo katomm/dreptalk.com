@@ -6,9 +6,10 @@ import EffectCalculator, { type EffectCalculatorProps } from './EffectCalculator
 import EffectChart from './EffectChart.astro';
 import { inForceNumber } from './corridor.js';
 import type { NetworkConfig } from '@/lib/config/network.js';
+import { archivePath, archivePredecessor } from '@/lib/params/archive.js';
 import type { ParamPage } from '@/lib/params/data.js';
 import { forYouText, valueText } from '@/lib/params/display.js';
-import { SIMPLE_TRANSFER_BYTES } from '@/lib/params/effects.js';
+import { isPerEpochMetric, SIMPLE_TRANSFER_BYTES } from '@/lib/params/effects.js';
 
 interface Props {
   page: ParamPage;
@@ -66,13 +67,14 @@ const CHART_TITLES: Readonly<Record<string, string>> = {
   treasuryPerEpoch: 'Treasury income from the reserves per epoch, in ada',
   saturationPointAda: 'Saturation point of a pool, in ada',
 };
-const PER_EPOCH_METRICS = new Set(['yearlyReturnPer10k', 'treasuryPerEpoch', 'saturationPointAda']);
 
 const calc = calculatorProps();
 const sentence = forYouText(entry, page.current.values);
 const epochs = entry.effect === 'epochs' ? num(entry.koiosFields[0]) : null;
 const chartTitle = seriesMetric !== null && Object.hasOwn(CHART_TITLES, seriesMetric) ? CHART_TITLES[seriesMetric] : null;
 const today = valueText(entry, page.current.values);
+const perEpoch = isPerEpochMetric(seriesMetric);
+const predecessor = archivePredecessor(entry);
 ---
 
 <section class="effect" id="effect" aria-labelledby="effect-title">
@@ -87,15 +89,14 @@ const today = valueText(entry, page.current.values);
   )}
   {calc && <EffectCalculator client:load {...calc} />}
   {series && chartTitle && series.length >= 2 && (
-    <EffectChart points={series} title={chartTitle} step={!PER_EPOCH_METRICS.has(seriesMetric ?? '')} eraMarks={page.eraMarks} cfg={cfg} />
+    <EffectChart points={series} title={chartTitle} step={!perEpoch} eraMarks={page.eraMarks} cfg={cfg} />
   )}
-  {entry.ledgerKey === 'utxoCostPerByte' && (
+  {predecessor && entry.predecessorChartNote && (
     <p class="effect__note">
-      The chart starts with Alonzo, when the minimum became a price for the size of each output (per word until Babbage, per byte since). Before that the fixed
-      {' '}<a href="/protocol-parameters/min-utxo-value/">minUTxOValue</a> set the minimum of every output.
+      {entry.predecessorChartNote[0]}<a href={archivePath(predecessor.slug)}>{predecessor.ledgerKey}</a>{entry.predecessorChartNote[1]}
     </p>
   )}
-  {PER_EPOCH_METRICS.has(seriesMetric ?? '') && series && series.length >= 2 && (
+  {perEpoch && series && series.length >= 2 && (
     <p class="effect__note">
       Computed for every epoch from that epoch's reserves and supply with the parameters then in force, so the line moves
       with the reserves even while the parameter stays the same. An estimate with the assumptions of the calculator above.

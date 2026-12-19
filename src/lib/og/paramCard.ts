@@ -5,9 +5,8 @@
 // the stored object change whenever the card would.
 import type { CardanoNetwork } from '../config/network.js';
 import type { Overview, ParamPage } from '../params/data.js';
-import { shortValueText, valueText } from '../params/display.js';
-import type { SeriesPoint } from '../params/effects.js';
-import { stepSeries } from '../params/effects.js';
+import { headlineValue } from '../params/display.js';
+import { changedValue, isPerEpochMetric, type SeriesPoint, stepSeries } from '../params/effects.js';
 import { ogCardVersion } from './version.js';
 
 // Bump when the layout of these two cards changes. Stored cards never expire,
@@ -27,9 +26,6 @@ export interface ParamCardModel {
   /** The era that removed a retired parameter, null while it is in use. */
   retiredSince: string | null;
 }
-
-// Metrics drawn from the per epoch totals: a new totals epoch moves the line.
-const REWARD_METRICS = new Set(['yearlyReturnPer10k', 'treasuryPerEpoch', 'saturationPointAda']);
 
 /**
  * The value in force at evenly spaced epochs from the first point to the last,
@@ -60,27 +56,18 @@ function sparkPoints(page: ParamPage): SeriesPoint[] {
   return stepSeries(
     events,
     (e) => {
-      const after = e.changes.find((c) => c.field === field)?.after;
-      const n = after == null ? Number.NaN : Number(after);
-      return Number.isFinite(n) ? n : null;
+      const n = changedValue(e, field);
+      return n !== null && Number.isFinite(n) ? n : null;
     },
     end,
   );
-}
-
-/** The value as the page header shows it. */
-function cardValue(page: ParamPage): string | null {
-  const { entry, current, events } = page;
-  if (entry.ledgerKey === 'costModels') return events.length > 0 ? shortValueText(entry, current.values) : null;
-  const composite = entry.koiosFields.length > 1 && entry.ledgerKey !== 'protocolVersion';
-  return composite ? shortValueText(entry, current.values) : valueText(entry, current.values);
 }
 
 export function paramCardModel(page: ParamPage, plainName: string): ParamCardModel {
   return {
     ledgerKey: page.entry.ledgerKey,
     plainName,
-    value: cardValue(page) ?? 'No value logged yet',
+    value: headlineValue(page.entry, page.current.values, page.events.length > 0) ?? 'No value logged yet',
     spark: sampleSteps(sparkPoints(page), SPARK_POINTS),
     retiredSince: page.current.retiredSince,
   };
@@ -95,7 +82,7 @@ export function paramCardModel(page: ParamPage, plainName: string): ParamCardMod
  */
 export function paramCardVersion(page: ParamPage, plainName: string): string {
   const { entry, current, events, series, seriesMetric, latestTotals } = page;
-  const reward = seriesMetric !== null && REWARD_METRICS.has(seriesMetric) && (series?.length ?? 0) > 0;
+  const reward = isPerEpochMetric(seriesMetric) && (series?.length ?? 0) > 0;
   const steps = !reward && series ? series.slice(0, -1).map((p) => `${p.epoch}:${p.value}`).join(',') : '';
   return ogCardVersion([
     'param',

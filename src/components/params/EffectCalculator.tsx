@@ -2,6 +2,7 @@ import { type ReactNode, useId, useState } from 'react';
 import { maxPool, pot } from '@/lib/governance/paramImpact.js';
 import { EXAMPLE_OUTPUTS, type ExampleOutput, minAdaLovelace } from '@/lib/governance/utxoImpact.js';
 import {
+  approxAda,
   EXAMPLE_POOL_STAKE_ADA,
   pledgeBonusPercent,
   REF_SCRIPT_MULTIPLIER,
@@ -12,6 +13,7 @@ import {
   txFeeLovelace,
   yearlyReturnAfterCostPer10kAda,
 } from '@/lib/params/effects.js';
+import { EPOCHS_PER_YEAR } from '@/lib/treasury/runwayProjection.js';
 
 // What a protocol parameter means for you, with your own number: one control
 // (a slider, or a picker of example outputs) and the result as a sentence in
@@ -41,7 +43,6 @@ export type EffectCalculatorProps =
   | ({ kind: 'minPoolCost'; minPoolCostAda: number } & Pots & Model)
   | ({ kind: 'pledge'; supplyAda: number; epoch?: number } & Model);
 
-const EPOCHS_PER_YEAR = 73;
 const DELEGATION_DEFAULT = 10_000;
 const DELEGATION_MIN = 100;
 const DELEGATION_MAX = 200_000_000;
@@ -56,12 +57,6 @@ function lovelaceText(lovelace: bigint): string {
   const whole = (lovelace / 1_000_000n).toLocaleString('en-US');
   const frac = (lovelace % 1_000_000n).toString().padStart(6, '0').replace(/0+$/, '');
   return `${frac ? `${whole}.${frac}` : whole} ada`;
-}
-
-/** An estimated ada amount, rounded to what an estimate can claim. */
-function approxAda(ada: number): string {
-  const digits = ada >= 100 ? 0 : ada >= 1 ? 2 : 4;
-  return `${ada.toLocaleString('en-US', { maximumFractionDigits: digits })} ada`;
 }
 
 /** A value rounded to two significant digits, so slider steps read as round amounts. */

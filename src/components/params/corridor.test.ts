@@ -3,7 +3,7 @@ import { minAdaLovelace } from '@/lib/governance/utxoImpact.js';
 import { archiveBySlug } from '@/lib/params/archive.js';
 import { adaText } from '@/lib/params/display.js';
 import { GUARDRAILS } from '@/lib/params/guardrails.js';
-import { corridorModel, corridorScale, effectFormatter, entryCorridors, uniqueRules } from './corridor.js';
+import { corridorModel, corridorScale, effectFormatter, entryCorridors, SUB_FIELD_LABELS, uniqueRules } from './corridor.js';
 
 const entry = (slug: string) => {
   const e = archiveBySlug(slug);
@@ -131,5 +131,13 @@ describe('uniqueRules', () => {
     const keys = list.map((g) => `${g.id} ${g.subField}`);
     expect(new Set(keys).size).toBe(keys.length);
     expect(list.filter((g) => g.id === 'VT-GEN-01')).toHaveLength(10);
+  });
+});
+
+describe('SUB_FIELD_LABELS', () => {
+  it('labels every sub-value a guardrail names', () => {
+    const fields = Object.values(GUARDRAILS).flatMap((rails) => (rails ?? []).flatMap((g) => (g.subField === null ? [] : [g.subField])));
+    expect(fields.length).toBeGreaterThan(0);
+    expect(fields.filter((f) => !Object.hasOwn(SUB_FIELD_LABELS, f))).toEqual([]);
   });
 });

@@ -4,12 +4,12 @@
 // meant in ada where the page has a step chart) and who decided the change.
 // Cost model events never carry the values.
 import { epochStartUnix, type NetworkConfig, txExplorerUrl } from '@/lib/config/network.js';
-import { type ArchiveEntry, SECURITY_GROUP } from '@/lib/params/archive.js';
-import { fieldText } from '@/lib/params/display.js';
+import { type ArchiveEntry, archivePath, archivePredecessor, archiveSuccessor, SECURITY_GROUP } from '@/lib/params/archive.js';
+import { fieldText, grouped, isMultiField } from '@/lib/params/display.js';
 import type { SeriesPoint } from '@/lib/params/effects.js';
 import { changeCount, type HistoryChange, type HistoryEvent } from '@/lib/params/history.js';
 import { govActionHref } from '@/lib/review/links.js';
-import { SUB_FIELD_LABELS } from './corridor.js';
+import { subFieldLabel } from './corridor.js';
 
 interface Props {
   entry: ArchiveEntry;
@@ -22,14 +22,13 @@ interface Props {
 
 const { entry, events, series, seriesMetric, cfg } = Astro.props;
 const isCostModels = entry.ledgerKey === 'costModels';
-const composite = entry.koiosFields.length > 1;
+const composite = isMultiField(entry);
 const unchanged = events.length > 0 && changeCount(events) === 0;
 const retiredEvent = events.find((e) => e.retirement) ?? null;
 
 const dateText = (epoch: number) =>
   new Date(epochStartUnix(epoch, cfg) * 1000).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const eraText = (e: HistoryEvent) => (e.eraName === e.era ? e.era : `${e.eraName}, ${e.era} era`);
-const grouped = (v: string) => v.replace(/^(\d+)/, (w) => w.replace(/\B(?=(\d{3})+(?!\d))/g, ','));
 
 /** The logged value as it was on chain, when it reads differently from the shown value. */
 function rawText(field: string, raw: string | null, unit: 'perWord' | null): string | null {
@@ -45,7 +44,9 @@ function valueWithRaw(field: string, value: string | null, raw: string | null, u
   return r ? `${shown} (on chain ${r})` : shown;
 }
 
-const subLabel = (c: HistoryChange) => (composite ? `${Object.hasOwn(SUB_FIELD_LABELS, c.field) ? SUB_FIELD_LABELS[c.field] : c.field}: ` : '');
+const subLabel = (c: HistoryChange) => (composite ? `${subFieldLabel(c.field)}: ` : '');
+const successor = archiveSuccessor(entry);
+const predecessor = archivePredecessor(entry);
 
 // What the step chart's metric was before and after an event, from the same series as the chart.
 const EFFECT_LABELS: Readonly<Record<string, string>> = {
@@ -97,8 +98,8 @@ const newestFirst = [...events].reverse();
                     const last = valueWithRaw(c.field, c.before, c.rawBefore, c.rawUnitBefore);
                     return last && <>{subLabel(c)}The last value was {last}.{' '}</>;
                   })}
-                  {entry.slug === 'min-utxo-value' && (
-                    <>Its successor is <a href="/protocol-parameters/utxo-cost-per-byte/">utxoCostPerByte</a>, a price per byte of each output.</>
+                  {successor && (
+                    <>Its successor is <a href={archivePath(successor.slug)}>{successor.ledgerKey}</a>, {entry.successorNote}.</>
                   )}
                 </p>
               ) : isCostModels ? (
@@ -143,10 +144,9 @@ const newestFirst = [...events].reverse();
           );
         })}
       </ol>
-      {entry.slug === 'utxo-cost-per-byte' && (
+      {predecessor && entry.predecessorHistoryNote && (
         <p class="tl-muted">
-          Before Alonzo the fixed <a href="/protocol-parameters/min-utxo-value/">minUTxOValue</a> set the minimum ada of
-          every output.
+          {entry.predecessorHistoryNote[0]}<a href={archivePath(predecessor.slug)}>{predecessor.ledgerKey}</a>{entry.predecessorHistoryNote[1]}
         </p>
       )}
     </>

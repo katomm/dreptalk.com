@@ -9,7 +9,16 @@ import { parameterChangeMap, payloadRational, registryKey } from '../governance/
 import { payloadKoiosFields } from '../governance/paramLog.js';
 import type { ModelParams } from '../governance/paramImpact.js';
 import { ARCHIVE, type ArchiveEntry, archiveByLedgerKey, archiveBySlug } from './archive.js';
-import { plainOutputMinLovelace, refScriptFeeLovelace, rewardSeries, SIMPLE_TRANSFER_BYTES, type SeriesPoint, stepSeries, txFeeLovelace } from './effects.js';
+import {
+  changedValue,
+  plainOutputMinLovelace,
+  refScriptFeeLovelace,
+  rewardSeries,
+  SIMPLE_TRANSFER_BYTES,
+  type SeriesPoint,
+  stepSeries,
+  txFeeLovelace,
+} from './effects.js';
 import { type EpochTotalsRow, loadEpochTotals } from './epochTotals.js';
 import { eraName, hardForkLabel } from './eras.js';
 import type { ChangeSummary } from './links.js';
@@ -160,7 +169,7 @@ function firstYearOf(rows: readonly LogRow[], cfg: NetworkConfig): number | null
 }
 
 /** The open ParameterChange proposals (ratified ones take effect at the next boundary) per ledger key. */
-async function loadOpenProposals(db: D1Database): Promise<Map<string, OpenProposal[]>> {
+export async function loadOpenProposals(db: D1Database): Promise<Map<string, OpenProposal[]>> {
   const { results } = await db
     .prepare(
       `SELECT id, title, status, onchain_payload FROM governance_actions
@@ -284,18 +293,17 @@ export async function loadChangeSummaries(
   const out = new Map<string, ChangeSummary>();
   const entries = [...new Set(ledgerKeys)].map(archiveByLedgerKey).filter((e): e is ArchiveEntry => e !== null);
   if (entries.length === 0) return out;
-  const lastEpoch = await getParamLogState(db);
-  if (lastEpoch === null) return out;
 
   // The protocol major gives the era of each event. At most the 33 entries'
-  // fields, well under the bound parameter limit.
+  // fields, well under the bound parameter limit. Without a log state the
+  // epoch bound is NULL and no row matches.
   const fields = [...new Set([...entries.flatMap((e) => e.koiosFields), 'protocol_major'])];
   const { results } = await db
     .prepare(
       `SELECT param_key, epoch, value_json, gov_action_id FROM param_changes
-       WHERE epoch <= ? AND param_key IN (${fields.map(() => '?').join(', ')})`,
+       WHERE epoch <= (SELECT last_epoch FROM param_log_state WHERE id = 1) AND param_key IN (${fields.map(() => '?').join(', ')})`,
     )
-    .bind(lastEpoch, ...fields)
+    .bind(...fields)
     .all<DbRow>();
   const rows = toLogRows(results);
   const timeline = majorTimeline(rows);
@@ -329,18 +337,12 @@ function seriesMetricOf(entry: ArchiveEntry): string | null {
     case 'deposit':
       return 'depositAda';
     case 'reward':
-      return entry.slug === 'treasury-cut' ? 'treasuryPerEpoch' : 'yearlyReturnPer10k';
+      return entry.seriesMetric ?? 'yearlyReturnPer10k';
     case 'saturation':
       return 'saturationPointAda';
     default:
       return null;
   }
-}
-
-/** The value of one field in an event, null when the event does not change it. */
-function changedValue(event: HistoryEvent, field: string): number | null {
-  const after = event.changes.find((c) => c.field === field)?.after;
-  return after == null ? null : Number(after);
 }
 
 /** The reward model parameters in force per epoch, from the log. */
@@ -446,31 +448,70 @@ function effectSeries(
   }
 }
 
-/** One parameter's page: today's value, its history, open proposals and effect series. Null for an unknown slug. */
-export async function loadParamPage(db: D1Database, cfg: NetworkConfig, slug: string, now: number): Promise<ParamPage | null> {
+/**
+ * Reads a caller loads once for many pages (the card list): the log state,
+ * the open proposals and the epoch totals. A field left undefined is read here.
+ */
+export interface SharedPageData {
+  lastEpoch: number | null;
+  open?: Map<string, OpenProposal[]>;
+  totals?: EpochTotalsRow[];
+}
+
+/** The log state and the log rows of the fields up to it, read together so they agree. */
+async function logRowsWithState(db: D1Database, fields: readonly string[]): Promise<[number | null, DbRow[]]> {
+  const [state, rows] = await db.batch([
+    db.prepare('SELECT last_epoch FROM param_log_state WHERE id = 1'),
+    db
+      .prepare(
+        `SELECT param_key, epoch, value_json, gov_action_id FROM param_changes
+         WHERE epoch <= (SELECT last_epoch FROM param_log_state WHERE id = 1) AND param_key IN (${fields.map(() => '?').join(', ')})`,
+      )
+      .bind(...fields),
+  ]);
+  return [(state.results[0] as { last_epoch: number } | undefined)?.last_epoch ?? null, rows.results as DbRow[]];
+}
+
+/** The log rows of the fields up to a known epoch. */
+async function logRowsUpTo(db: D1Database, fields: readonly string[], lastEpoch: number | null): Promise<DbRow[]> {
+  if (lastEpoch === null) return [];
+  const { results } = await db
+    .prepare(
+      `SELECT param_key, epoch, value_json, gov_action_id FROM param_changes
+       WHERE epoch <= ? AND param_key IN (${fields.map(() => '?').join(', ')})`,
+    )
+    .bind(lastEpoch, ...fields)
+    .all<DbRow>();
+  return results;
+}
+
+/**
+ * One parameter's page: today's value, its history, open proposals and effect
+ * series. Null for an unknown slug. With `shared` the reads it carries are not
+ * repeated and unlinked changes are not logged again for every page.
+ */
+export async function loadParamPage(
+  db: D1Database,
+  cfg: NetworkConfig,
+  slug: string,
+  now: number,
+  shared?: SharedPageData,
+): Promise<ParamPage | null> {
   const entry = archiveBySlug(slug);
   if (!entry) return null;
-  const lastEpoch = await getParamLogState(db);
-  const freshness = freshnessOf(lastEpoch, cfg, now);
 
   const fields = [...new Set([...entry.koiosFields, 'protocol_major', ...dependencyFields(entry)])];
-  const [dbRows, open, totals] = await Promise.all([
-    lastEpoch === null
-      ? Promise.resolve([] as DbRow[])
-      : db
-          .prepare(
-            `SELECT param_key, epoch, value_json, gov_action_id FROM param_changes
-             WHERE epoch <= ? AND param_key IN (${fields.map(() => '?').join(', ')})`,
-          )
-          .bind(lastEpoch, ...fields)
-          .all<DbRow>()
-          .then((r) => r.results),
-    loadOpenProposals(db),
-    usesRewardModel(entry) ? loadEpochTotals(db) : Promise.resolve([] as EpochTotalsRow[]),
+  const [[lastEpoch, dbRows], open, totals] = await Promise.all([
+    shared === undefined
+      ? logRowsWithState(db, fields)
+      : logRowsUpTo(db, fields, shared.lastEpoch).then((r): [number | null, DbRow[]] => [shared.lastEpoch, r]),
+    shared?.open !== undefined ? shared.open : loadOpenProposals(db),
+    !usesRewardModel(entry) ? ([] as EpochTotalsRow[]) : shared?.totals !== undefined ? shared.totals : loadEpochTotals(db),
   ]);
+  const freshness = freshnessOf(lastEpoch, cfg, now);
   const rows = toLogRows(dbRows);
   const timeline = majorTimeline(rows);
-  const events = historyEvents(entry, rows, timeline, cfg.network);
+  const events = historyEvents(entry, rows, timeline, cfg.network, { warnUnlinked: shared === undefined });
   // Totals bounded to the log, so no epoch is paired with parameters the log has not reached.
   const inScope = lastEpoch === null ? [] : totals.filter((t) => t.epoch <= lastEpoch);
   const inForce = valuesInForce(rows, timeline);

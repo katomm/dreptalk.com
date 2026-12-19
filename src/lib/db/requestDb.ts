@@ -9,6 +9,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { env } from 'cloudflare:workers';
 import { hasSessionCookie } from '@/lib/auth/session.js';
+import { PARAM_CARDS_PATH } from '@/lib/params/ogWarm.js';
 
 const store = new AsyncLocalStorage<D1Database>();
 
@@ -24,7 +25,7 @@ function binding(): D1Database | undefined {
  * The protocol parameter cards are warmed by the sync right after it wrote the
  * log, and a lagging replica would store the card of the old data.
  */
-const PRIMARY_ONLY_PREFIXES = ['/api/drep/multisig', '/api/gov-action/status', '/api/protocol-parameters/cards.json', '/og/protocol-parameters'];
+const PRIMARY_ONLY_PREFIXES = ['/api/drep/multisig', '/api/gov-action/status', PARAM_CARDS_PATH, '/og/protocol-parameters'];
 
 /**
  * True when a request may read from a replica: an anonymous GET or HEAD

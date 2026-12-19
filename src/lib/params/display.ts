@@ -58,7 +58,7 @@ function toRational(value: string): Rational | null {
 }
 
 /** A decimal with thousands separators in its whole part. */
-function grouped(decimal: string): string {
+export function grouped(decimal: string): string {
   const [whole, frac] = decimal.split('.');
   const g = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   return frac === undefined ? g : `${g}.${frac}`;
@@ -96,9 +96,19 @@ export function fieldText(field: string, value: string): string {
   }
 }
 
+/** Whether the parameter spans several epoch_params fields. */
+export function isMultiField(entry: Pick<ArchiveEntry, 'koiosFields'>): boolean {
+  return entry.koiosFields.length > 1;
+}
+
+/** Whether the page lists the parameter's fields as labelled sub-values (the protocol version reads as one value). */
+export function hasSubValues(entry: Pick<ArchiveEntry, 'koiosFields' | 'ledgerKey'>): boolean {
+  return isMultiField(entry) && entry.ledgerKey !== 'protocolVersion';
+}
+
 /** Whether the parameter is shown as a short summary on the overview and opened on its own page for the values. */
 export function isComposite(entry: ArchiveEntry): boolean {
-  return entry.koiosFields.length > 1 || entry.ledgerKey === 'costModels';
+  return isMultiField(entry) || entry.ledgerKey === 'costModels';
 }
 
 const EXEC_UNITS = new Set(['maxTxExecutionUnits', 'maxBlockExecutionUnits']);
@@ -141,6 +151,15 @@ export function shortValueText(entry: ArchiveEntry, values: Readonly<Record<stri
   if (EXEC_UNITS.has(entry.ledgerKey)) return 'memory and steps';
   if (entry.ledgerKey === 'executionUnitPrices') return 'memory and step prices';
   return valueText(entry, values);
+}
+
+/**
+ * The value a page header, a share card and the overview show: the short
+ * summary of a composite, the full value otherwise. Cost models only show
+ * their summary once the log has a row for them.
+ */
+export function headlineValue(entry: ArchiveEntry, values: Readonly<Record<string, string>>, hasEvents: boolean): string | null {
+  return entry.ledgerKey === 'costModels' && !hasEvents ? null : shortValueText(entry, values);
 }
 
 /** The entry's "for you" sentence with today's value filled in, null when a needed value is missing. */

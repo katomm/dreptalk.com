@@ -11,7 +11,8 @@ import { currentNetwork, jsonResponse } from '@/lib/api/response';
 import { requestDb } from '@/lib/db/requestDb.js';
 import { paramCardPath, paramCardVersion, paramsIndexCardVersion } from '@/lib/og/paramCard.js';
 import { ARCHIVE } from '@/lib/params/archive.js';
-import { loadOverview, loadParamPage } from '@/lib/params/data.js';
+import { loadOpenProposals, loadOverview, loadParamPage } from '@/lib/params/data.js';
+import { loadEpochTotals } from '@/lib/params/epochTotals.js';
 
 export const prerender = false;
 
@@ -25,13 +26,16 @@ export const GET: APIRoute = async () => {
   const overview = await loadOverview(db, cfg, now);
   if (overview.freshness.asOfEpoch === null || overview.rows.length === 0) return jsonResponse({ cards: [] }, 200, NO_STORE);
 
-  const names = new Map((await getCollection('parameters')).map((e) => [e.id, e.data.plainName]));
+  // The log state, open proposals and totals are the same for every page, so they are read once.
+  const [parameters, open, totals] = await Promise.all([getCollection('parameters'), loadOpenProposals(db), loadEpochTotals(db)]);
+  const names = new Map(parameters.map((e) => [e.id, e.data.plainName]));
+  const shared = { lastEpoch: overview.freshness.asOfEpoch, open, totals };
   const cards = [paramCardPath(null, paramsIndexCardVersion(overview))];
-  // One parameter after the other: a few reads each, well inside the per request query limit.
+  // One parameter after the other: one log read each, well inside the per request query limit.
   for (const entry of ARCHIVE) {
     const plainName = names.get(entry.slug);
     if (plainName === undefined) continue;
-    const page = await loadParamPage(db, cfg, entry.slug, now);
+    const page = await loadParamPage(db, cfg, entry.slug, now, shared);
     if (page && page.freshness.asOfEpoch !== null) cards.push(paramCardPath(entry.slug, paramCardVersion(page, plainName)));
   }
   return jsonResponse({ cards }, 200, NO_STORE);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ARCHIVE, archiveBySlug } from './archive.js';
-import { adaText, fieldText, forYouText, plainName, railModel, shortValueText, valueText } from './display.js';
+import { adaText, fieldText, forYouText, hasSubValues, headlineValue, plainName, railModel, shortValueText, valueText } from './display.js';
 
 const entry = (slug: string) => {
   const e = archiveBySlug(slug);
@@ -122,5 +122,26 @@ describe('railModel', () => {
     expect(railModel(entry('drep-voting-thresholds'), VALUES)).toBeNull();
     expect(railModel(entry('min-utxo-value'), VALUES)).toBeNull();
     expect(railModel(entry('tx-fee-per-byte'), {})).toBeNull();
+  });
+});
+
+describe('headlineValue', () => {
+  it('shows a composite as its summary and a single value in full', () => {
+    expect(headlineValue(entry('max-tx-execution-units'), { max_tx_ex_mem: '14000000', max_tx_ex_steps: '10000000000' }, true)).toBe('memory and steps');
+    expect(headlineValue(entry('protocol-version'), { protocol_major: '10', protocol_minor: '0' }, true)).toBe('10.0');
+    expect(headlineValue(entry('tx-fee-per-byte'), { min_fee_a: '44' }, true)).toBe(valueText(entry('tx-fee-per-byte'), { min_fee_a: '44' }));
+  });
+
+  it('shows the cost model summary only once the log has a row', () => {
+    expect(headlineValue(entry('cost-models'), {}, true)).toBe('one table per Plutus version');
+    expect(headlineValue(entry('cost-models'), {}, false)).toBeNull();
+  });
+});
+
+describe('hasSubValues', () => {
+  it('lists sub-values for composites but reads the protocol version as one value', () => {
+    expect(hasSubValues(entry('drep-voting-thresholds'))).toBe(true);
+    expect(hasSubValues(entry('protocol-version'))).toBe(false);
+    expect(hasSubValues(entry('cost-models'))).toBe(false);
   });
 });

@@ -4,8 +4,9 @@
 // range and the last change. Rows carry their roles for the role chips.
 import MiniRail from './MiniRail.astro';
 import { epochStartUnix, type NetworkConfig } from '@/lib/config/network.js';
+import { archivePath } from '@/lib/params/archive.js';
 import type { OverviewRow } from '@/lib/params/data.js';
-import { forYouText, isComposite, type PlainNames, plainName, railModel, shortValueText } from '@/lib/params/display.js';
+import { forYouText, headlineValue, isMultiField, type PlainNames, plainName, railModel } from '@/lib/params/display.js';
 import { govActionHref } from '@/lib/review/links.js';
 
 interface Props {
@@ -18,7 +19,6 @@ interface Props {
 
 const { id, title, rows, cfg, names } = Astro.props;
 const yearOf = (epoch: number) => new Date(epochStartUnix(epoch, cfg) * 1000).getUTCFullYear();
-const pageHref = (slug: string) => `/protocol-parameters/${slug}/`;
 ---
 
 {rows.length > 0 && (
@@ -40,13 +40,13 @@ const pageHref = (slug: string) => `/protocol-parameters/${slug}/`;
         {rows.map((row) => {
           const { entry, current } = row;
           // No logged row at all reads "no value logged", composites included.
-          const value = row.first ? shortValueText(entry, current.values) : null;
+          const value = headlineValue(entry, current.values, row.first !== null);
           const forYou = forYouText(entry, current.values);
           const rail = railModel(entry, current.values);
           return (
             <tr data-roles={entry.roles.join(' ')}>
               <th scope="row" class="ptable__name">
-                <a href={pageHref(entry.slug)}>
+                <a href={archivePath(entry.slug)}>
                   <code>{entry.ledgerKey}</code>
                 </a>
                 <span class="ptable__plain">{plainName(entry, names)}</span>
@@ -64,8 +64,8 @@ const pageHref = (slug: string) => `/protocol-parameters/${slug}/`;
               <td class="ptable__range" data-label="Allowed range">
                 {current.retiredSince ? (
                   <span class="ptable__muted">retired</span>
-                ) : isComposite(entry) && entry.ledgerKey !== 'costModels' ? (
-                  <a href={pageHref(entry.slug)}>limits per value</a>
+                ) : isMultiField(entry) ? (
+                  <a href={archivePath(entry.slug)}>limits per value</a>
                 ) : rail ? (
                   <MiniRail model={rail} />
                 ) : (

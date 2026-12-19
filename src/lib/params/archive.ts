@@ -29,9 +29,23 @@ export interface ArchiveEntry {
   retiredSinceMajor: number | null;
   /** The constitution's name when it differs from the ledger key. */
   constitutionName: string | null;
+  /** The effect series when the effect kind's default does not fit, null for the default. */
+  seriesMetric: string | null;
+  /** The slug of the parameter that replaced a retired one, null for none. */
+  successorSlug: string | null;
+  /** What the successor is, closing "Its successor is X, ..." on the retirement event. */
+  successorNote: string | null;
+  /** The text before and after the predecessor's link under the history. */
+  predecessorHistoryNote: LinkedNote | null;
+  /** The text before and after the predecessor's link under the effect chart. */
+  predecessorChartNote: LinkedNote | null;
 }
 
-type Row = Omit<ArchiveEntry, 'retiredSinceMajor' | 'constitutionName'> & Partial<Pick<ArchiveEntry, 'retiredSinceMajor' | 'constitutionName'>>;
+/** A sentence around one link: the text before it and the text after it. */
+export type LinkedNote = readonly [string, string];
+
+type Optional = 'retiredSinceMajor' | 'constitutionName' | 'seriesMetric' | 'successorSlug' | 'successorNote' | 'predecessorHistoryNote' | 'predecessorChartNote';
+type Row = Omit<ArchiveEntry, Optional> & Partial<Pick<ArchiveEntry, Optional>>;
 
 const ROWS: readonly Row[] = [
   {
@@ -52,11 +66,17 @@ const ROWS: readonly Row[] = [
   {
     slug: 'utxo-cost-per-byte', ledgerKey: 'utxoCostPerByte', koiosFields: ['coins_per_utxo_size'], group: 'Economic',
     roles: ['holder', 'builder'], effect: 'minUtxo',
+    predecessorHistoryNote: ['Before Alonzo the fixed ', ' set the minimum ada of every output.'],
+    predecessorChartNote: [
+      'The chart starts with Alonzo, when the minimum became a price for the size of each output (per word until Babbage, per byte since). Before that the fixed ',
+      ' set the minimum of every output.',
+    ],
     forYou: 'Every output must hold at least {valueAda} for each byte it takes up, and you get it back when the output is spent.',
   },
   {
     slug: 'min-utxo-value', ledgerKey: 'minUTxOValue', koiosFields: ['min_utxo_value'], group: 'Economic',
     roles: ['holder', 'builder'], effect: 'sentence', retiredSinceMajor: 5,
+    successorSlug: 'utxo-cost-per-byte', successorNote: 'a price per byte of each output',
     forYou: 'Before Alonzo every output had to hold at least {valueAda}.',
   },
   {
@@ -86,7 +106,7 @@ const ROWS: readonly Row[] = [
   },
   {
     slug: 'treasury-cut', ledgerKey: 'treasuryCut', koiosFields: ['treasury_growth_rate'], group: 'Economic',
-    roles: ['holder', 'drep'], effect: 'reward',
+    roles: ['holder', 'drep'], effect: 'reward', seriesMetric: 'treasuryPerEpoch',
     forYou: "The treasury takes {value} of each epoch's rewards before stake pools and delegators are paid.",
   },
   {
@@ -205,6 +225,11 @@ export const ARCHIVE: readonly ArchiveEntry[] = ROWS.map((row) => ({
   ...row,
   retiredSinceMajor: row.retiredSinceMajor ?? null,
   constitutionName: row.constitutionName ?? null,
+  seriesMetric: row.seriesMetric ?? null,
+  successorSlug: row.successorSlug ?? null,
+  successorNote: row.successorNote ?? null,
+  predecessorHistoryNote: row.predecessorHistoryNote ?? null,
+  predecessorChartNote: row.predecessorChartNote ?? null,
 }));
 
 /**
@@ -228,6 +253,18 @@ const BY_SLUG = new Map(ARCHIVE.map((e) => [e.slug, e]));
 
 export function archiveBySlug(slug: string): ArchiveEntry | null {
   return BY_SLUG.get(slug) ?? null;
+}
+
+const BY_SUCCESSOR = new Map(ARCHIVE.flatMap((e) => (e.successorSlug === null ? [] : [[e.successorSlug, e] as const])));
+
+/** The retired parameter the entry replaced, or null. */
+export function archivePredecessor(entry: Pick<ArchiveEntry, 'slug'>): ArchiveEntry | null {
+  return BY_SUCCESSOR.get(entry.slug) ?? null;
+}
+
+/** The parameter that replaced a retired entry, or null. */
+export function archiveSuccessor(entry: Pick<ArchiveEntry, 'successorSlug'>): ArchiveEntry | null {
+  return entry.successorSlug === null ? null : archiveBySlug(entry.successorSlug);
 }
 
 const BY_LEDGER_KEY = new Map(ARCHIVE.map((e) => [e.ledgerKey, e]));

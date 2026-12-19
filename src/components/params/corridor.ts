@@ -1,12 +1,12 @@
 // The constitution's numeric limits of one parameter value as a corridor on
 // the parameter page: the allowed zone, today's value, the open proposals and
 // both ends translated into what they mean in ada. Pure, the page renders it.
-import { maxPool, pot } from '@/lib/governance/paramImpact.js';
 import { EXAMPLE_OUTPUTS, minAdaLovelace } from '@/lib/governance/utxoImpact.js';
 import type { ArchiveEntry } from '@/lib/params/archive.js';
 import type { OpenProposal } from '@/lib/params/data.js';
-import { adaText } from '@/lib/params/display.js';
+import { adaText, isMultiField } from '@/lib/params/display.js';
 import {
+  approxAda,
   EXAMPLE_POOL_STAKE_ADA,
   pledgeBonusPercent,
   refScriptFeeLovelace,
@@ -15,6 +15,7 @@ import {
   treasuryPerEpochAda,
   txFeeLovelace,
   yearlyReturnAfterCostPer10kAda,
+  yearlyReturnPer10kAda,
 } from '@/lib/params/effects.js';
 import { effectiveLimits, GUARDRAILS, type Guardrail } from '@/lib/params/guardrails.js';
 import { rationalToNumber } from '@/lib/format/rational.js';
@@ -136,18 +137,11 @@ export interface EffectContext {
   totals: { reservesAda: number; supplyAda: number } | null;
 }
 
-const EPOCHS_PER_YEAR = 73;
 const DAYS_PER_EPOCH = 5;
 /** The example pledge of the pledge influence effect. */
 export const EXAMPLE_PLEDGE_ADA = 100_000;
 /** The example output of the minimum ada effect on the corridor. */
 export const CORRIDOR_OUTPUT = EXAMPLE_OUTPUTS.find((o) => o.id === 'tokens10') ?? EXAMPLE_OUTPUTS[0];
-
-/** An estimated ada amount, rounded to what an estimate can claim. */
-export function approxAda(ada: number): string {
-  const digits = ada >= 100 ? 0 : ada >= 1 ? 2 : 4;
-  return `${ada.toLocaleString('en-US', { maximumFractionDigits: digits })} ada`;
-}
 
 /** A value in force as a number, null when it is missing or not a number. */
 export function inForceNumber(inForce: Readonly<Record<string, string>>, field: string): number | null {
@@ -199,8 +193,7 @@ export function effectFormatter(entry: ArchiveEntry, field: string, ctx: EffectC
       return (v) => {
         const p = modelWith(ctx, field, v);
         if (!p || !ctx.totals) return null;
-        const yearly = maxPool(10_000, 0, p.k, p.a0, ctx.totals.supplyAda) * pot(ctx.totals, p) * EPOCHS_PER_YEAR;
-        return `10,000 ada earn about ${approxAda(yearly)} a year`;
+        return `10,000 ada earn about ${approxAda(yearlyReturnPer10kAda(ctx.totals, p))} a year`;
       };
     case 'treasury_growth_rate':
       return (v) => {
@@ -255,6 +248,9 @@ export const SUB_FIELD_LABELS: Readonly<Record<string, string>> = {
   protocol_minor: 'Minor version',
 };
 
+/** A sub-value's plain label, the Koios field itself when it has none. */
+export const subFieldLabel = (field: string): string => (Object.hasOwn(SUB_FIELD_LABELS, field) ? SUB_FIELD_LABELS[field] : field);
+
 export interface EntryCorridor {
   field: string;
   /** The sub-value's label, null for a single value parameter. */
@@ -276,7 +272,7 @@ export function entryCorridors(
 ): EntryCorridor[] {
   const rails = Object.hasOwn(GUARDRAILS, entry.ledgerKey) ? GUARDRAILS[entry.ledgerKey] : undefined;
   if (!rails || entry.retiredSinceMajor !== null) return [];
-  const composite = entry.koiosFields.length > 1;
+  const composite = isMultiField(entry);
   return entry.koiosFields.map((field) => {
     const raw = Object.hasOwn(values, field) ? Number(values[field]) : Number.NaN;
     const proposals = open.flatMap((p) => {
@@ -285,7 +281,7 @@ export function entryCorridors(
     });
     return {
       field,
-      label: composite ? (Object.hasOwn(SUB_FIELD_LABELS, field) ? SUB_FIELD_LABELS[field] : field) : null,
+      label: composite ? subFieldLabel(field) : null,
       model: corridorModel(
         rails,
         composite ? field : null,

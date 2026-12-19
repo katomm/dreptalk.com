@@ -4,13 +4,18 @@
 // basis of epoch_totals (supply). Pure, no I/O.
 import { type ModelParams, maxPool, pot } from '../governance/paramImpact.js';
 import { EXAMPLE_OUTPUTS, UTXO_OVERHEAD_BYTES } from '../governance/utxoImpact.js';
+import { EPOCHS_PER_YEAR } from '../treasury/runwayProjection.js';
 import type { EpochTotalsRow } from './epochTotals.js';
 import type { HistoryEvent } from './history.js';
 
 /** A simple ada transfer: one input, two outputs, one signature. */
 export const SIMPLE_TRANSFER_BYTES = 300;
 
-const EPOCHS_PER_YEAR = 73;
+/** An estimated ada amount, rounded to what an estimate can claim. */
+export function approxAda(ada: number): string {
+  const digits = ada >= 100 ? 0 : ada >= 1 ? 2 : 4;
+  return `${ada.toLocaleString('en-US', { maximumFractionDigits: digits })} ada`;
+}
 
 /** The ledger's linear fee: a per byte plus b fixed, in lovelace. */
 export function txFeeLovelace(a: bigint, b: bigint, sizeBytes: number): bigint {
@@ -106,9 +111,22 @@ export function pledgeBonusPercent(t: { supplyAda: number }, p: ModelParams, poo
   return (withPledge / without - 1) * 100;
 }
 
+// Effect metrics computed for every epoch from that epoch's totals, so they
+// move with the reserves even while the parameter stays the same.
+const PER_EPOCH_METRICS: ReadonlySet<string> = new Set(['yearlyReturnPer10k', 'treasuryPerEpoch', 'saturationPointAda']);
+
+/** Whether a series metric is drawn from the per epoch totals rather than stepping with the parameter. */
+export const isPerEpochMetric = (metric: string | null): boolean => metric !== null && PER_EPOCH_METRICS.has(metric);
+
 export interface SeriesPoint {
   epoch: number;
   value: number;
+}
+
+/** The value of one field in an event, null when the event does not change it. */
+export function changedValue(event: HistoryEvent, field: string): number | null {
+  const after = event.changes.find((c) => c.field === field)?.after;
+  return after == null ? null : Number(after);
 }
 
 /**

@@ -17,7 +17,7 @@ import { currentNetwork } from '@/lib/api/response';
 import { epochStartUnix } from '@/lib/config/network.js';
 import { requestDb } from '@/lib/db/requestDb.js';
 import { cacheControlForSynced } from '@/lib/forum/view.js';
-import type { ArchiveGroup } from '@/lib/params/archive.js';
+import { ARCHIVE_INDEX_PATH, type ArchiveGroup, archivePath } from '@/lib/params/archive.js';
 import { loadOverview, type OverviewRow } from '@/lib/params/data.js';
 import { paramCardPath, paramsIndexCardVersion } from '@/lib/og/paramCard.js';
 
@@ -25,11 +25,10 @@ const DESCRIPTION =
   "Every Cardano protocol parameter with today's value, what it means for you, the limits the constitution allows and its full change history.";
 
 const cfg = currentNetwork();
-// Plain names by slug from the parameter explanations.
-const names = Object.fromEntries((await getCollection('parameters')).map((e) => [e.id, e.data.plainName]));
 const db = requestDb();
-const now = Date.now();
-const overview = db ? await loadOverview(db, cfg, now) : null;
+const [parameters, overview] = await Promise.all([getCollection('parameters'), db ? loadOverview(db, cfg, Date.now()) : null]);
+// Plain names by slug from the parameter explanations.
+const names = Object.fromEntries(parameters.map((e) => [e.id, e.data.plainName]));
 const ready = overview !== null && overview.freshness.asOfEpoch !== null && overview.rows.length > 0;
 Astro.response.headers.set('Cache-Control', ready ? cacheControlForSynced(Astro.locals.user) : 'no-store');
 const ogImage = ready && overview ? paramCardPath(null, paramsIndexCardVersion(overview)) : undefined;
@@ -60,7 +59,7 @@ const ld =
         '@type': 'Dataset',
         name: 'Cardano protocol parameters',
         description: DESCRIPTION,
-        url: new URL('/protocol-parameters/', Astro.url.origin).href,
+        url: new URL(ARCHIVE_INDEX_PATH, Astro.url.origin).href,
         // Up to the epoch the log has reached, not today, when the log is behind.
         temporalCoverage: `${dateOf(overview.firstEpoch)}/${dateOf(overview.freshness.asOfEpoch ?? overview.freshness.currentEpoch)}`,
         isAccessibleForFree: true,
@@ -89,7 +88,7 @@ const jump = [...byGroup.filter((g) => g.rows.length > 0), ...(retired.length > 
 
         {protocol && (
           <p class="pp-version">
-            <a href="/protocol-parameters/protocol-version/">
+            <a href={archivePath('protocol-version')}>
               Protocol version {protocol.major}.{protocol.minor}, {protocol.name}
             </a>
           </p>
