@@ -16,6 +16,8 @@ test('the constitution in force shows its parts with stable links', async ({ pag
   await expect(page.locator('#param-04a')).toContainText('Not script checkable');
   // The source's hard wrapping is joined back into one paragraph.
   await expect(page.locator('#param-03a')).toContainText('critical to the operation of the blockchain requires');
+  // A guardrail of exactly one parameter links to that parameter's page.
+  await expect(page.locator('#tfpb-01 a[href="/protocol-parameters/tx-fee-per-byte/"]')).toBeVisible();
 
   const toc = page.getByRole('navigation', { name: 'Contents' });
   await toc.getByRole('link', { name: 'Section 3 Election Process' }).click();
