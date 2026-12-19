@@ -1385,9 +1385,10 @@ if (isDraftTopic && db && topic) {
     )}
 
     {/* Term tooltips only on the synced governance prose (abstract, proposer
-        rationale, vote rationales), never on user-authored posts. */}
+        rationale, vote rationales), never on user-authored posts. Advanced
+        terms only, since DReps read these pages and know the basic ones. */}
     {isGovernanceTopic && govAction && (
-      <GlossaryTerms hosts=".ga-abstract__body, .ga-rationale .prose, .ga-positions__rationale-body, .ga-highlights__body" />
+      <GlossaryTerms level="advanced" hosts=".ga-abstract__body, .ga-rationale .prose, .ga-positions__rationale-body, .ga-highlights__body" />
     )}
   </Layout>
 )}

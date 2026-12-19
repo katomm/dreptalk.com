@@ -2,7 +2,9 @@
 // glossary entry, at build time. The edition files stay untouched, so the fact
 // check keeps reading exactly the prose that was written. Headings, existing
 // links and code are left alone, and each term links once per edition: one
-// link already explains the term, repeated links read as noise.
+// link already explains the term, repeated links read as noise. DReps read the
+// review, so only advanced terms link (the tier lives in glossary/patterns.ts).
+import { isAdvancedTerm } from '../glossary/patterns.js';
 
 interface MdNode {
   type: string;
@@ -49,6 +51,7 @@ interface Phrase {
 }
 
 const PHRASES: Phrase[] = Object.entries(GLOSSARY_PHRASES)
+  .filter(([slug]) => isAdvancedTerm(slug))
   .flatMap(([slug, texts]) => texts.map((text) => ({ slug, text, caseSensitive: /\p{Lu}/u.test(text.slice(1)) })))
   .sort((a, b) => b.text.length - a.text.length);
 

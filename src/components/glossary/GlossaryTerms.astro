@@ -10,26 +10,30 @@
 // Any element on the page can reuse the same tooltip with its own text instead of
 // a glossary entry: give it data-tip-term and data-tip-text (no link is shown).
 import { getGlossaryPayloadJson } from '@/lib/glossary/payload.js';
+import type { GlossaryLevel } from '@/lib/glossary/patterns.js';
 
 interface Props {
   // Comma-separated CSS selector list of the containers to annotate.
   hosts: string;
+  // Which terms get marked: every term by default, or only the advanced ones
+  // on pages read by DReps, who know the basic terms already.
+  level?: GlossaryLevel;
 }
 
-const { hosts } = Astro.props;
+const { hosts, level = 'all' } = Astro.props;
 const payloadJson = await getGlossaryPayloadJson();
 ---
 
 <script type="application/json" id="glossary-terms-payload" set:html={payloadJson} />
 
-<div class="glossary-tooltip" id="glossaryTooltip" data-hosts={hosts} role="tooltip">
+<div class="glossary-tooltip" id="glossaryTooltip" data-hosts={hosts} data-level={level} role="tooltip">
   <span class="glossary-tooltip__term"></span>
   <span class="glossary-tooltip__text"></span>
   <a class="glossary-tooltip__link" href="/glossary/">Full glossary entry</a>
 </div>
 
 <script>
-  import { GLOSSARY_PATTERNS, firstMatch } from '@/lib/glossary/patterns.js';
+  import { type GlossaryLevel, firstMatch, patternsFor } from '@/lib/glossary/patterns.js';
 
   type Entry = { term: string; description: string };
 
@@ -38,7 +42,8 @@ const payloadJson = await getGlossaryPayloadJson();
   const SKIP_SELECTOR = 'a, code, pre, script, style, h1, h2, h3, h4, table, .glossary-tooltip, .help-demo';
 
   /** Wraps the first occurrence of each term in a link to its glossary entry. */
-  function annotate(hosts: string) {
+  function annotate(hosts: string, level: GlossaryLevel) {
+    const termCount = patternsFor(level).length;
     const seen = new Set<string>();
     for (const host of document.querySelectorAll<HTMLElement>(hosts)) {
       const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT, {
@@ -56,11 +61,11 @@ const payloadJson = await getGlossaryPayloadJson();
       while (queue.length > 0) {
         // Every term is marked at most once, so stop as soon as all are found
         // instead of walking the rest of what can be a very long page.
-        if (seen.size === GLOSSARY_PATTERNS.length) return;
+        if (seen.size === termCount) return;
 
         const node = queue.shift() as Text;
         const text = node.textContent ?? '';
-        const match = firstMatch(text, seen);
+        const match = firstMatch(text, seen, level);
         if (!match) continue;
         seen.add(match.key);
 
@@ -101,7 +106,7 @@ const payloadJson = await getGlossaryPayloadJson();
     // was rendered.
     document.body.appendChild(tooltip);
 
-    annotate(hosts);
+    annotate(hosts, tooltip.dataset.level === 'advanced' ? 'advanced' : 'all');
 
     // Touch path: first tap shows the tooltip, second tap on the same term
     // navigates. The hover/focus path stays click-to-navigate.
