@@ -182,15 +182,22 @@ const gaCountdown = governance
     border: 1px solid var(--border);
   }
   .topic-row__body { flex: 1; min-width: 0; }
+  /* No wrapping: a long title wraps inside its own box, so the leading icons stay
+     beside its first line instead of sitting alone on a line above it. Text items
+     share the title's first baseline, the icons are centered on that first line. */
   .topic-row__titleline {
     display: flex;
     gap: 0.5rem;
-    align-items: center;
-    flex-wrap: wrap;
+    align-items: baseline;
   }
-  .topic-row__glyph { flex-shrink: 0; color: var(--muted); }
+  .topic-row__glyph {
+    flex-shrink: 0;
+    color: var(--muted);
+    align-self: flex-start;
+    margin-top: calc((1lh - 13px) / 2);
+  }
   .topic-row__glyph--pin { color: var(--accent); }
-  .topic-row__title { font-weight: 500; text-decoration: none; color: var(--fg); }
+  .topic-row__title { font-weight: 500; text-decoration: none; color: var(--fg); min-width: 0; overflow-wrap: anywhere; }
   .topic-row__title:hover { text-decoration: underline; }
   .topic-row__cat {
     font-size: 0.6875rem;
@@ -199,6 +206,8 @@ const gaCountdown = governance
     border-radius: 999px;
     padding: 0.05rem 0.4rem;
     text-decoration: none;
+    flex-shrink: 0;
+    white-space: nowrap;
   }
   .topic-row__gabadge {
     font-size: 0.6875rem;
@@ -209,6 +218,8 @@ const gaCountdown = governance
     background: var(--badge);
     border-radius: 0.25rem;
     padding: 0.05rem 0.4rem;
+    flex-shrink: 0;
+    white-space: nowrap;
   }
   .topic-row__meta {
     font-size: 0.8125rem;
@@ -250,7 +261,12 @@ const gaCountdown = governance
   }
   .topic-row__tally-label { font-size: 0.6875rem; color: var(--muted); flex-shrink: 0; }
   /* Discussions-variant leading type icon, inline before the title. */
-  .topic-row__type-icon { flex-shrink: 0; color: var(--muted); }
+  .topic-row__type-icon {
+    flex-shrink: 0;
+    color: var(--muted);
+    align-self: flex-start;
+    margin-top: calc((1lh - 15px) / 2);
+  }
   /* Discussions-variant excerpt: muted single line, ellipsized rather than wrapped. */
   .topic-row__excerpt {
     margin: 0.3rem 0 0;
