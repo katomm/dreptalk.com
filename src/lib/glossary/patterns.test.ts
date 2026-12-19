@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
-import { GLOSSARY_PATTERNS, firstMatch } from './patterns.js';
+import { GLOSSARY_PATTERNS, firstMatch, isAdvancedTerm } from './patterns.js';
 
 describe('GLOSSARY_PATTERNS', () => {
   it('every key has a matching glossary entry file', () => {
@@ -40,5 +40,26 @@ describe('GLOSSARY_PATTERNS', () => {
 
   it('does not match inside bech32 DRep ids', () => {
     expect(matchKey('drep1abcdefghijklmnop')).toBeUndefined();
+  });
+
+  it('marks exactly the governance action types DReps may not know as advanced', () => {
+    const advanced = GLOSSARY_PATTERNS.filter((p) => p.tier === 'advanced').map((p) => p.key).sort();
+    expect(advanced).toEqual(['hard-fork-initiation', 'info-action', 'motion-of-no-confidence', 'new-constitution', 'update-constitutional-committee']);
+    for (const { key, tier } of GLOSSARY_PATTERNS) expect(['basic', 'advanced'], key).toContain(tier);
+    expect(isAdvancedTerm('info-action')).toBe(true);
+    expect(isAdvancedTerm('drep')).toBe(false);
+  });
+
+  it('matches only advanced terms at the advanced level', () => {
+    const text = 'DReps voted on the info action and the hard fork';
+    expect(firstMatch(text, undefined, 'advanced')).toMatchObject({ key: 'info-action', index: 19 });
+    expect(firstMatch(text, new Set(['info-action']), 'advanced')?.key).toBe('hard-fork-initiation');
+    expect(firstMatch('DReps and voting power', undefined, 'advanced')).toBeUndefined();
+    expect(firstMatch(text, undefined, 'all')?.key).toBe('drep');
+  });
+
+  it('keeps longer phrases first at the advanced level', () => {
+    expect(firstMatch('to update the constitutional committee', undefined, 'advanced')?.key).toBe('update-constitutional-committee');
+    expect(firstMatch('the constitutional committee voted', undefined, 'advanced')).toBeUndefined();
   });
 });

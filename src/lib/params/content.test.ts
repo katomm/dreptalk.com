@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { parse as parseYaml } from 'yaml';
 import { ARCHIVE } from './archive.js';
 import { parameterFrontmatterSchema } from './contentSchema.js';
+import { PARAM_PLAIN_NAMES } from './mentions.js';
 
 const CONTENT = path.join(import.meta.dirname, '../../content');
 const ids = (dir: string) =>
@@ -26,6 +27,10 @@ describe('parameter explanations', () => {
 
   it('joins each file to its entry by ledger key', () => {
     for (const e of ARCHIVE) expect(bySlug.get(e.slug)?.frontmatter.ledgerKey, e.slug).toBe(e.ledgerKey);
+  });
+
+  it('keeps the plain names of the post mentions in step with the frontmatter', () => {
+    for (const f of files) expect(PARAM_PLAIN_NAMES[f.slug], f.slug).toBe(f.frontmatter.plainName);
   });
 
   it('keeps every meta description at most 160 characters', () => {

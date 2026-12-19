@@ -14,39 +14,39 @@ async function render(md: string, path = '/repo/src/content/review/epochs-600-60
 
 describe('remarkGlossaryLinks', () => {
   it('links the first mention of a term and leaves later ones as text', async () => {
-    const html = await render('The DReps voted. Later the DReps voted again.');
-    expect(html).toBe('<p>The <a href="/glossary/drep/" class="glossary-link">DReps</a> voted. Later the DReps voted again.</p>');
+    const html = await render('The info action passed. Later the info action closed.');
+    expect(html).toBe('<p>The <a href="/glossary/info-action/" class="glossary-link">info action</a> passed. Later the info action closed.</p>');
   });
 
   it('treats singular and plural as one term', async () => {
-    const html = await render('One DRep spoke.\n\nTwo DReps agreed.');
+    const html = await render('One info action.\n\nTwo info actions.');
     expect(html.match(/glossary-link/g)).toHaveLength(1);
   });
 
-  it('matches acronyms only in their exact case and on word boundaries', async () => {
-    const html = await render('DRepTalk and drep1abc and the spo list, then an SPO.');
-    expect(html).toContain('<a href="/glossary/spo/" class="glossary-link">SPO</a>');
-    expect(html).not.toContain('/glossary/drep/');
+  it('leaves basic terms unlinked, since DReps read the review', async () => {
+    const html = await render('DReps, SPOs, voting power, treasury withdrawals and the constitutional committee.');
+    expect(html).not.toContain('glossary-link');
   });
 
-  it('matches plain phrases in any case and prefers the longer phrase', async () => {
-    const html = await render('Treasury withdrawals rose, while the Constitutional Committee met.');
-    expect(html).toContain('<a href="/glossary/treasury-withdrawal/" class="glossary-link">Treasury withdrawals</a>');
-    expect(html).toContain('<a href="/glossary/constitutional-committee/" class="glossary-link">Constitutional Committee</a>');
+  it('matches phrases in any case and on word boundaries', async () => {
+    const html = await render('A Hard Fork, then a New Constitution, but no hardforking.');
+    expect(html).toContain('<a href="/glossary/hard-fork-initiation/" class="glossary-link">Hard Fork</a>');
+    expect(html).toContain('<a href="/glossary/new-constitution/" class="glossary-link">New Constitution</a>');
+    expect(html.match(/glossary-link/g)).toHaveLength(2);
   });
 
   it('leaves headings, existing links and code alone', async () => {
-    const html = await render('## DReps in charge\n\n[The DRep list](/dreps/) and `DRep` code.\n\nNow a DRep.');
-    expect(html).toContain('<h2>DReps in charge</h2>');
-    expect(html).toContain('<a href="/dreps/">The DRep list</a>');
-    expect(html).toContain('<code>DRep</code>');
-    expect(html).toContain('Now a <a href="/glossary/drep/" class="glossary-link">DRep</a>.');
+    const html = await render('## The hard fork\n\n[A hard fork](/x/) and `hard fork` code.\n\nNow a hard fork.');
+    expect(html).toContain('<h2>The hard fork</h2>');
+    expect(html).toContain('<a href="/x/">A hard fork</a>');
+    expect(html).toContain('<code>hard fork</code>');
+    expect(html).toContain('Now a <a href="/glossary/hard-fork-initiation/" class="glossary-link">hard fork</a>.');
   });
 
   it('links inside emphasis and table cells', async () => {
-    const html = await render('**The hard fork** landed.\n\n| a |\n|---|\n| voting power |');
+    const html = await render('**The hard fork** passed.\n\n| a |\n|---|\n| info action |');
     expect(html).toContain('<strong>The <a href="/glossary/hard-fork-initiation/" class="glossary-link">hard fork</a></strong>');
-    expect(html).toContain('<a href="/glossary/voting-power/" class="glossary-link">voting power</a>');
+    expect(html).toContain('<a href="/glossary/info-action/" class="glossary-link">info action</a>');
   });
 
   it('leaves the bare delegation option "no confidence" unlinked', async () => {
@@ -56,8 +56,8 @@ describe('remarkGlossaryLinks', () => {
   });
 
   it('only touches review editions', async () => {
-    const html = await render('A DRep.', '/repo/src/content/guides/delegate.md');
-    expect(html).toBe('<p>A DRep.</p>');
+    const html = await render('A hard fork.', '/repo/src/content/guides/delegate.md');
+    expect(html).toBe('<p>A hard fork.</p>');
   });
 
   it('points every phrase at an existing glossary entry', () => {
