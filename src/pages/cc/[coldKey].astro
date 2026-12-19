@@ -240,7 +240,9 @@ const metaDescription = profile
     .cc-hd__avatar { grid-column: 1; grid-row: 1 / 3; margin-bottom: 0.85rem; }
     /* 72px like the DRep header, so the name keeps room beside it. */
     .cc-hd__avatar :global(.avatar) { width: 72px; height: 72px; }
-    .cc-hd__tags { grid-column: 2; grid-row: 1; align-self: end; }
-    .cc-hd__name { grid-column: 2; grid-row: 2; margin-bottom: 0.85rem; }
+    /* Through .cc-hd__main so these beat the full-width rule above once
+       Astro adds its scoping attribute to both. */
+    .cc-hd__main > .cc-hd__tags { grid-column: 2; grid-row: 1; align-self: end; }
+    .cc-hd__main > .cc-hd__name { grid-column: 2; grid-row: 2; margin-bottom: 0.85rem; }
   }
 </style>
