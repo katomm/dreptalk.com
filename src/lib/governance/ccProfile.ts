@@ -51,7 +51,6 @@ export interface CcOpenVoteRow {
 export interface CcMemberProfileView {
   coldKeyHex: string;
   name: string | null;
-  nameSource: ReturnType<CcNameIndex['sourceByCold']>;
   standing: CcStanding | null;
   tenure: { from: number; to: number | null };
   hotKeys: string[];
@@ -152,7 +151,6 @@ export function buildCcMemberProfile(input: {
   return {
     coldKeyHex,
     name: nameIndex.byCold(coldKeyHex),
-    nameSource: nameIndex.sourceByCold(coldKeyHex),
     standing,
     tenure: computeTenure(terms, currentEpoch),
     hotKeys,

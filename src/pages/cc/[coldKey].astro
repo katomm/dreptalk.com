@@ -94,12 +94,6 @@ const metaDescription = profile
           {profile.standing && <span class="cc-hd__standing">{profile.standing}</span>}
         </div>
         <h1 class="cc-hd__name">{displayName}</h1>
-        {profile.nameSource?.kind === 'declared' && (
-          <p class="cc-hd__note">Name as stated in this member's own vote rationales.</p>
-        )}
-        {profile.nameSource?.kind === 'curated' && (
-          <p class="cc-hd__note">Name from the {profile.nameSource.source}.</p>
-        )}
         <div class="cc-hd__id">
           <span title={profile.coldKeyHex}>{truncateIdMiddle(profile.coldKeyHex)}</span>
           <CopyButton value={profile.coldKeyHex} label="Copy cold key" />
@@ -204,7 +198,6 @@ const metaDescription = profile
   }
   .cc-hd__standing { color: var(--muted); background: color-mix(in srgb, var(--muted) 14%, transparent); }
   .cc-hd__name { margin: 0 0 0.2rem; font-size: 2rem; line-height: 1.1; overflow-wrap: anywhere; }
-  .cc-hd__note { margin: 0 0 0.4rem; font-size: 0.8125rem; color: var(--muted); }
   .cc-hd__id { font-size: 0.8125rem; color: var(--muted); margin-bottom: 0.3rem; }
   .cc-hd__tenure { margin: 0 0 0.4rem; font-size: 0.875rem; color: var(--muted); }
   .cc-hd__hot { list-style: none; margin: 0; padding: 0; }

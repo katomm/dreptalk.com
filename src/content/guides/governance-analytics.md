@@ -4,7 +4,7 @@ description: "What the governance analytics page shows, where its numbers come f
 cardLabel: "Analytics page"
 category: "Understanding governance"
 order: 90
-updated: 2026-11-30
+updated: 2026-12-19
 faqs:
   - q: "Why do some charts start later than others?"
     a: "Each chart starts at the first epoch its metric can be measured. Delegator counts, for example, exist only from when DRepTalk began recording them."
@@ -75,6 +75,8 @@ None of this is a quality measure. Timing describes when votes arrive, not how c
 The committee panel shows how the Constitutional Committee participates: the median share of members voting on decided actions, how often the committee split rather than voting one way, how many actions finished below its approval threshold, and each member's participation by name. Eligibility follows the committee's actual membership at the epoch boundary that decided each action, so resignations, term expirations and hot-key rotations are accounted for, and only a member's final vote on an action counts.
 
 A committee vote against an action expresses that the member did not find it consistent with the constitution in force at the time. The panel reports these outcomes as numbers and takes no position on any individual judgment.
+
+Member names come from the members themselves: the author name in their own vote rationales. A seat that never named itself there shows a name from a public source, such as the result of the committee election that filled it, or else a shortened key.
 
 ## SPO participation
 
