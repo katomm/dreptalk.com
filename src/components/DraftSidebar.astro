@@ -74,7 +74,6 @@ const isLinked = linked.length > 0;
       <dl class="draft-card__facts">
         <div><dt>Opened</dt><dd>{formatRelativeTime(createdAt, now)}</dd></div>
       </dl>
-      <p class="draft-card__note">Replies here shape the proposal before it is submitted on-chain.</p>
     </section>
   )}
   {/* Cards the page adds right under the status, such as the temperature check. */}
@@ -148,6 +147,7 @@ const isLinked = linked.length > 0;
   .draft-card__facts div { display: flex; justify-content: space-between; gap: 0.5rem; }
   .draft-card__facts dt { color: var(--muted); }
   .draft-card__facts dd { margin: 0; color: var(--fg); font-weight: 600; }
+  .draft-card--status .draft-card__facts { margin-bottom: 0; }
   .draft-card__urlrow { display: flex; align-items: center; gap: 0.4rem; margin: 0.6rem 0 0; }
   .draft-card__url { font-size: 0.75rem; overflow-wrap: anywhere; user-select: all; }
   .draft-card__related li { display: flex; flex-direction: column; gap: 0.1rem; font-size: 0.8125rem; }
