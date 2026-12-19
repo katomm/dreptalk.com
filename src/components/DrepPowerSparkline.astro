@@ -55,6 +55,7 @@ const lastEpoch = series[series.length - 1]?.epoch;
 
 const arrow = (d: 'up' | 'down' | 'flat'): string => (d === 'up' ? '▲' : d === 'down' ? '▼' : '');
 const adaTick = (lovelace: number): string => formatAdaCompact(String(Math.round(lovelace))) ?? '';
+const currentPower = lastAmount != null ? formatAdaCompact(lastAmount) : '';
 
 // The delegator line gets its current value in the same label column as the power
 // axis, rather than a second axis of its own: two sets of gridlines on one small
@@ -101,13 +102,18 @@ const hoverText = (d: VotingPowerDelta | null, label: string): string | undefine
         </svg>
       </span>
       <span class="vptrend__title">Voting power trend</span>
-      {deltaDisplay && (
-        <span class="vptrend__delta" title={hoverText(delta, 'since last epoch')}>
-          {dir !== 'flat' && <span class="vptrend__arrow" aria-hidden="true">{arrow(dir)}</span>}
-          <span class="vptrend__pct">{deltaDisplay.pct ?? deltaDisplay.ada}</span>
-          <span class="vptrend__label">vs last epoch</span>
-        </span>
-      )}
+      <span class="vptrend__stats">
+        {/* Narrow screens drop the axis labels, so the current power moves up
+            here there and is hidden on wider ones, like the legend count. */}
+        <span class="vptrend__now">{currentPower}</span>
+        {deltaDisplay && (
+          <span class="vptrend__delta" title={hoverText(delta, 'since last epoch')}>
+            {dir !== 'flat' && <span class="vptrend__arrow" aria-hidden="true">{arrow(dir)}</span>}
+            <span class="vptrend__pct">{deltaDisplay.pct ?? deltaDisplay.ada}</span>
+            <span class="vptrend__label">vs last epoch</span>
+          </span>
+        )}
+      </span>
     </header>
 
     {variants.map(({ key, chart, overlay, delLabelY }) => (
@@ -215,8 +221,14 @@ const hoverText = (d: VotingPowerDelta | null, label: string): string | undefine
     flex: none;
   }
   .vptrend__title { font-weight: 650; font-size: 1.05rem; color: var(--fg); }
-  .vptrend__delta {
+  .vptrend__stats {
     margin-left: auto;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.75rem;
+  }
+  .vptrend__now { display: none; font-size: 1.15rem; font-weight: 700; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .vptrend__delta {
     display: inline-flex;
     align-items: baseline;
     gap: 0.3rem;
@@ -313,6 +325,7 @@ const hoverText = (d: VotingPowerDelta | null, label: string): string | undefine
     .vptrend__dellabel { display: none; }
     .vptrend__legend-value { display: inline; }
     .vptrend__head { flex-wrap: wrap; }
-    .vptrend__delta { margin-left: 2.7rem; flex-basis: 100%; }
+    .vptrend__stats { margin-left: 2.7rem; flex-basis: 100%; flex-wrap: wrap; }
+    .vptrend__now { display: inline; }
   }
 </style>
