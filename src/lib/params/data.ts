@@ -80,6 +80,8 @@ export interface ParamPage {
    * retired parameter's own fields are left out too: its value comes from `current`.
    */
   inForce: Record<string, string>;
+  /** The hard forks in the log (each protocol major version's first epoch), for the chart's era markers. */
+  eraMarks: { epoch: number; name: string }[];
 }
 
 const COST_MODELS_FIELD = 'cost_models';
@@ -447,5 +449,6 @@ export async function loadParamPage(db: D1Database, cfg: NetworkConfig, slug: st
     seriesMetric: seriesMetricOf(entry),
     latestTotals: inScope.at(-1) ?? null,
     inForce,
+    eraMarks: timeline.map(([epoch, major]) => ({ epoch, name: hardForkLabel(major) })),
   };
 }

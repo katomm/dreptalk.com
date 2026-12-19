@@ -1,0 +1,192 @@
+---
+// Section A of a parameter page: what the parameter means for you. The
+// sentence with today's value, a calculator where the effect has one, and the
+// effect over time in ada.
+import EffectCalculator, { type EffectCalculatorProps } from './EffectCalculator.tsx';
+import EffectChart from './EffectChart.astro';
+import type { NetworkConfig } from '@/lib/config/network.js';
+import type { ParamPage } from '@/lib/params/data.js';
+import { forYouText, valueText } from '@/lib/params/display.js';
+import { SIMPLE_TRANSFER_BYTES } from '@/lib/params/effects.js';
+
+interface Props {
+  page: ParamPage;
+  cfg: NetworkConfig;
+}
+
+const { page, cfg } = Astro.props;
+const { entry, inForce, latestTotals, series, seriesMetric } = page;
+
+const num = (field: string): number | null => {
+  const v = Object.hasOwn(inForce, field) ? Number(inForce[field]) : Number.NaN;
+  return Number.isFinite(v) ? v : null;
+};
+
+/** The calculator's inputs from the values in force, null when the effect has none or an input is missing. */
+function calculatorProps(): EffectCalculatorProps | null {
+  const totals = latestTotals ? { reservesAda: latestTotals.reservesAda, supplyAda: latestTotals.supplyAda, epoch: latestTotals.epoch } : null;
+  const k = num('optimal_pool_count');
+  const a0 = num('influence');
+  const rho = num('monetary_expand_rate');
+  const tau = num('treasury_growth_rate');
+  const model = k !== null && a0 !== null && rho !== null && tau !== null ? { k, a0, rho, tau } : null;
+  switch (entry.effect) {
+    case 'fee': {
+      const a = num('min_fee_a');
+      const b = num('min_fee_b');
+      return a !== null && b !== null && Number.isInteger(a) && Number.isInteger(b) ? { kind: 'fee', a, b } : null;
+    }
+    case 'refScript': {
+      const c = num('min_fee_ref_script_cost_per_byte');
+      return c === null ? null : { kind: 'refScript', costPerByte: c };
+    }
+    case 'minUtxo': {
+      const rate = num('coins_per_utxo_size');
+      return rate !== null && Number.isInteger(rate) ? { kind: 'minUtxo', rate } : null;
+    }
+    case 'saturation':
+      return totals && k !== null ? { kind: 'saturation', supplyAda: totals.supplyAda, k, epoch: totals.epoch } : null;
+    case 'reward':
+      return totals && model ? { kind: 'reward', ...totals, ...model } : null;
+    case 'rewardNoHistory': {
+      if (!totals || !model) return null;
+      if (entry.ledgerKey === 'poolPledgeInfluence') return { kind: 'pledge', supplyAda: totals.supplyAda, epoch: totals.epoch, ...model };
+      const cost = num('min_pool_cost');
+      return cost === null ? null : { kind: 'minPoolCost', minPoolCostAda: cost / 1e6, ...totals, ...model };
+    }
+    default:
+      return null;
+  }
+}
+
+const CHART_TITLES: Readonly<Record<string, string>> = {
+  feeSimpleTransfer: `Fee of a simple transfer of ${SIMPLE_TRANSFER_BYTES} bytes, in ada`,
+  refScriptFee10k: 'Fee for a reference script of 10,000 bytes, in ada',
+  minAdaPlain: 'Minimum ada of a plain ada output',
+  depositAda: 'The deposit in ada',
+  yearlyReturnPer10k: 'Rewards per 10,000 ada per year, before pool fees',
+  treasuryPerEpoch: 'Treasury income from the reserves per epoch, in ada',
+  saturationPointAda: 'Saturation point of a pool, in ada',
+};
+const PER_EPOCH_METRICS = new Set(['yearlyReturnPer10k', 'treasuryPerEpoch', 'saturationPointAda']);
+
+const calc = calculatorProps();
+const sentence = forYouText(entry, page.current.values);
+const epochs = entry.effect === 'epochs' ? num(entry.koiosFields[0]) : null;
+const chartTitle = seriesMetric !== null && Object.hasOwn(CHART_TITLES, seriesMetric) ? CHART_TITLES[seriesMetric] : null;
+const today = valueText(entry, page.current.values);
+---
+
+<section class="effect" id="effect" aria-labelledby="effect-title">
+  <h2 id="effect-title">What it means for you</h2>
+  {sentence && <p class="effect__sentence">{sentence}</p>}
+  {epochs !== null && (
+    <p class="effect__note">One epoch is 5 days, so {today} are about {(epochs * 5).toLocaleString('en-US')} days.</p>
+  )}
+  {calc && <EffectCalculator client:load {...calc} />}
+  {series && chartTitle && series.length >= 2 && (
+    <EffectChart points={series} title={chartTitle} step={!PER_EPOCH_METRICS.has(seriesMetric ?? '')} eraMarks={page.eraMarks} cfg={cfg} />
+  )}
+  {entry.ledgerKey === 'utxoCostPerByte' && (
+    <p class="effect__note">
+      The chart starts with Alonzo, when the minimum became a price per byte. Before that the fixed
+      {' '}<a href="/protocol-parameters/min-utxo-value/">minUTxOValue</a> set the minimum of every output.
+    </p>
+  )}
+  {PER_EPOCH_METRICS.has(seriesMetric ?? '') && series && series.length >= 2 && (
+    <p class="effect__note">
+      Computed for every epoch from that epoch's reserves and supply with the parameters then in force, so the line moves
+      with the reserves even while the parameter stays the same. An estimate with the assumptions of the calculator above.
+    </p>
+  )}
+  {entry.effect === 'rewardNoHistory' && (
+    <p class="effect__note">
+      There is no history chart here: this effect depends on how the stake was spread over the pools in each epoch.
+    </p>
+  )}
+</section>
+
+<style>
+  .effect {
+    margin: 2rem 0 0;
+  }
+  .effect__sentence {
+    font-size: 1.125rem;
+    line-height: 1.5;
+    max-width: 65ch;
+    margin: 0 0 1rem;
+  }
+  .effect__note {
+    color: var(--muted);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    max-width: 65ch;
+    margin: 0.75rem 0 0;
+  }
+  :global(.calc) {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1rem 1.25rem;
+    max-width: 40rem;
+  }
+  :global(.calc__control) {
+    display: grid;
+    gap: 0.4rem;
+    margin: 0 0 0.75rem;
+  }
+  :global(.calc__control input[type='range']) {
+    width: 100%;
+    accent-color: var(--accent);
+  }
+  :global(.calc__label) {
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+  :global(.calc__picker) {
+    border: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+  }
+  :global(.calc__picker legend) {
+    width: 100%;
+    margin: 0 0 0.25rem;
+  }
+  :global(.calc__option) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.9rem;
+  }
+  :global(.calc__result) {
+    font-size: 1.05rem;
+    line-height: 1.5;
+    margin: 0 0 0.5rem;
+  }
+  :global(.calc__badge) {
+    display: inline-block;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    color: var(--accent);
+    vertical-align: 0.1em;
+  }
+  :global(.calc__assume-title) {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--muted);
+    margin: 0.5rem 0 0.25rem;
+  }
+  :global(.calc__assumptions) {
+    font-size: 0.8rem;
+    color: var(--muted);
+    line-height: 1.45;
+    margin: 0;
+    padding-left: 1.1rem;
+  }
+</style>

@@ -1,0 +1,173 @@
+---
+// One value's numeric limits from the constitution: the allowed zone in green,
+// red outside it, today's value as a dot and each open proposal as a hollow
+// dot. The bounds, today's value and the proposals are written out under the
+// rail, so the drawing is never the only carrier. A dot inside the zone says
+// nothing about the rules that stay text.
+import { type EntryCorridor, corridorScale } from './corridor.js';
+import type { Guardrail } from '@/lib/params/guardrails.js';
+import { fieldText } from '@/lib/params/display.js';
+import { govActionHref } from '@/lib/review/links.js';
+
+interface Props {
+  corridor: EntryCorridor;
+}
+
+const { corridor } = Astro.props;
+const { field, label, model, proposals } = corridor;
+const scale = corridorScale(model);
+const text = (v: number) => fieldText(field, String(v));
+const ruleHref = (g: Guardrail) => `/constitution/#${g.id.toLowerCase()}`;
+const BINDING: Readonly<Record<Guardrail['binding'], string>> = {
+  y: 'checked by the guardrails script',
+  '~': 'not checked by the guardrails script',
+  x: 'not checkable on chain',
+};
+// VT-GEN-01 asks for more than 50%, the deployed script accepts 50% itself.
+const inclusiveHalf = model.minRule?.id === 'VT-GEN-01' ? model.minRule : null;
+---
+
+<div class="corr">
+  {label && <h3 class="corr__label">{label}</h3>}
+  {model.kind === 'none' ? (
+    <p class="corr__none">No numeric limit in the constitution.</p>
+  ) : (
+    <>
+      <p class="corr__caption">Numeric limits</p>
+      <div class="corr__rail" aria-hidden="true">
+        <div class="corr__zone" style={`left:${scale.zoneFrom.toFixed(1)}%;width:${(scale.zoneTo - scale.zoneFrom).toFixed(1)}%`}></div>
+        {scale.current !== null && <div class="corr__dot" style={`left:${scale.current.toFixed(1)}%`}></div>}
+        {scale.proposed.map((p, i) => (
+          <a class="corr__proposal" href={govActionHref(proposals[i].id)} tabindex="-1" style={`left:${p.toFixed(1)}%`}></a>
+        ))}
+      </div>
+      <div class="corr__ends">
+        <div class="corr__end">
+          {model.min !== null && model.minRule ? (
+            <>
+              <a href={ruleHref(model.minRule)}>{model.minRule.id}</a> at least {text(model.min)}
+              {model.endLabels[0] && <span class="corr__effect">{model.endLabels[0]}</span>}
+            </>
+          ) : (
+            <span class="corr__open">no minimum</span>
+          )}
+        </div>
+        <div class="corr__end corr__end--max">
+          {model.max !== null && model.maxRule ? (
+            <>
+              <a href={ruleHref(model.maxRule)}>{model.maxRule.id}</a> at most {text(model.max)}
+              {model.endLabels[1] && <span class="corr__effect">{model.endLabels[1]}</span>}
+            </>
+          ) : (
+            <span class="corr__open">no maximum</span>
+          )}
+        </div>
+      </div>
+      {inclusiveHalf && (
+        <p class="corr__rule">
+          {inclusiveHalf.id}: {inclusiveHalf.text} The guardrails script accepts 50% itself, so the zone starts there.
+        </p>
+      )}
+      <ul class="corr__facts">
+        {model.current !== null && <li>Today: <strong>{text(model.current)}</strong></li>}
+        {model.noDecrease && <li>It must not decrease, so a lower value breaks the rules even inside the zone.</li>}
+        {proposals.map((p) => (
+          <li>
+            Open proposal <a href={govActionHref(p.id)}>{p.title || p.id.slice(0, 12)}</a> asks for {text(p.value)}.
+          </li>
+        ))}
+      </ul>
+    </>
+  )}
+  {model.texts.length > 0 && (
+    <ul class="corr__texts">
+      {model.texts.map((g) => (
+        <li>
+          <a href={ruleHref(g)}>{g.id}</a> ({BINDING[g.binding]}): {g.text}
+        </li>
+      ))}
+    </ul>
+  )}
+</div>
+
+<style>
+  .corr {
+    margin: 1.25rem 0 0;
+    max-width: 40rem;
+  }
+  .corr__label {
+    font-size: 1rem;
+    margin: 0 0 0.4rem;
+  }
+  .corr__caption,
+  .corr__none {
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin: 0 0 0.4rem;
+  }
+  .corr__rail {
+    position: relative;
+    height: 1.4rem;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--c-neg) 16%, transparent);
+  }
+  .corr__zone {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    background: color-mix(in srgb, var(--c-pos) 32%, transparent);
+    border-left: 2px solid var(--c-pos);
+    border-right: 2px solid var(--c-pos);
+  }
+  .corr__dot,
+  .corr__proposal {
+    position: absolute;
+    top: 50%;
+    width: 1rem;
+    height: 1rem;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .corr__dot {
+    background: var(--accent);
+    border: 2px solid var(--bg);
+  }
+  .corr__proposal {
+    background: var(--bg);
+    border: 2px solid var(--accent);
+  }
+  .corr__ends {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    font-size: 0.8rem;
+    margin: 0.4rem 0 0;
+  }
+  .corr__end {
+    display: grid;
+    gap: 0.15rem;
+    max-width: 50%;
+  }
+  .corr__end--max {
+    text-align: right;
+  }
+  .corr__effect,
+  .corr__open {
+    color: var(--muted);
+  }
+  .corr__rule {
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin: 0.4rem 0 0;
+  }
+  .corr__facts,
+  .corr__texts {
+    font-size: 0.875rem;
+    line-height: 1.5;
+    margin: 0.5rem 0 0;
+    padding-left: 1.1rem;
+  }
+  .corr__texts {
+    color: var(--muted);
+  }
+</style>

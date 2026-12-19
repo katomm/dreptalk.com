@@ -1,0 +1,212 @@
+---
+// Section C of a parameter page: every change as one event, newest first,
+// with its epoch, date and era, the values before and after (with what they
+// meant in ada where the page has a step chart) and who decided the change.
+// Cost model events never carry the values.
+import { epochStartUnix, type NetworkConfig, txExplorerUrl } from '@/lib/config/network.js';
+import type { ArchiveEntry } from '@/lib/params/archive.js';
+import { fieldText } from '@/lib/params/display.js';
+import type { SeriesPoint } from '@/lib/params/effects.js';
+import { changeCount, type HistoryChange, type HistoryEvent } from '@/lib/params/history.js';
+import { govActionHref } from '@/lib/review/links.js';
+import { SUB_FIELD_LABELS } from './corridor.js';
+
+interface Props {
+  entry: ArchiveEntry;
+  events: HistoryEvent[];
+  /** The effect series of the page, null when it has none. */
+  series: SeriesPoint[] | null;
+  seriesMetric: string | null;
+  cfg: NetworkConfig;
+}
+
+const { entry, events, series, seriesMetric, cfg } = Astro.props;
+const isCostModels = entry.ledgerKey === 'costModels';
+const composite = entry.koiosFields.length > 1;
+const unchanged = events.length > 0 && changeCount(events) === 0;
+const retiredEvent = events.find((e) => e.retirement) ?? null;
+
+const dateText = (epoch: number) =>
+  new Date(epochStartUnix(epoch, cfg) * 1000).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const eraText = (e: HistoryEvent) => (e.eraName === e.era ? e.era : `${e.eraName}, ${e.era} era`);
+const grouped = (v: string) => v.replace(/^(\d+)/, (w) => w.replace(/\B(?=(\d{3})+(?!\d))/g, ','));
+
+/** The logged value as it was on chain, when it reads differently from the shown value. */
+function rawText(field: string, raw: string | null, unit: 'perWord' | null): string | null {
+  if (raw === null) return null;
+  if (unit === 'perWord') return `${grouped(raw)} lovelace per word`;
+  return fieldText(field, raw).endsWith(' ada') ? `${grouped(raw)} lovelace` : null;
+}
+
+function valueWithRaw(field: string, value: string | null, raw: string | null, unit: 'perWord' | null): string | null {
+  if (value === null) return null;
+  const shown = fieldText(field, value);
+  const r = rawText(field, raw, unit);
+  return r ? `${shown} (on chain ${r})` : shown;
+}
+
+const subLabel = (c: HistoryChange) => (composite ? `${Object.hasOwn(SUB_FIELD_LABELS, c.field) ? SUB_FIELD_LABELS[c.field] : c.field}: ` : '');
+
+// What the step chart's metric was before and after an event, from the same series as the chart.
+const EFFECT_LABELS: Readonly<Record<string, string>> = {
+  feeSimpleTransfer: 'A simple transfer paid',
+  refScriptFee10k: 'A reference script of 10,000 bytes added',
+  minAdaPlain: 'A plain ada output had to hold',
+};
+const effectLabel = seriesMetric !== null && Object.hasOwn(EFFECT_LABELS, seriesMetric) ? EFFECT_LABELS[seriesMetric] : null;
+const adaShort = (v: number) => `${v.toLocaleString('en-US', { maximumFractionDigits: v >= 1000 ? 0 : 6 })} ada`;
+function effectText(e: HistoryEvent): string | null {
+  if (!effectLabel || !series || e.retirement) return null;
+  const i = series.findIndex((p) => p.epoch === e.epoch);
+  if (i === -1) return null;
+  const after = series[i].value;
+  const before = i > 0 ? series[i - 1].value : null;
+  if (before === null) return `${effectLabel} ${adaShort(after)}.`;
+  if (before === after) return null;
+  return `${effectLabel} ${adaShort(before)} before and ${adaShort(after)} after.`;
+}
+
+const BOOTSTRAP =
+  'This was the bootstrap phase between the Chang and Plomin hard forks: only parameter changes, hard fork initiations and info actions were possible, and DReps voted on info actions only. Changes in this window were decided by the constitutional committee and the stake pools.';
+
+const newestFirst = [...events].reverse();
+---
+
+<section class="tl-wrap" id="history" aria-labelledby="history-title">
+  <h2 id="history-title">History</h2>
+  {events.length === 0 ? (
+    <p class="tl-muted">No value logged yet.</p>
+  ) : (
+    <>
+      {unchanged && !retiredEvent && <p class="tl-summary">Unchanged since {eraText(events[0])}.</p>}
+      {unchanged && retiredEvent && <p class="tl-summary">Unchanged from {eraText(events[0])} until {retiredEvent.eraName} removed it.</p>}
+      <ol class="tl">
+        {newestFirst.map((e, idx) => {
+          const isFirst = idx === newestFirst.length - 1;
+          const effect = effectText(e);
+          return (
+            <li class={`tl__event${e.decider.kind === 'govAction' ? ' tl__event--gov' : ''}`}>
+              <p class="tl__head">
+                <strong>Epoch {e.epoch}</strong>, {dateText(e.epoch)}, {eraText(e)}
+              </p>
+              {e.retirement ? (
+                <p>
+                  Removed by the {e.eraName} hard fork.
+                  {e.changes.map((c) => {
+                    const last = valueWithRaw(c.field, c.before, c.rawBefore, c.rawUnitBefore);
+                    return last && <> {subLabel(c)}The last value was {last}.</>;
+                  })}
+                  {entry.slug === 'min-utxo-value' && (
+                    <> Its successor is <a href="/protocol-parameters/utxo-cost-per-byte/">utxoCostPerByte</a>, a price per byte of each output.</>
+                  )}
+                </p>
+              ) : isCostModels ? (
+                <p>{isFirst ? 'The first cost models in the log.' : 'The cost models changed.'}</p>
+              ) : (
+                <ul class="tl__changes">
+                  {e.changes.map((c) => {
+                    const after = valueWithRaw(c.field, c.after, c.rawAfter, c.rawUnit);
+                    const before = valueWithRaw(c.field, c.before, c.rawBefore, c.rawUnitBefore);
+                    return (
+                      <li>
+                        {subLabel(c)}
+                        {before === null ? <>first value {after}</> : <>from {before} to {after}</>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {effect && <p class="tl__effect">{effect}</p>}
+              <p class="tl__who">
+                {e.decider.kind === 'govAction' && (
+                  <>Decided by <a href={govActionHref(e.decider.id)}>governance action {e.decider.id.slice(0, 8)}</a>.</>
+                )}
+                {e.decider.kind === 'updateProposal' && e.decider.txIds.length === 0 && <>Decided by a protocol update proposal.</>}
+                {e.decider.kind === 'updateProposal' && e.decider.txIds.length > 0 && (
+                  <>
+                    Decided by a protocol update proposal, transaction{e.decider.txIds.length > 1 ? 's' : ''}{' '}
+                    {e.decider.txIds.map((id, i) => (
+                      <>
+                        {i > 0 && ' and '}
+                        <a href={txExplorerUrl(cfg.network, id)} rel="noopener" target="_blank">{id.slice(0, 8)}</a>
+                      </>
+                    ))}.
+                  </>
+                )}
+                {e.decider.kind === 'conwayGenesis' && <>Set at the Chang hard fork by Conway genesis.</>}
+                {e.decider.kind === 'unlinked' && <>Change without a linked governance action.</>}
+                {e.decider.kind === 'first' && <>The first value in the log.</>}
+              </p>
+              {e.bootstrap && <p class="tl__bootstrap">{BOOTSTRAP}</p>}
+            </li>
+          );
+        })}
+      </ol>
+      {entry.slug === 'utxo-cost-per-byte' && (
+        <p class="tl-muted">
+          Before Alonzo the fixed <a href="/protocol-parameters/min-utxo-value/">minUTxOValue</a> set the minimum ada of
+          every output.
+        </p>
+      )}
+    </>
+  )}
+</section>
+
+<style>
+  .tl-wrap {
+    margin: 2.5rem 0 0;
+  }
+  .tl-summary {
+    font-weight: 600;
+    margin: 0 0 1rem;
+  }
+  .tl-muted {
+    color: var(--muted);
+    font-size: 0.875rem;
+    margin: 1rem 0 0;
+  }
+  .tl {
+    list-style: none;
+    margin: 0;
+    padding: 0 0 0 1.25rem;
+    border-left: 2px solid var(--border);
+    max-width: 48rem;
+  }
+  .tl__event {
+    position: relative;
+    margin: 0 0 1.25rem;
+  }
+  .tl__event::before {
+    content: '';
+    position: absolute;
+    left: calc(-1.25rem - 7px);
+    top: 0.35rem;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--muted);
+  }
+  .tl__event--gov::before {
+    background: var(--accent);
+  }
+  .tl__event p,
+  .tl__changes {
+    margin: 0.2rem 0 0;
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+  .tl__head {
+    font-size: 0.95rem;
+  }
+  .tl__changes {
+    padding-left: 1.1rem;
+  }
+  .tl__effect,
+  .tl__who {
+    color: var(--muted);
+  }
+  .tl__bootstrap {
+    color: var(--muted);
+    font-style: italic;
+  }
+</style>

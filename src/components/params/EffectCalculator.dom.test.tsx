@@ -1,0 +1,62 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import EffectCalculator from './EffectCalculator';
+
+afterEach(cleanup);
+
+const result = () => screen.getByTestId('calc-result').textContent ?? '';
+
+describe('EffectCalculator', () => {
+  it('updates the minimum ada sentence when another example output is picked', () => {
+    render(<EffectCalculator kind="minUtxo" rate={4310} />);
+    // (160 + 71 bytes) x 4,310 lovelace.
+    expect(result()).toContain('0.99561 ada');
+    fireEvent.click(screen.getByLabelText('10 tokens, 1 policy'));
+    // (160 + 224 bytes) x 4,310 lovelace.
+    expect(result()).toContain('1.65504 ada');
+    expect(result()).toContain('10 tokens, 1 policy');
+  });
+
+  it('updates the fee when the size slider moves', () => {
+    render(<EffectCalculator kind="fee" a={44} b={155381} />);
+    // 44 x 300 + 155,381 lovelace.
+    expect(result()).toContain('0.168581 ada');
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '1000' } });
+    expect(result()).toContain('0.199381 ada');
+  });
+
+  it('marks every result as an estimate and lists its assumptions', () => {
+    render(<EffectCalculator kind="refScript" costPerByte={15} />);
+    expect(screen.getByText(/estimate/i)).toBeTruthy();
+    expect(screen.getByRole('list', { name: 'Assumptions' }).children.length).toBeGreaterThan(0);
+    // 10,000 bytes at 15 lovelace, all in the first tier.
+    expect(result()).toContain('0.15 ada');
+  });
+
+  it('caps the reward at the saturation point', () => {
+    const props = { reservesAda: 6.5e9, supplyAda: 38e9, k: 500, a0: 0.3, rho: 0.003, tau: 0.2 } as const;
+    render(<EffectCalculator kind="reward" {...props} />);
+    const at = (value: string) => {
+      fireEvent.change(screen.getByRole('slider'), { target: { value } });
+      return Number((/about ([\d,.]+) ada a year/.exec(result())?.[1] ?? '').replaceAll(',', ''));
+    };
+    const top = at('1000');
+    expect(top).toBeGreaterThan(0);
+    expect(result()).toContain('saturation');
+  });
+
+  it('keeps a single step of a logarithmic slider', () => {
+    render(<EffectCalculator kind="saturation" supplyAda={38e9} k={500} />);
+    const slider = screen.getByRole('slider') as HTMLInputElement;
+    const start = Number(slider.value);
+    fireEvent.change(slider, { target: { value: String(start + 1) } });
+    expect(Number(slider.value)).toBe(start + 1);
+  });
+
+  it('shows the pledge bonus for the example pool', () => {
+    render(<EffectCalculator kind="pledge" supplyAda={38e9} k={500} a0={0.3} rho={0.003} tau={0.2} />);
+    expect(result()).toMatch(/10,000,000 ada/);
+    expect(result()).toMatch(/%/);
+  });
+});
