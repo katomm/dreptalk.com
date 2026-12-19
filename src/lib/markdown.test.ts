@@ -497,11 +497,14 @@ describe('enhanceStoredHtml', () => {
     expect(out).not.toContain('copy-btn');
   });
 
-  it('links parameter names from rendered markdown, but not in code or headings', () => {
-    const out = enhanceStoredHtml(renderMarkdown('# minPoolCost\n\nLower minPoolCost, keep `minPoolCost` and costModelsV2.'));
-    expect(out.match(/href="\/protocol-parameters\/min-pool-cost\/"/g)).toHaveLength(1);
+  it('links parameter names from rendered markdown and inline code, but not in code blocks or headings', () => {
+    const out = enhanceStoredHtml(
+      renderMarkdown('# minPoolCost\n\nLower minPoolCost, keep `minPoolCost` and costModelsV2.\n\n```\nminPoolCost\n```'),
+    );
+    expect(out.match(/href="\/protocol-parameters\/min-pool-cost\/"/g)).toHaveLength(2);
     expect(out).toContain('title="Minimum fixed cost of a stake pool" target="_blank">minPoolCost</a>');
-    expect(out).toContain('<code>minPoolCost</code>');
+    expect(out).toContain('target="_blank"><code>minPoolCost</code></a>');
+    expect(out).toMatch(/<pre><code>minPoolCost\n<\/code><\/pre>/);
     expect(out).toContain('<h2>minPoolCost</h2>');
     expect(out).not.toContain('cost-models');
   });

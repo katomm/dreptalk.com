@@ -506,6 +506,12 @@ main.container {
 .chainid:hover {
   border-bottom-style: solid;
 }
+/* A parameter written as inline code links as a whole: the code keeps its box,
+   the chip already sets the smaller monospace size and the link color. */
+.prose .chainid > code {
+  font-size: 1em;
+  color: inherit;
+}
 
 /* ==========================================================================
    Callout / admonition. Reusable box for inline messages (errors, warnings,
