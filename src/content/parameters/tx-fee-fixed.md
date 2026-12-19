@@ -18,4 +18,4 @@ The constitution calls it the minimum fee constant.
 
 ## The limits in plain words
 
-The constitution keeps it between 100,000 lovelace (0.1 ada) and 10,000,000 lovelace (10 ada). The lower bound protects the network against cheap denial of service attacks. The upper bound makes sure a transaction can still be paid for. The guidelines recommend adjusting the fees whenever the script prices change. Any change must consider whether it makes an attack cheaper or raises the largest fee so far that a transaction can no longer be built. The guardrails script cannot check this.
+The constitution keeps it between 100,000 lovelace (0.1 ada) and 10,000,000 lovelace (10 ada). The lower bound protects the network against cheap denial of service attacks. The upper bound makes sure a transaction can still be paid for. The guidelines recommend adjusting the fees whenever the script prices change. Any change must consider whether it makes an attack cheaper or raises the maximum fee so high that a transaction can no longer be built. The guardrails script cannot check this.
