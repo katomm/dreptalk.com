@@ -368,7 +368,8 @@ INSERT INTO constitution_versions (action_id, enacted_epoch, anchor_url, anchor_
    '### **2.1. Critical Protocol Parameters**' || char(10) || char(10) ||
    '##### **GUARDRAILS**' || char(10) || char(10) ||
    'PARAM-03a (y) A parameter that is critical to the operation of the' || char(10) || 'blockchain requires an SPO vote.' || char(10) || char(10) ||
-   'PARAM-04a (x) At least 90 days should normally pass.' || char(10), 1);
+   'PARAM-04a (x) At least 90 days should normally pass.' || char(10) || char(10) ||
+   'TFPB-01 (y) txFeePerByte must not be lower than 30.' || char(10), 1);
 
 -- A Proposal Draft for the temperature check test, written by the system
 -- account so that every test wallet is someone else than the author.
@@ -377,3 +378,44 @@ INSERT OR REPLACE INTO topics (id, category_slug, author_id, source, title, slug
 INSERT OR REPLACE INTO posts (id, topic_id, author_id, body_md, body_html, created_at) VALUES
   ('e2e7e470-0000-4000-8000-000000000001', 'e2e-temp-draft', 'gov-sync', 'A draft to take the temperature of.', '<p>A draft to take the temperature of.</p>', strftime('%s','now')*1000 - 2*86400000);
 DELETE FROM draft_temperature WHERE topic_id = 'e2e-temp-draft';
+
+-- Protocol parameter archive (tests/protocol-parameters.spec.ts). A small
+-- synthetic change log replaces whatever the local database holds: protocol
+-- major 2, then 9 and 10, the fee per byte, the minimum output value from
+-- 1000000 to 0 (retired by the registry, not by its last value), coinsPerUTxO
+-- first per word (major below 7) and then per byte, one DRep threshold, the epoch the
+-- log has reached and a few epoch totals. No cost models.
+DELETE FROM param_changes;
+DELETE FROM param_log_state;
+DELETE FROM epoch_totals;
+INSERT INTO param_changes (param_key, epoch, value_json, gov_action_id) VALUES
+  ('protocol_major', 4, '"2"', NULL),
+  ('protocol_minor', 4, '"0"', NULL),
+  ('min_fee_a', 4, '"44"', NULL),
+  ('min_fee_b', 4, '"155381"', NULL),
+  ('min_utxo_value', 4, '"1000000"', NULL),
+  ('coins_per_utxo_size', 4, '"34482"', NULL),
+  ('protocol_major', 163, '"9"', NULL),
+  ('min_utxo_value', 163, '"0"', NULL),
+  ('coins_per_utxo_size', 163, '"4310"', NULL),
+  ('dvt_p_p_economic_group', 163, '0.67', NULL),
+  ('protocol_major', 180, '"10"', NULL);
+INSERT INTO param_log_state (id, last_epoch) VALUES (1, 200);
+INSERT INTO epoch_totals (epoch, reserves, treasury, supply, computed_at) VALUES
+  (198, '7000000000000000', '1500000000000000', '37000000000000000', 0),
+  (199, '6990000000000000', '1505000000000000', '37010000000000000', 0),
+  (200, '6980000000000000', '1510000000000000', '37020000000000000', 0);
+
+-- An open ParameterChange that lowers the fee per byte, with its thread, for
+-- the overview's proposal marker and the archive link on the action's page.
+DELETE FROM posts WHERE topic_id = 'e2e-param-topic';
+DELETE FROM topics WHERE id = 'e2e-param-topic';
+DELETE FROM governance_actions WHERE id = 'e2e9a7a0000000000000000000000000000000000000000000000000000000a1#0';
+INSERT INTO topics (id, category_slug, author_id, source, title, slug, pinned, locked, deleted, post_count, last_post_at, created_at) VALUES
+  ('e2e-param-topic', 'governance-actions', 'gov-sync', 'governance', 'E2E Lower the Fee per Byte', 'e2e-lower-the-fee-per-byte-e2epa1', 0, 0, 0, 1, strftime('%s','now')*1000 - 2*86400000, strftime('%s','now')*1000 - 2*86400000);
+INSERT INTO governance_actions (id, proposal_id, type, title, abstract, anchor_status, deposit, submitted_epoch, expiry_epoch, status, onchain_payload, submitted_at, topic_id, created_at, last_synced_at) VALUES
+  ('e2e9a7a0000000000000000000000000000000000000000000000000000000a1#0', 'gov_action1e2eparamfeeperbyteqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq1', 'ParameterChange', 'E2E Lower the Fee per Byte', 'Fixture parameter change for the protocol parameter archive test.', 'ok', '100000000000', 198, 204, 'active',
+   '{"tag":"ParameterChange","contents":[null,{"txFeePerByte":40},null]}',
+   strftime('%s','now')*1000 - 2*86400000, 'e2e-param-topic', strftime('%s','now')*1000 - 2*86400000, strftime('%s','now')*1000);
+INSERT INTO posts (id, topic_id, author_id, body_md, body_html, created_at) VALUES
+  ('e2e-param-post-1', 'e2e-param-topic', 'gov-sync', 'Fixture parameter change for the protocol parameter archive test.', '<p>Fixture parameter change for the protocol parameter archive test.</p>', strftime('%s','now')*1000 - 2*86400000);

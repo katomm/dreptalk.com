@@ -103,7 +103,7 @@ describe('governancePhases', () => {
     expect(light).toContain('discovery');
     // A heavy tick only adds phases, it never drops one the light tick runs.
     for (const name of light) expect(heavy).toContain(name);
-    for (const name of ['tallies', 'metadata', 'params', 'param-log', 'pool-economics', 'delegation-refresh']) {
+    for (const name of ['tallies', 'metadata', 'params', 'param-log', 'epoch-totals', 'pool-economics', 'delegation-refresh']) {
       expect(light).not.toContain(name);
       expect(heavy).toContain(name);
     }
@@ -115,6 +115,14 @@ describe('governancePhases', () => {
     expect(activePhaseNames(governancePhases, govCtx(true))).not.toContain('review-announce');
   });
 
+  it('warms the parameter share cards on heavy ticks with the app binding, after the epoch totals', () => {
+    const names = activePhaseNames(governancePhases, govCtx(true, { site: true }));
+    expectBefore(names, 'param-log', 'param-og');
+    expectBefore(names, 'epoch-totals', 'param-og');
+    expect(activePhaseNames(governancePhases, govCtx(false, { site: true }))).not.toContain('param-og');
+    expect(activePhaseNames(governancePhases, govCtx(true))).not.toContain('param-og');
+  });
+
   it('keeps the documented data dependencies in order', () => {
     const names = activePhaseNames(governancePhases, govCtx(true, { pinGc: true }));
     // A title recovered by metadata this run reaches its topic in the same run.
@@ -124,9 +132,11 @@ describe('governancePhases', () => {
     // Trending folds in the tallies and post dates written this run.
     expectBefore(names, 'tallies', 'trending');
     expectBefore(names, 'post-dates', 'trending');
-    // The parameter log follows the protocol parameters refresh, the pool distribution follows the log.
+    // The parameter log follows the protocol parameters refresh, the epoch totals follow the log,
+    // the pool distribution follows the totals.
     expect(names.indexOf('param-log')).toBe(names.indexOf('params') + 1);
-    expect(names.indexOf('pool-economics')).toBe(names.indexOf('param-log') + 1);
+    expect(names.indexOf('epoch-totals')).toBe(names.indexOf('param-log') + 1);
+    expect(names.indexOf('pool-economics')).toBe(names.indexOf('epoch-totals') + 1);
   });
 
   it('runs the surveys mirror only when the Tessera client is configured', () => {

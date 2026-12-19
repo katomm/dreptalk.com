@@ -321,6 +321,8 @@ export function treasuryEntries(payload: unknown): TreasuryEntry[] {
 export interface ParamRow {
   group: string;
   label: string;
+  /** The PARAM_REGISTRY key (old payload names resolved), null for a parameter the registry does not know. */
+  registryKey: string | null;
   oldValue: string | null;
   newValue: string;
 }
@@ -418,6 +420,7 @@ function decodeParams(contents: unknown[], ep: Record<string, unknown>): Onchain
         rows.push({
           group: meta.group,
           label: meta.label,
+          registryKey: rk,
           oldValue: old === undefined || old === null ? null : formatValue(meta.format, old),
           newValue: formatValue(meta.format, val),
         });
@@ -425,6 +428,7 @@ function decodeParams(contents: unknown[], ep: Record<string, unknown>): Onchain
         rows.push({
           group: 'Other',
           label: humanizeKey(key),
+          registryKey: null,
           oldValue: null,
           newValue: val !== null && typeof val === 'object' ? 'Updated' : String(val),
         });

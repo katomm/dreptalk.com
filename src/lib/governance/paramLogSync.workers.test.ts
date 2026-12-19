@@ -161,6 +161,33 @@ describe('param log linking', () => {
     expect(rows.find((x) => x.param_key === 'min_fee_a')?.gov_action_id).toBeNull();
     expect((await run([])).linked).toBe(0);
   });
+
+  it('links the protocol version rows of an enacted hard fork initiation', async () => {
+    const HF = `0b19476e${'0'.repeat(56)}#0`;
+    await env.DB.prepare(
+      `INSERT INTO governance_actions (id, type, status, enacted_epoch, onchain_payload, created_at, last_synced_at)
+       VALUES (?, 'HardForkInitiation', 'enacted', 537, ?, 1, 1)`,
+    ).bind(HF, JSON.stringify({ tag: 'HardForkInitiation', contents: [null, { major: 10, minor: 0 }] })).run();
+    await setState(537);
+    await put('protocol_major', 537, '"10"');
+    await put('min_fee_a', 537, '"44"');
+    expect(await run([])).toMatchObject({ linked: 1, inserted: 0 });
+    const rows = await log();
+    expect(rows.find((x) => x.param_key === 'protocol_major')?.gov_action_id).toBe(HF);
+    expect(rows.find((x) => x.param_key === 'min_fee_a')?.gov_action_id).toBeNull();
+  });
+
+  it('links a lone protocol minor row to its hard fork initiation', async () => {
+    const HF = `0b19476f${'0'.repeat(56)}#0`;
+    await env.DB.prepare(
+      `INSERT INTO governance_actions (id, type, status, enacted_epoch, onchain_payload, created_at, last_synced_at)
+       VALUES (?, 'HardForkInitiation', 'enacted', 600, ?, 1, 1)`,
+    ).bind(HF, JSON.stringify({ tag: 'HardForkInitiation', contents: [null, { major: 10, minor: 2 }] })).run();
+    await setState(600);
+    await put('protocol_minor', 600, '"2"');
+    expect(await run([])).toMatchObject({ linked: 1, inserted: 0 });
+    expect((await log()).find((x) => x.param_key === 'protocol_minor')?.gov_action_id).toBe(HF);
+  });
 });
 
 describe('paramRowAsOf', () => {

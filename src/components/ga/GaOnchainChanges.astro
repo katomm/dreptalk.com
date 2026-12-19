@@ -12,6 +12,7 @@ import { resolveAnchorUrl } from '@/lib/governance/metadata.js';
 import CopyButton from '@/components/CopyButton.astro';
 import Avatar from '@/components/Avatar.astro';
 import GaParamImpact, { type GaParamImpactProps } from './GaParamImpact.js';
+import { type ChangeSummary, paramArchiveLink } from '@/lib/params/links.js';
 
 interface Props {
   changes: OnchainChanges | null;
@@ -22,15 +23,20 @@ interface Props {
   paramImpact?: GaParamImpactProps | null;
   // Treasury only: other withdrawals per recipient key, null when not loaded.
   recipientHistories?: Map<string, RecipientHistory> | null;
+  // Parameter change only: how often each parameter changed in total so far, by
+  // ledger key. Without it the rows still link to the archive, with no count.
+  paramArchive?: Map<string, ChangeSummary> | null;
   // Status and return address of the viewed action, for the payout verb and notes.
   actionStatus: string;
   returnAddress: string | null;
   network: CardanoNetwork;
 }
-const { changes, committeeNames, paramImpact, recipientHistories, actionStatus, returnAddress, network } = Astro.props;
+const { changes, committeeNames, paramImpact, recipientHistories, paramArchive, actionStatus, returnAddress, network } = Astro.props;
 const verb = payoutVerb(actionStatus);
 // Label, notes and history per payout row, decided in one place.
 const payRows = changes?.kind === 'treasury' ? changes.rows.map((r) => ({ r, ...payoutRowView(r, recipientHistories, returnAddress, network) })) : [];
+// The archive page and change count of each parameter row.
+const paramRows = changes?.kind === 'params' ? changes.rows.map((r) => ({ r, archive: paramArchiveLink(r.registryKey, paramArchive ?? null) })) : [];
 
 // The new-constitution document is an on-chain URI (often ipfs://); map it to a
 // browser-openable URL so the link is not dead, keeping the raw URI as the text.
@@ -59,10 +65,15 @@ const show =
 
     {changes.kind === 'params' && (
       <ul class="ocx__rows">
-        {changes.rows.map((r) => (
+        {paramRows.map(({ r, archive }) => (
           <li class="ocx__row">
             <span class="ocx__group">{r.group}</span>
-            <span class="ocx__name">{r.label}</span>
+            {archive ? (
+              <a class="ocx__name ocx__param" href={archive.href}>{r.label}</a>
+            ) : (
+              <span class="ocx__name">{r.label}</span>
+            )}
+            {archive?.note && <span class="ocx__history">{archive.note}</span>}
             <span class="ocx__val">
               {r.oldValue !== null && <span class="ocx__old">{r.oldValue}</span>}
               {r.oldValue !== null && <span class="ocx__arrow">&rarr;</span>}
@@ -231,6 +242,19 @@ const show =
   .ocx__name {
     font-weight: 600;
     color: var(--fg);
+  }
+  a.ocx__param {
+    text-decoration: underline;
+    text-decoration-color: var(--border);
+    text-underline-offset: 0.2em;
+  }
+  a.ocx__param:hover {
+    color: var(--accent);
+    text-decoration-color: currentColor;
+  }
+  .ocx__history {
+    font-size: 0.75rem;
+    color: var(--muted);
   }
   .ocx__val {
     margin-left: auto;

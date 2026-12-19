@@ -1,0 +1,26 @@
+---
+// Shown while the parameter log is behind the current epoch, so an older
+// value is never presented as today's without saying so.
+import type { Freshness } from '@/lib/params/data.js';
+
+interface Props {
+  freshness: Freshness;
+}
+
+const { freshness } = Astro.props;
+---
+
+{freshness.behind && freshness.asOfEpoch !== null && (
+  <div class="callout callout--info params-freshness" role="status">
+    <div class="callout__body">
+      These values are from epoch {freshness.asOfEpoch}. The current epoch is {freshness.currentEpoch}. The archive will
+      update at the next scheduled sync.
+    </div>
+  </div>
+)}
+
+<style>
+  .params-freshness {
+    margin: 0 0 1.25rem;
+  }
+</style>

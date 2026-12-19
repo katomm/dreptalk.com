@@ -93,3 +93,24 @@ describe('createKoiosClient.poolList', () => {
     expect(url.searchParams.get('offset')).toBe('1000');
   });
 });
+
+describe('createKoiosClient.totalsAfter', () => {
+  it('reads the epochs after the given one in ascending order', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(
+      jsonResponse([
+        { epoch_no: 209, treasury: '1', reserves: '2', supply: '3' },
+        { epoch_no: 210, treasury: '4', reserves: '5', supply: null },
+      ]),
+    );
+    const client = createKoiosClient({ baseUrl: 'https://api.koios.rest/api/v1', fetchImpl });
+
+    const rows = await client.totalsAfter(208, 1000);
+
+    expect(rows).toEqual([
+      { epochNo: 209, treasuryLovelace: '1', reservesLovelace: '2', supplyLovelace: '3' },
+      { epochNo: 210, treasuryLovelace: '4', reservesLovelace: '5', supplyLovelace: null },
+    ]);
+    const url = fetchImpl.mock.calls[0][0] as string;
+    expect(url).toContain('/totals?epoch_no=gt.208&order=epoch_no.asc&limit=1000&select=epoch_no,reserves,treasury,supply');
+  });
+});

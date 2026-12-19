@@ -28,7 +28,7 @@ you delegate it to yourself.
 
 Anyone can register as a DRep. There is no minimum stake requirement and no
 application process. You need a CIP-95 capable wallet and the
-registration deposit.
+[registration deposit](/protocol-parameters/drep-deposit/).
 
 ## What the role involves
 

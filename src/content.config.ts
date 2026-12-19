@@ -2,6 +2,7 @@ import { defineCollection, z } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { CATEGORY_ORDER } from './lib/help/categories.js';
 import { GROUP_ORDER } from './lib/glossary/groups.js';
+import { parameterFrontmatterSchema } from './lib/params/contentSchema.js';
 import { reviewFrontmatterSchema } from './lib/review/schema.js';
 
 const guides = defineCollection({
@@ -36,4 +37,10 @@ const review = defineCollection({
   schema: reviewFrontmatterSchema,
 });
 
-export const collections = { guides, glossary, review };
+// One plain explanation per protocol parameter, the file name is the archive slug.
+const parameters = defineCollection({
+  loader: glob({ pattern: '*.md', base: './src/content/parameters' }),
+  schema: parameterFrontmatterSchema,
+});
+
+export const collections = { guides, glossary, review, parameters };

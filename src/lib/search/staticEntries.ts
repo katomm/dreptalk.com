@@ -20,6 +20,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
   '/treasury/': 'treasury ncl net change limit budget withdrawals ceiling',
   '/help/': 'documentation guide faq guides',
   '/glossary/': 'definitions terms vocabulary governance glossary',
+  '/protocol-parameters/': 'protocol parameters fees deposits limits guardrails history',
   '/match/': 'match quiz find a drep delegate voting compare',
   '/dreps/movers/': 'movers gains losses voting power epoch delegation shifts',
   '/badges/': 'badges achievements tiers gallery',

@@ -80,7 +80,7 @@ export function maxPool(stake: number, pledge: number, k: number, a0: number, to
 }
 
 /** Reward pot per epoch at full block production, before fees. */
-function pot(eco: PoolEconomics, p: ModelParams): number {
+export function pot(eco: { reservesAda: number }, p: ModelParams): number {
   return eco.reservesAda * p.rho * (1 - p.tau);
 }
 

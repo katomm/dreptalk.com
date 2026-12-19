@@ -1,0 +1,312 @@
+---
+// The page of one protocol parameter: header, what it does, what it means for
+// you, the constitution's limits, the history and related links. The route
+// resolves the parameter and loads its data.
+import { type CollectionEntry, getEntry } from 'astro:content';
+import Layout from '@/layouts/Layout.astro';
+import Breadcrumbs from '@/components/Breadcrumbs.astro';
+import JsonLd from '@/components/JsonLd.astro';
+import PageRail from '@/components/PageRail.astro';
+import Corridor from './Corridor.astro';
+import EffectBlock from './EffectBlock.astro';
+import FreshnessNote from './FreshnessNote.astro';
+import Timeline from './Timeline.astro';
+import { BINDING_LABELS, entryCorridors, subFieldLabel, uniqueRules } from './corridor.js';
+import { isoDate } from '@/lib/format/date.js';
+import { paramCardPath, paramCardVersion } from '@/lib/og/paramCard.js';
+import { fieldText, hasSubValues, headlineValue } from '@/lib/params/display.js';
+import { GUARDRAILS, type Guardrail } from '@/lib/params/guardrails.js';
+import { govActionHref } from '@/lib/review/links.js';
+
+import type { NetworkConfig } from '@/lib/config/network.js';
+import { ARCHIVE_INDEX_PATH, type ArchiveEntry, archivePath } from '@/lib/params/archive.js';
+import type { ParamPage } from '@/lib/params/data.js';
+
+interface Props {
+  entry: ArchiveEntry;
+  content: CollectionEntry<'parameters'>;
+  /** Null without a database. */
+  page: ParamPage | null;
+  cfg: NetworkConfig;
+}
+
+const { entry, content, page, cfg } = Astro.props;
+const slug = entry.slug;
+const ready = page !== null && page.freshness.asOfEpoch !== null;
+
+const d = content.data;
+// The share card is versioned by its content, so a changed value gives a new image URL.
+const ogImage = ready && page ? paramCardPath(slug, paramCardVersion(page, d.plainName)) : undefined;
+const origin = Astro.site?.origin ?? Astro.url.origin;
+const pageUrl = new URL(archivePath(slug), origin).href;
+
+// The markdown body has two parts: what the parameter does, and its limits in
+// plain words. The second part opens the limits section.
+const LIMITS_HEADING = '<h2 id="the-limits-in-plain-words">';
+const html = content.rendered?.html ?? '';
+const cut = html.indexOf(LIMITS_HEADING);
+const whatItDoes = cut === -1 ? html : html.slice(0, cut);
+const limitsText = cut === -1 ? '' : html.slice(cut);
+
+const values = page?.current.values ?? {};
+const retiredSince = page?.current.retiredSince ?? null;
+const today = headlineValue(entry, values, (page?.events.length ?? 0) > 0);
+const rails: readonly Guardrail[] = Object.hasOwn(GUARDRAILS, entry.ledgerKey) ? (GUARDRAILS[entry.ledgerKey] ?? []) : [];
+const allRules = uniqueRules(rails);
+const corridors = page
+  ? entryCorridors(entry, values, page.open, {
+      inForce: page.inForce,
+      totals: page.latestTotals,
+    })
+  : [];
+
+const GROUP_TEXT: Readonly<Record<string, string>> = {
+  Network: 'Network group',
+  Economic: 'Economic group',
+  Technical: 'Technical group',
+  Governance: 'Governance group',
+  Protocol: 'Protocol version',
+};
+// Two parameters vote with the network group but sit in the technical and security annex of the constitution.
+const OTHER_ANNEX = new Set(['maxValueSize', 'maxCollateralInputs']);
+
+// Related links: glossary terms and guides from the frontmatter, unknown ids
+// left out, and the governance actions that changed the parameter.
+const [glossaryEntries, guideEntries] = await Promise.all([
+  Promise.all(d.related.glossary.map((id) => getEntry('glossary', id))),
+  Promise.all(d.related.guides.map((id) => getEntry('guides', id))),
+]);
+const glossary = glossaryEntries.flatMap((g) => (g ? [{ href: `/glossary/${g.id}/`, label: g.data.term }] : []));
+const guides = guideEntries.flatMap((g) => (g ? [{ href: `/help/${g.id}/`, label: g.data.title }] : []));
+const actions = [
+  ...new Set((page?.events ?? []).flatMap((e) => (e.decider.kind === 'govAction' ? [e.decider.id] : []))),
+].reverse();
+
+const ld = {
+  '@context': 'https://schema.org',
+  '@type': 'DefinedTerm',
+  name: entry.ledgerKey,
+  alternateName: d.plainName,
+  description: d.description,
+  url: pageUrl,
+  inLanguage: 'en',
+  dateModified: isoDate(d.updated),
+  inDefinedTermSet: {
+    '@type': 'DefinedTermSet',
+    name: 'Cardano protocol parameters',
+    url: new URL(ARCHIVE_INDEX_PATH, origin).href,
+  },
+};
+
+const jump = [
+  { id: 'what-it-does', title: 'What it does' },
+  ...(ready ? [{ id: 'effect', title: 'What it means for you' }] : []),
+  { id: cut === -1 ? 'limits' : 'the-limits-in-plain-words', title: 'Limits' },
+  ...(ready ? [{ id: 'history', title: 'History' }] : []),
+  { id: 'related', title: 'Related' },
+];
+---
+
+<Layout title={`${entry.ledgerKey}: Cardano ${d.plainName} - DRepTalk`} description={d.description} ogImage={ogImage} wide>
+  <JsonLd data={ld} />
+  <Breadcrumbs items={[{ label: 'Protocol parameters', href: ARCHIVE_INDEX_PATH }, { label: entry.ledgerKey }]} />
+  <PageRail narrow="hidden" sticky>
+    <header class="pp-head">
+      <p class="pp-eyebrow">
+        {`Protocol parameter, ${GROUP_TEXT[entry.group]}${OTHER_ANNEX.has(entry.ledgerKey) ? ', technical and security annex of the constitution' : ''}`}
+      </p>
+      <h1 class="pp-h1">{entry.ledgerKey}</h1>
+      <p class="pp-plain">{d.plainName}</p>
+      {entry.constitutionName && (
+        <p class="pp-aka">
+          Also known as <code>{entry.constitutionName}</code>, the name the constitution uses.
+        </p>
+      )}
+      {ready && (
+        <p class="pp-today">
+          {retiredSince ? 'Last value' : 'Today'}: <strong>{today ?? 'no value logged'}</strong>
+          {retiredSince && <span class="pp-retired">Retired since {retiredSince}, this was its value when it was removed.</span>}
+        </p>
+      )}
+      {ready && hasSubValues(entry) && (
+        <dl class="pp-subs">
+          {entry.koiosFields.map((f) =>
+            Object.hasOwn(values, f) ? (
+              <div>
+                <dt>{subFieldLabel(f)}</dt>
+                <dd>{fieldText(f, values[f])}</dd>
+              </div>
+            ) : null,
+          )}
+        </dl>
+      )}
+    </header>
+
+    {page && <FreshnessNote freshness={page.freshness} />}
+    {!ready && (
+      <div class="callout callout--info" role="status">
+        <div class="callout__body">The values and history of this parameter have not been loaded yet. Please check back shortly.</div>
+      </div>
+    )}
+
+    <section class="prose pp-prose">
+      <Fragment set:html={whatItDoes} />
+    </section>
+
+    {ready && page && <EffectBlock page={page} cfg={cfg} />}
+
+    <section id="limits" class="pp-limits">
+      <div class="prose pp-prose">
+        <Fragment set:html={limitsText} />
+      </div>
+      {ready && corridors.map((c) => <Corridor corridor={c} />)}
+      {retiredSince === null && entry.ledgerKey !== 'protocolVersion' && rails.length === 0 && (
+        <p class="pp-muted">No numeric limit in the constitution.</p>
+      )}
+      {rails.length > 0 && (
+        <>
+          <h3 class="pp-h3">Every guardrail on {entry.constitutionName ?? entry.ledgerKey}</h3>
+          <ul class="pp-rules">
+            {allRules.map((g) => (
+              <li>
+                <a href={`/constitution/#${g.id.toLowerCase()}`}>{g.id}</a>
+                {g.subField && <> ({subFieldLabel(g.subField)})</>}: {g.text}{' '}
+                <span class="pp-muted">({BINDING_LABELS[g.binding]})</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+
+    {ready && page && <Timeline entry={entry} events={page.events} series={page.series} seriesMetric={page.seriesMetric} cfg={cfg} />}
+
+    <section id="related" class="pp-related" aria-labelledby="related-title">
+      <h2 id="related-title">Related</h2>
+      <ul>
+        <li><a href={ARCHIVE_INDEX_PATH}>Every protocol parameter</a></li>
+        {glossary.map((g) => <li>Glossary: <a href={g.href}>{g.label}</a></li>)}
+        {guides.map((g) => <li>Guide: <a href={g.href}>{g.label}</a></li>)}
+        {actions.map((id) => <li>Governance action that changed it: <a href={govActionHref(id)}>{id.slice(0, 8)}</a></li>)}
+      </ul>
+    </section>
+
+    <nav slot="rail" class="pp-rail" aria-label="On this page">
+      <p class="pp-rail__title">On this page</p>
+      <ul>
+        {jump.map((j) => (
+          <li><a href={`#${j.id}`}>{j.title}</a></li>
+        ))}
+      </ul>
+    </nav>
+  </PageRail>
+</Layout>
+
+<style>
+  .pp-head {
+    margin: 0 0 1.25rem;
+  }
+  .pp-eyebrow {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 0.35rem;
+  }
+  .pp-h1 {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .pp-plain {
+    font-size: 1.125rem;
+    color: var(--muted);
+    margin: 0.25rem 0 0;
+  }
+  .pp-aka {
+    font-size: 0.875rem;
+    color: var(--muted);
+    margin: 0.35rem 0 0;
+  }
+  .pp-today {
+    margin: 0.75rem 0 0;
+    font-size: 1.05rem;
+  }
+  .pp-retired {
+    display: block;
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+  .pp-subs {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    gap: 0.35rem 1.5rem;
+    margin: 0.75rem 0 0;
+    font-size: 0.875rem;
+  }
+  .pp-subs div {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    border-bottom: 1px solid var(--border);
+    padding: 0.2rem 0;
+  }
+  .pp-subs dt {
+    color: var(--muted);
+  }
+  .pp-subs dd {
+    margin: 0;
+    font-weight: 600;
+  }
+  .pp-prose {
+    max-width: 65ch;
+  }
+  .pp-prose :global(p),
+  .pp-prose :global(li) {
+    line-height: 1.65;
+  }
+  .pp-prose :global(h2) {
+    scroll-margin-top: calc(var(--site-header-h) + 1rem);
+    margin: 2rem 0 0.5rem;
+  }
+  .pp-limits {
+    margin: 2rem 0 0;
+  }
+  .pp-h3 {
+    font-size: 1rem;
+    margin: 1.75rem 0 0.5rem;
+  }
+  .pp-rules {
+    font-size: 0.875rem;
+    line-height: 1.5;
+    max-width: 48rem;
+    padding-left: 1.1rem;
+  }
+  .pp-rules li {
+    margin: 0 0 0.35rem;
+  }
+  .pp-muted {
+    color: var(--muted);
+  }
+  .pp-related {
+    margin: 2.5rem 0 0;
+  }
+  .pp-related ul {
+    padding-left: 1.1rem;
+    line-height: 1.7;
+  }
+  .pp-rail {
+    font-size: 0.875rem;
+  }
+  .pp-rail__title {
+    font-weight: 600;
+    margin: 0 0 0.5rem;
+  }
+  .pp-rail ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 0.35rem;
+  }
+</style>

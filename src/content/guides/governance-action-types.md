@@ -33,7 +33,7 @@ This action adds or removes members of the constitutional committee, or changes 
 
 ## New constitution or guardrails script
 
-This action adopts a new constitution document or updates the on-chain guardrails script that constrains which protocol parameters are allowed to change and to what values. It is voted on by **DReps and the constitutional committee**.
+This action adopts a new constitution document or updates the on-chain guardrails script that constrains which [protocol parameters](/protocol-parameters/) are allowed to change and to what values. It is voted on by **DReps and the constitutional committee**.
 
 ## Hard fork initiation
 

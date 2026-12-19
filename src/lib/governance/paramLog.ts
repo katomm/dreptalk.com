@@ -11,7 +11,7 @@ const EX_UNITS_FIELDS: Record<string, string[]> = {
   executionUnitPrices: ['price_mem', 'price_step'],
 };
 
-const POOL_THRESHOLD_FIELDS = [
+export const POOL_THRESHOLD_FIELDS: readonly string[] = [
   'pvt_motion_no_confidence',
   'pvt_committee_normal',
   'pvt_committee_no_confidence',
@@ -19,7 +19,7 @@ const POOL_THRESHOLD_FIELDS = [
   'pvtpp_security_group',
 ];
 
-const DREP_THRESHOLD_FIELDS = [
+export const DREP_THRESHOLD_FIELDS: readonly string[] = [
   'dvt_motion_no_confidence',
   'dvt_committee_normal',
   'dvt_committee_no_confidence',

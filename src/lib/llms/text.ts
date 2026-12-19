@@ -1,8 +1,8 @@
 // Renders /llms.txt: a curated markdown index of the site for language models
 // (https://llmstxt.org). The forum itself is dynamic and already covered by the
 // sitemaps, so the file lists what a static index can describe: the fixed hub
-// pages plus the guides, glossary and Governance Review collections. Pure, no
-// Astro imports, so node tests can render it directly.
+// pages plus the guides, glossary, Governance Review and protocol parameter
+// collections. Pure, no Astro imports, so node tests can render it directly.
 import { CATEGORY_ORDER, type Category } from '../help/categories.js';
 import { GROUP_ORDER, type GlossaryGroup } from '../glossary/groups.js';
 import { slugFor } from '../review/windows.js';
@@ -32,10 +32,19 @@ export interface LlmsEdition {
   standfirst: string;
 }
 
+export interface LlmsParameter {
+  slug: string;
+  ledgerKey: string;
+  plainName: string;
+  description: string;
+}
+
 export interface LlmsInput {
   guides: readonly LlmsGuide[];
   glossary: readonly LlmsGlossaryEntry[];
   editions: readonly LlmsEdition[];
+  /** The protocol parameter pages, in the order the file lists them. */
+  parameters: readonly LlmsParameter[];
 }
 
 export const SITE_SUMMARY =
@@ -75,6 +84,11 @@ const HUBS: ReadonlyArray<{ path: string; label: string; note: string }> = [
   },
   { path: '/help/', label: 'Help', note: 'Guides on becoming a DRep, delegating, governance actions and how DRepTalk works.' },
   { path: '/glossary/', label: 'Glossary', note: 'Definitions of the core Cardano governance terms.' },
+  {
+    path: '/protocol-parameters/',
+    label: 'Protocol parameters',
+    note: "Every Cardano protocol parameter with today's value, what it means for you, the constitution's limits and its full change history.",
+  },
 ];
 
 // One line per entry: a newline inside a description would start a new list
@@ -125,6 +139,12 @@ export function renderLlmsText(origin: string, input: LlmsInput): string {
     for (const g of inGroup) out.push(item(origin, `/glossary/${g.id}/`, g.term, g.description));
     out.push('');
   }
+
+  out.push('## Protocol parameters', '');
+  for (const p of input.parameters) {
+    out.push(item(origin, `/protocol-parameters/${p.slug}/`, `${p.ledgerKey}: ${p.plainName}`, p.description));
+  }
+  out.push('');
 
   out.push('## Optional', '');
   out.push(

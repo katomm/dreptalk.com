@@ -36,7 +36,8 @@ testing with test ada, on [preprod.dreptalk.com](https://preprod.dreptalk.com/ga
   [Signing in](/help/signing-in/).
 - **Get feedback first.** An action cannot be changed once it is on-chain.
   [Get feedback on a proposal](/help/get-feedback-on-a-proposal/) explains how
-  to discuss a draft in Proposal Drafts before you pay the deposit.
+  to discuss a draft in Proposal Drafts before you pay the
+  [deposit](/protocol-parameters/gov-action-deposit/).
 - **Have the deposit ready.** The wallet that signs pays the deposit: 100,000
   ada on mainnet, 1,000 tADA on preprod, plus a small transaction fee. Its stake
   address has to be registered, because that is where the deposit goes back to.
@@ -102,11 +103,14 @@ addresses.
 ## Protocol parameter changes
 
 A parameter change sets new values for the staking parameters that shape pool
-rewards, and for the UTxO cost per byte.
+rewards, and for the [UTxO cost per byte](/protocol-parameters/utxo-cost-per-byte/).
 
-- Pick any of six parameters, and several can go into one action: the target
-  number of pools (k), the pledge influence (a0), the minimum pool cost, the
-  monetary expansion (rho), the treasury cut (tau) and the UTxO cost per byte.
+- Pick any of six parameters, and several can go into one action: the
+  [target number of pools](/protocol-parameters/stake-pool-target-num/) (k), the
+  [pledge influence](/protocol-parameters/pool-pledge-influence/) (a0), the
+  [minimum pool cost](/protocol-parameters/min-pool-cost/), the
+  [monetary expansion](/protocol-parameters/monetary-expansion/) (rho), the
+  [treasury cut](/protocol-parameters/treasury-cut/) (tau) and the UTxO cost per byte.
 - The form shows each parameter's current value and the range the constitution
   allows. It blocks values outside that range and values equal to the current one.
 - Impact panels show what the new values would do: the saturation point and the

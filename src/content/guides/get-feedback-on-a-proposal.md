@@ -23,7 +23,7 @@ faqs:
 ---
 
 A governance action is hard to change once it is on-chain. The metadata is
-fixed, the deposit (100,000 ada on mainnet) is locked until the action is
+fixed, the [deposit](/protocol-parameters/gov-action-deposit/) (100,000 ada on mainnet) is locked until the action is
 enacted, expires or is dropped, and DReps can only vote Yes, No or Abstain. The best time to hear
 what they think is before you submit.
 

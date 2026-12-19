@@ -80,7 +80,7 @@ describe('PARAM_REGISTRY Conway keys', () => {
     const p = payload({ utxoCostPerByte: 3000 });
     expect(decodeOnchainChanges(p, JSON.stringify({ coins_per_utxo_size: 4310 }), 'preprod')).toEqual({
       kind: 'params',
-      rows: [{ group: 'Economic', label: 'UTxO cost per byte', oldValue: '4,310 lovelace/byte', newValue: '3,000 lovelace/byte' }],
+      rows: [{ group: 'Economic', label: 'UTxO cost per byte', registryKey: 'utxoCostPerByte', oldValue: '4,310 lovelace/byte', newValue: '3,000 lovelace/byte' }],
     });
     expect(parameterChangeScope(p)).toEqual({ groups: ['economic'], touchesSecurity: true });
   });
@@ -96,7 +96,7 @@ describe('PARAM_REGISTRY Conway keys', () => {
     });
     expect(decodeOnchainChanges(p, JSON.stringify({ min_fee_a: 44 }), 'preprod')).toEqual({
       kind: 'params',
-      rows: [{ group: 'Economic', label: 'Min fee coefficient (a)', oldValue: '44', newValue: '30' }],
+      rows: [{ group: 'Economic', label: 'Min fee coefficient (a)', registryKey: 'txFeePerByte', oldValue: '44', newValue: '30' }],
     });
     expect(parameterChangeScope(p)).toEqual({ groups: ['economic'], touchesSecurity: true });
   });
@@ -200,7 +200,7 @@ describe('decodeOnchainChanges', () => {
     const p = JSON.stringify({ tag: 'ParameterChange', contents: [null, { govActionDeposit: 1000000000 }, 'fa'] });
     expect(decodeOnchainChanges(p, EP, 'preprod')).toEqual({
       kind: 'params',
-      rows: [{ group: 'Governance', label: 'Governance action deposit', oldValue: '100,000 ₳', newValue: '1,000 ₳' }],
+      rows: [{ group: 'Governance', label: 'Governance action deposit', registryKey: 'govActionDeposit', oldValue: '100,000 ₳', newValue: '1,000 ₳' }],
     });
   });
 
@@ -208,7 +208,7 @@ describe('decodeOnchainChanges', () => {
     const p = JSON.stringify({ tag: 'ParameterChange', contents: [null, { someNewParam: 5 }, 'fa'] });
     expect(decodeOnchainChanges(p, EP, 'preprod')).toEqual({
       kind: 'params',
-      rows: [{ group: 'Other', label: 'Some new param', oldValue: null, newValue: '5' }],
+      rows: [{ group: 'Other', label: 'Some new param', registryKey: null, oldValue: null, newValue: '5' }],
     });
   });
 
@@ -691,8 +691,8 @@ describe('ParameterChange display of the staking parameters', () => {
     expect(view).toEqual({
       kind: 'params',
       rows: [
-        { group: 'Technical', label: 'Target number of pools (k)', oldValue: '500', newValue: '600' },
-        { group: 'Technical', label: 'Pledge influence (a0)', oldValue: '0.3', newValue: '0.35' },
+        { group: 'Technical', label: 'Target number of pools (k)', registryKey: 'stakePoolTargetNum', oldValue: '500', newValue: '600' },
+        { group: 'Technical', label: 'Pledge influence (a0)', registryKey: 'poolPledgeInfluence', oldValue: '0.3', newValue: '0.35' },
       ],
     });
   });

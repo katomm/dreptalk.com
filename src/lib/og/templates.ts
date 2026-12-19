@@ -10,6 +10,8 @@ import { fmtPctFine } from '../governance/view.js';
 import { DREP_LINK_HOST } from '../drepLink/handle.js';
 import type { AnalyticsCardChart, AnalyticsCardModel, CommitteeCardModel, DiscussionCardModel, DrepCardModel, DrepStat, GovCardModel, MoverRow, MoversCardModel, ReviewCardModel, ReviewIndexCardModel, TreasuryCardModel, VoteCardModel } from './model.js';
 import type { CcOverviewCardModel } from './ccCard.js';
+import type { ParamCardModel, ParamsIndexCardModel } from './paramCard.js';
+import { sparklinePaths } from './sparkline.js';
 import type { RecipientCardModel, RecipientsCardModel } from './recipientsCard.js';
 import { CC_CARD_TIMELINE_WIDTH } from './ccCard.js';
 import { ANALYTICS_CHART_HEIGHT, ANALYTICS_CHART_INSET, ANALYTICS_CHART_WIDTH } from './model.js';
@@ -639,4 +641,91 @@ export function defaultOptionCardHtml(m: DefaultOptionCardModel): string {
     </div>
     ${stats}`;
   return cardShell(BRAND_ACCENT, 'Default option', body);
+}
+
+const PARAM_SPARK_WIDTH = 440;
+const PARAM_SPARK_HEIGHT = 170;
+
+// The mini history line of a parameter card, an embedded SVG image like
+// chartSvg. The stroke is inset by its own width so the end marker is not cut.
+function paramSparkSvg(values: number[], accent: string): string | null {
+  const inset = 10;
+  const p = sparklinePaths(values, PARAM_SPARK_WIDTH - inset * 2, PARAM_SPARK_HEIGHT - inset * 2);
+  if (!p) return null;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${PARAM_SPARK_WIDTH}" height="${PARAM_SPARK_HEIGHT}" viewBox="0 0 ${PARAM_SPARK_WIDTH} ${PARAM_SPARK_HEIGHT}"><g transform="translate(${inset},${inset})"><defs><linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${accent}" stop-opacity="0.3"/><stop offset="1" stop-color="${accent}" stop-opacity="0.03"/></linearGradient></defs><path d="${p.area}" fill="url(#f)"/><path d="${p.line}" fill="none" stroke="${accent}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${p.end.x}" cy="${p.end.y}" r="7" fill="${CARD_BG}" stroke="${accent}" stroke-width="4"/></g></svg>`;
+  return `<img src="data:image/svg+xml;base64,${btoa(svg)}" width="${PARAM_SPARK_WIDTH}" height="${PARAM_SPARK_HEIGHT}" />`;
+}
+
+const PARAM_CARD_INNER = 1104;
+const PARAM_SUBS_WIDTH = 540;
+const PARAM_SIDE_GAP = 24;
+
+/**
+ * The font size that keeps a parameter value on one line in the given width:
+ * the full 56px while it fits, smaller in steps of 2px for a longer value,
+ * never below 30px. The width per character is a conservative estimate for
+ * the extra bold face, so a value made of wide glyphs still fits.
+ */
+export function paramValueSize(value: string, width: number): number {
+  const fit = Math.floor(width / (value.length * 0.6));
+  if (fit >= 56) return 56;
+  return Math.max(30, fit - (fit % 2));
+}
+
+// The key sub-values of a composite, one row each, in place of the line.
+function paramSubsHtml(subs: ParamCardModel['subValues']): string {
+  const rows = subs
+    .map(
+      (s, i) => `<div style="display:flex;justify-content:space-between;align-items:baseline;padding:${i === 0 ? '0' : '12px'} 0 12px;${i > 0 ? `border-top:2px solid ${HAIRLINE};` : ''}">
+        <span style="display:flex;font-size:24px;font-weight:500;color:${MUTED};">${esc(s.label)}</span>
+        <span style="display:flex;font-size:28px;font-weight:800;color:${INK};margin-left:20px;">${esc(s.value)}</span>
+      </div>`,
+    )
+    .join('');
+  return `<div style="display:flex;flex-direction:column;width:${PARAM_SUBS_WIDTH}px;">${rows}</div>`;
+}
+
+// One protocol parameter: the ledger name as the title, the plain name under
+// it, then today's value (or the last one of a retired parameter) beside its
+// history line, or beside its key sub-values for a composite. The value is set
+// smaller as it gets longer, so it stays on one line.
+export function paramCardHtml(m: ParamCardModel): string {
+  const spark = paramSparkSvg(m.spark, BRAND_ACCENT);
+  const side = spark ?? (m.subValues.length > 0 ? paramSubsHtml(m.subValues) : null);
+  const sideWidth = spark ? PARAM_SPARK_WIDTH : PARAM_SUBS_WIDTH;
+  const valueWidth = side ? PARAM_CARD_INNER - sideWidth - PARAM_SIDE_GAP : 1010;
+  const size = paramValueSize(m.value, valueWidth);
+  const caption = m.retiredSince ? `Last value, retired since ${m.retiredSince}` : 'Today';
+  const body = `<div style="display:flex;flex-direction:column;">
+      ${title(m.ledgerKey)}
+      <div style="display:flex;font-size:30px;font-weight:500;color:${MUTED};margin-top:10px;max-width:1010px;">${esc(m.plainName)}</div>
+    </div>
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;width:${PARAM_CARD_INNER}px;">
+      <div style="display:flex;flex-direction:column;width:${valueWidth}px;">
+        <span style="display:flex;font-size:24px;font-weight:600;color:${SUBTLE};margin-bottom:6px;">${esc(caption)}</span>
+        <span style="display:flex;font-size:${size}px;font-weight:800;color:${INK};letter-spacing:-1px;line-height:1.15;white-space:nowrap;">${esc(m.value)}</span>
+      </div>
+      ${side ?? ''}
+    </div>`;
+  return cardShell(BRAND_ACCENT, 'Protocol parameter', body);
+}
+
+// The parameter archive overview: the title, what it holds, and its key figures.
+export function paramsIndexCardHtml(m: ParamsIndexCardModel): string {
+  const stats = `<div style="display:flex;">
+      ${m.stats
+        .map(
+          (st, i) => `<div style="display:flex;flex-direction:column;${i > 0 ? `margin-left:40px;padding-left:40px;border-left:2px solid ${HAIRLINE};` : ''}">
+        <span style="display:flex;font-size:56px;font-weight:800;color:${INK};letter-spacing:-1px;">${esc(st.value)}</span>
+        <span style="display:flex;font-size:22px;font-weight:500;color:${MUTED};margin-top:4px;">${esc(st.label)}</span>
+      </div>`,
+        )
+        .join('')}
+    </div>`;
+  const body = `<div style="display:flex;flex-direction:column;">
+      ${title('Cardano protocol parameters')}
+      <div style="display:flex;font-size:28px;font-weight:500;color:${MUTED};margin-top:12px;line-height:1.35;max-width:1010px;">Today's values, the limits the constitution allows and every change</div>
+    </div>
+    ${stats}`;
+  return cardShell(BRAND_ACCENT, 'Protocol parameters', body);
 }

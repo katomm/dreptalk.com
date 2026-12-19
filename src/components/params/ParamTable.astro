@@ -1,0 +1,226 @@
+---
+// One group of the protocol parameter overview: a row per parameter with its
+// ledger and plain name, today's value, the "for you" sentence, the allowed
+// range and the last change. Rows carry their roles for the role chips.
+import MiniRail from './MiniRail.astro';
+import { epochStartUnix, type NetworkConfig } from '@/lib/config/network.js';
+import { archivePath } from '@/lib/params/archive.js';
+import type { OverviewRow } from '@/lib/params/data.js';
+import { forYouText, headlineValue, isMultiField, type PlainNames, plainName, railModel } from '@/lib/params/display.js';
+import { govActionHref } from '@/lib/review/links.js';
+
+interface Props {
+  id: string;
+  title: string;
+  rows: OverviewRow[];
+  cfg: NetworkConfig;
+  names: PlainNames;
+  /** The heading of the value column: "Today" for current parameters, "Last value" for retired ones. */
+  valueHeader?: string;
+}
+
+const { id, title, rows, cfg, names, valueHeader = 'Today' } = Astro.props;
+const yearOf = (epoch: number) => new Date(epochStartUnix(epoch, cfg) * 1000).getUTCFullYear();
+---
+
+{rows.length > 0 && (
+  <section class="ptable" id={id} data-role-group aria-labelledby={`${id}-title`}>
+    <h2 class="ptable__title" id={`${id}-title`}>{title}</h2>
+    <slot />
+    <div class="ptable__scroll">
+    <table class="ptable__table">
+      <thead>
+        <tr>
+          <th scope="col">Parameter</th>
+          <th scope="col">{valueHeader}</th>
+          <th scope="col">For you</th>
+          <th scope="col">Allowed range</th>
+          <th scope="col">Last change</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => {
+          const { entry, current } = row;
+          // No logged row at all reads "no value logged", composites included.
+          const value = headlineValue(entry, current.values, row.first !== null);
+          const forYou = forYouText(entry, current.values);
+          const rail = railModel(entry, current.values);
+          return (
+            <tr data-roles={entry.roles.join(' ')}>
+              <th scope="row" class="ptable__name">
+                <a href={archivePath(entry.slug)}>
+                  <code>{entry.ledgerKey}</code>
+                </a>
+                <span class="ptable__plain">{plainName(entry, names)}</span>
+                {row.open.map((p) => (
+                  <a class="ptable__open" href={govActionHref(p.id)} title={`${p.title || 'Proposal'} (${p.status})`}>
+                    proposal open<span class="sr-only">: {p.title ? `${p.title} (${p.id.slice(0, 8)})` : p.id}</span>
+                  </a>
+                ))}
+              </th>
+              <td class="ptable__value" data-label={valueHeader}>
+                {value ?? <span class="ptable__muted">no value logged</span>}
+                {current.retiredSince && <span class="ptable__sub">retired since {current.retiredSince}</span>}
+              </td>
+              <td class="ptable__foryou" data-label={forYou ? 'For you' : undefined}>{forYou}</td>
+              <td class="ptable__range" data-label="Allowed range">
+                {current.retiredSince ? (
+                  <span class="ptable__muted">retired</span>
+                ) : isMultiField(entry) ? (
+                  <a href={archivePath(entry.slug)}>limits per value</a>
+                ) : rail ? (
+                  <MiniRail model={rail} />
+                ) : (
+                  <span class="ptable__muted">no numeric limit</span>
+                )}
+              </td>
+              <td class="ptable__last" data-label="Last change">
+                {row.retirement ? (
+                  <>
+                    retired in {row.retirement.era}
+                    <span class="ptable__sub">
+                      epoch {row.retirement.epoch}, {yearOf(row.retirement.epoch)}
+                    </span>
+                  </>
+                ) : row.lastChange ? (
+                  <>
+                    {row.lastChange.eraName}
+                    <span class="ptable__sub">
+                      epoch {row.lastChange.epoch}, {yearOf(row.lastChange.epoch)}
+                    </span>
+                  </>
+                ) : row.first ? (
+                  <>
+                    unchanged since {yearOf(row.first.epoch)}
+                    <span class="ptable__sub">first value in {row.first.eraName}</span>
+                  </>
+                ) : (
+                  <span class="ptable__muted">no value logged</span>
+                )}
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+    </div>
+  </section>
+)}
+
+<style>
+  .ptable {
+    margin: 2rem 0 0;
+    scroll-margin-top: calc(var(--site-header-h) + 1rem);
+  }
+  .ptable__title {
+    font-size: 1.125rem;
+    margin: 0 0 0.5rem;
+  }
+  /* Between the phone layout and a full width table the columns scroll sideways. */
+  .ptable__scroll {
+    overflow-x: auto;
+  }
+  .ptable__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+  }
+  .ptable__table thead th {
+    text-align: left;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--muted);
+    padding: 0.4rem 0.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .ptable__table tbody th,
+  .ptable__table tbody td {
+    text-align: left;
+    vertical-align: top;
+    padding: 0.7rem 0.5rem;
+    border-bottom: 1px solid var(--border);
+    line-height: 1.45;
+  }
+  .ptable__name {
+    font-weight: 400;
+    min-width: 11rem;
+  }
+  .ptable__name code {
+    font-weight: 600;
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+  }
+  .ptable__plain,
+  .ptable__sub {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .ptable__open {
+    display: inline-block;
+    margin-top: 0.3rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.05rem 0.5rem;
+    border-radius: 999px;
+    border: 1px solid var(--gov-parameter);
+    color: var(--gov-parameter);
+    text-decoration: none;
+  }
+  .ptable__value {
+    white-space: nowrap;
+  }
+  .ptable__foryou {
+    color: var(--muted);
+    min-width: 12rem;
+  }
+  .ptable__last {
+    white-space: nowrap;
+  }
+  .ptable__muted {
+    color: var(--muted);
+    font-size: 0.8rem;
+  }
+
+  /* Phones: every row becomes a small card, the cells labelled from the header. */
+  @media (max-width: 719.98px) {
+    .ptable__table thead {
+      display: none;
+    }
+    .ptable__table,
+    .ptable__table tbody,
+    .ptable__table tr,
+    .ptable__table tbody th,
+    .ptable__table tbody td {
+      display: block;
+      width: auto;
+    }
+    .ptable__table tr {
+      padding: 0.75rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .ptable__table tr[hidden] {
+      display: none;
+    }
+    .ptable__table tbody th,
+    .ptable__table tbody td {
+      border: 0;
+      padding: 0.15rem 0;
+      white-space: normal;
+    }
+    /* A cell without a label (no "for you" sentence) is left out on phones. */
+    .ptable__table tbody td:not([data-label]) {
+      display: none;
+    }
+    .ptable__table tbody td::before {
+      content: attr(data-label);
+      display: block;
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-top: 0.4rem;
+    }
+  }
+</style>

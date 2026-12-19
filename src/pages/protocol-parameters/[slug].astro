@@ -1,0 +1,32 @@
+---
+export const prerender = false;
+
+// One Cardano protocol parameter: today's value, what it does, what it means
+// for you in ada, the constitution's limits and every change with who decided
+// it. D1 only, from the parameter change log.
+import { getEntry } from 'astro:content';
+import NotFound from '@/components/NotFound.astro';
+import ParamPageView from '@/components/params/ParamPageView.astro';
+import { currentNetwork } from '@/lib/api/response';
+import { requestDb } from '@/lib/db/requestDb.js';
+import { cacheControlForSynced } from '@/lib/forum/view.js';
+import { archiveBySlug } from '@/lib/params/archive.js';
+import { loadParamPage } from '@/lib/params/data.js';
+
+const slug = Astro.params.slug ?? '';
+const entry = archiveBySlug(slug);
+const content = entry ? await getEntry('parameters', slug) : undefined;
+
+const cfg = currentNetwork();
+const db = entry && content ? requestDb() : null;
+const page = db ? await loadParamPage(db, cfg, slug, Date.now()) : null;
+const ready = page !== null && page.freshness.asOfEpoch !== null;
+if (!entry || !content) Astro.response.status = 404;
+Astro.response.headers.set('Cache-Control', ready ? cacheControlForSynced(Astro.locals.user) : 'no-store');
+---
+
+{entry && content ? (
+  <ParamPageView entry={entry} content={content} page={page} cfg={cfg} />
+) : (
+  <NotFound noun="Protocol parameter" lead="There is no protocol parameter at this address. The overview lists every one of them." />
+)}
