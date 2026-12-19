@@ -5,8 +5,8 @@ import { BOOTSTRAP_END_MAJOR, CONWAY_MAJOR, eraName, hardForkLabel, updatePropos
 describe('eras', () => {
   test('every mainnet protocol version has a name', () => {
     for (const [, major] of mainnetProtocolMajor) expect(eraName(major)).not.toBeNull();
-    expect(eraName(6)).toEqual({ major: 6, name: 'Lobster', era: 'Alonzo', intraEra: true });
-    expect(eraName(11)).toEqual({ major: 11, name: 'van Rossem', era: 'Conway', intraEra: true });
+    expect(eraName(6)).toEqual({ major: 6, name: 'Lobster', era: 'Alonzo' });
+    expect(eraName(11)).toEqual({ major: 11, name: 'van Rossem', era: 'Conway' });
     expect(eraName(1)).toBeNull();
     expect(hardForkLabel(9)).toBe('Chang');
     expect(hardForkLabel(12)).toBe('Hard fork to protocol version 12');

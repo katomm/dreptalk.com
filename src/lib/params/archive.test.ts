@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import mainnetLogKeys from './__fixtures__/mainnetLogKeys.json';
-import { ARCHIVE, ARCHIVE_INDEX_PATH, archiveByField, archiveByLedgerKey, archiveBySlug, archivePath, archivePaths, SECURITY_GROUP } from './archive.js';
+import { ARCHIVE, ARCHIVE_INDEX_PATH, archiveByLedgerKey, archiveBySlug, archivePath, archivePaths, SECURITY_GROUP } from './archive.js';
 import { PARAM_REGISTRY } from '../governance/onchain.js';
 import { payloadKoiosFields } from '../governance/paramLog.js';
 
@@ -46,13 +46,9 @@ describe('ARCHIVE', () => {
     expect(ARCHIVE.filter((e) => e.constitutionName !== null)).toHaveLength(2);
   });
 
-  test('lookups by slug and by field', () => {
+  test('lookups by slug and by ledger key', () => {
     expect(archiveBySlug('tx-fee-fixed')!.ledgerKey).toBe('txFeeFixed');
     expect(archiveBySlug('nope')).toBeNull();
-    expect(archiveByField('price_step')!.slug).toBe('execution-unit-prices');
-    expect(archiveByField('dvt_treasury_withdrawal')!.slug).toBe('drep-voting-thresholds');
-    expect(archiveByField('protocol_minor')!.slug).toBe('protocol-version');
-    expect(archiveByField('epoch_no')).toBeNull();
     expect(archiveByLedgerKey('utxoCostPerByte')!.slug).toBe('utxo-cost-per-byte');
     expect(archiveByLedgerKey('coinsPerUTxOByte')).toBeNull();
     expect(archiveByLedgerKey('nope')).toBeNull();

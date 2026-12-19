@@ -3,6 +3,7 @@
 // paramImpact.ts (full block production, no fees in the pot) with the stake
 // basis of epoch_totals (supply). Pure, no I/O.
 import { type ModelParams, maxPool, pot } from '../governance/paramImpact.js';
+import { EXAMPLE_OUTPUTS, UTXO_OVERHEAD_BYTES } from '../governance/utxoImpact.js';
 import type { EpochTotalsRow } from './epochTotals.js';
 import type { HistoryEvent } from './history.js';
 
@@ -14,6 +15,22 @@ const EPOCHS_PER_YEAR = 73;
 /** The ledger's linear fee: a per byte plus b fixed, in lovelace. */
 export function txFeeLovelace(a: bigint, b: bigint, sizeBytes: number): bigint {
   return a * BigInt(sizeBytes) + b;
+}
+
+/**
+ * The Alonzo size of a plain ada output in words: utxoEntrySizeWithoutVal (27) plus 2 for an
+ * ada-only value. Alonzo priced this size per word, Babbage prices the serialized bytes.
+ */
+export const ALONZO_PLAIN_OUTPUT_WORDS = 29;
+
+const PLAIN_OUTPUT_BYTES = EXAMPLE_OUTPUTS.find((o) => o.id === 'plain')?.bytes ?? 0;
+
+/**
+ * The minimum lovelace of a plain ada output at a UTxO cost. Per word (Alonzo) it is 29 words
+ * times the cost, per byte (Babbage and later) it is (160 + 71 bytes) times the cost.
+ */
+export function plainOutputMinLovelace(rate: number, perWord: boolean): number {
+  return perWord ? ALONZO_PLAIN_OUTPUT_WORDS * rate : (UTXO_OVERHEAD_BYTES + PLAIN_OUTPUT_BYTES) * rate;
 }
 
 export const REF_SCRIPT_TIER_BYTES = 25_600;

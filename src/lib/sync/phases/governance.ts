@@ -340,7 +340,7 @@ export const governancePhases: readonly SyncPhaseDef<GovernanceSyncContext>[] = 
   {
     // Extend the per-field log of protocol parameter changes by the epochs Koios
     // has beyond the log state (one range read), then link the rows an enacted
-    // ParameterChange wrote. Heavy-only: parameters move once per epoch at most.
+    // ParameterChange or HardForkInitiation wrote. Heavy-only: parameters move once per epoch at most.
     name: 'param-log',
     when: heavyOnly,
     run: async (ctx) => {

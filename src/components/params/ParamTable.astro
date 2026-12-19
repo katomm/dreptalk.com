@@ -64,7 +64,7 @@ const pageHref = (slug: string) => `/protocol-parameters/${slug}/`;
               <td class="ptable__range" data-label="Allowed range">
                 {current.retiredSince ? (
                   <span class="ptable__muted">retired</span>
-                ) : isComposite(entry) ? (
+                ) : isComposite(entry) && entry.ledgerKey !== 'costModels' ? (
                   <a href={pageHref(entry.slug)}>limits per value</a>
                 ) : rail ? (
                   <MiniRail model={rail} />

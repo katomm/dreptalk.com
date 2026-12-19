@@ -225,15 +225,9 @@ export const SECURITY_GROUP: ReadonlySet<string> = new Set([
 ]);
 
 const BY_SLUG = new Map(ARCHIVE.map((e) => [e.slug, e]));
-const BY_FIELD = new Map(ARCHIVE.flatMap((e) => e.koiosFields.map((f) => [f, e] as const)));
 
 export function archiveBySlug(slug: string): ArchiveEntry | null {
   return BY_SLUG.get(slug) ?? null;
-}
-
-/** The entry an epoch_params field belongs to, or null for a field outside the archive. */
-export function archiveByField(koiosField: string): ArchiveEntry | null {
-  return BY_FIELD.get(koiosField) ?? null;
 }
 
 const BY_LEDGER_KEY = new Map(ARCHIVE.map((e) => [e.ledgerKey, e]));

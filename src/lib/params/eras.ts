@@ -9,8 +9,6 @@ export interface EraInfo {
   name: string;
   /** The ledger era the version belongs to. */
   era: string;
-  /** A hard fork inside an era (no new ledger era). */
-  intraEra: boolean;
 }
 
 /** The first protocol version of the Conway era (the Chang hard fork). */
@@ -19,16 +17,16 @@ export const CONWAY_MAJOR = 9;
 export const BOOTSTRAP_END_MAJOR = 10;
 
 const ERAS: readonly EraInfo[] = [
-  { major: 2, name: 'Shelley', era: 'Shelley', intraEra: false },
-  { major: 3, name: 'Allegra', era: 'Allegra', intraEra: false },
-  { major: 4, name: 'Mary', era: 'Mary', intraEra: false },
-  { major: 5, name: 'Alonzo', era: 'Alonzo', intraEra: false },
-  { major: 6, name: 'Lobster', era: 'Alonzo', intraEra: true },
-  { major: 7, name: 'Vasil', era: 'Babbage', intraEra: false },
-  { major: 8, name: 'Valentine', era: 'Babbage', intraEra: true },
-  { major: 9, name: 'Chang', era: 'Conway', intraEra: false },
-  { major: 10, name: 'Plomin', era: 'Conway', intraEra: false },
-  { major: 11, name: 'van Rossem', era: 'Conway', intraEra: true },
+  { major: 2, name: 'Shelley', era: 'Shelley' },
+  { major: 3, name: 'Allegra', era: 'Allegra' },
+  { major: 4, name: 'Mary', era: 'Mary' },
+  { major: 5, name: 'Alonzo', era: 'Alonzo' },
+  { major: 6, name: 'Lobster', era: 'Alonzo' },
+  { major: 7, name: 'Vasil', era: 'Babbage' },
+  { major: 8, name: 'Valentine', era: 'Babbage' },
+  { major: 9, name: 'Chang', era: 'Conway' },
+  { major: 10, name: 'Plomin', era: 'Conway' },
+  { major: 11, name: 'van Rossem', era: 'Conway' },
 ];
 
 // The update proposal transactions the roadmap names for the hard forks before

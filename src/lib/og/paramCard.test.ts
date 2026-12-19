@@ -40,7 +40,6 @@ function page(slug: string, over: Partial<ParamPage> = {}): ParamPage {
     events: [],
     open: [],
     freshness: { asOfEpoch: 600, currentEpoch: 600, behind: false },
-    firstYear: 2020,
     series: null,
     seriesMetric: null,
     latestTotals: null,

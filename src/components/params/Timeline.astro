@@ -138,7 +138,7 @@ const newestFirst = [...events].reverse();
                 {e.decider.kind === 'unlinked' && <>Change without a linked governance action.</>}
                 {e.decider.kind === 'first' && <>The first value in the log.</>}
               </p>
-              {e.bootstrap && <p class="tl__bootstrap">{BOOTSTRAP}</p>}
+              {e.bootstrap && e.decider.kind === 'govAction' && <p class="tl__bootstrap">{BOOTSTRAP}</p>}
             </li>
           );
         })}

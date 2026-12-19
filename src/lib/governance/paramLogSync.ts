@@ -61,7 +61,7 @@ async function linkEnactedActions(db: D1Database): Promise<number> {
 
 /**
  * Extends the parameter change log by the epochs Koios has beyond the log state, then
- * links the rows an enacted ParameterChange wrote to that proposal. One Koios read per
+ * links the rows an enacted ParameterChange or HardForkInitiation wrote to that action. One Koios read per
  * call, so a long backlog is worked off over several runs. No Koios read when the log
  * is already at the clock's epoch.
  */

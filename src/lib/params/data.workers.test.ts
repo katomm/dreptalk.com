@@ -237,7 +237,6 @@ describe('loadParamPage', () => {
     await seedProposal('ratified#0', 'ratified', { txFeePerByte: 47 });
     const p = (await loadParamPage(env.DB, mainnet, 'tx-fee-per-byte', nowIn(674)))!;
     expect(p.freshness).toEqual({ asOfEpoch: 670, currentEpoch: 674, behind: true });
-    expect(p.firstYear).toBe(2020);
     expect(p.inForce).toMatchObject({ min_fee_a: '44', min_fee_b: '155000' });
     expect(p.inForce).not.toHaveProperty('cost_models');
     expect(p.open).toHaveLength(1);
@@ -283,11 +282,12 @@ describe('loadParamPage', () => {
     expect(k.series![0].value).toBeCloseTo((38_000_000_000 + 660 * 1_000_000) / 500);
   });
 
-  it('converts per word UTxO costs to per byte in the min ada series', async () => {
+  it('prices a plain output by its Alonzo size per word and by bytes since Babbage', async () => {
     await seedLog(MAINNET_LOG, 670);
     const p = (await loadParamPage(env.DB, mainnet, 'utxo-cost-per-byte', nowIn(674)))!;
     expect(p.seriesMetric).toBe('minAdaPlain');
-    expect(p.series![0]).toEqual({ epoch: 290, value: (231 * 4310.25) / 1e6 });
+    expect(p.series![0]).toEqual({ epoch: 290, value: 0.999978 });
+    expect(p.series![1]).toEqual({ epoch: 365, value: 0.99561 });
     expect(p.series!.at(-1)).toEqual({ epoch: 670, value: (231 * 4310) / 1e6 });
     expect(p.eraMarks).toContainEqual({ epoch: 290, name: 'Alonzo' });
     expect(p.eraMarks.at(-1)).toEqual({ epoch: 537, name: 'Plomin' });
@@ -311,7 +311,6 @@ describe('loadParamPage', () => {
   it('renders an empty page without a log', async () => {
     const p = (await loadParamPage(env.DB, mainnet, 'tx-fee-per-byte', nowIn(674)))!;
     expect(p.events).toEqual([]);
-    expect(p.firstYear).toBeNull();
     expect(p.freshness.asOfEpoch).toBeNull();
     expect(p.series).toEqual([]);
     expect(p.inForce).toEqual({});

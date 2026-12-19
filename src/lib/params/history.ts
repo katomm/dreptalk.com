@@ -281,8 +281,9 @@ function decide(
     return { kind: 'updateProposal', txIds: updateProposalTxIds(network, major) };
   }
   if (epoch === changEpoch) return { kind: 'conwayGenesis' };
-  if (major < CONWAY_MAJOR) return { kind: 'updateProposal', txIds: [] };
+  // A first logged value came from genesis or a hard fork, never from an update proposal.
   if (allFirst) return { kind: 'first' };
+  if (major < CONWAY_MAJOR) return { kind: 'updateProposal', txIds: [] };
   return { kind: 'unlinked' };
 }
 

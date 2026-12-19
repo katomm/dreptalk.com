@@ -23,8 +23,8 @@ interface Props {
   paramImpact?: GaParamImpactProps | null;
   // Treasury only: other withdrawals per recipient key, null when not loaded.
   recipientHistories?: Map<string, RecipientHistory> | null;
-  // Parameter change only: how often each parameter changed before, by ledger
-  // key. Without it the rows still link to the archive, with no count.
+  // Parameter change only: how often each parameter changed in total so far, by
+  // ledger key. Without it the rows still link to the archive, with no count.
   paramArchive?: Map<string, ChangeSummary> | null;
   // Status and return address of the viewed action, for the payout verb and notes.
   actionStatus: string;

@@ -83,8 +83,11 @@ describe('history', () => {
     expect(historyEvents(pv, rows, TIMELINE, 'preprod')[1].decider).toEqual({ kind: 'updateProposal', txIds: [] });
   });
 
-  test('Shelley genesis values are update proposals, a field new after Chang is first', () => {
-    expect(historyEvents(archiveBySlug('tx-fee-per-byte')!, [row('min_fee_a', 208, '"44"')], TIMELINE, 'mainnet')[0].decider).toEqual({ kind: 'updateProposal', txIds: [] });
+  test('a first logged value is first at Shelley, Alonzo and after Chang', () => {
+    expect(historyEvents(archiveBySlug('tx-fee-per-byte')!, [row('min_fee_a', 208, '"44"')], TIMELINE, 'mainnet')[0].decider).toEqual({ kind: 'first' });
+    const alonzo = historyEvents(archiveBySlug('utxo-cost-per-byte')!, [row('coins_per_utxo_size', 290, '"34482"'), row('coins_per_utxo_size', 365, '"4310"')], TIMELINE, 'mainnet');
+    expect(alonzo[0].decider).toEqual({ kind: 'first' });
+    expect(alonzo[1].decider).toEqual({ kind: 'updateProposal', txIds: [] });
     const later = historyEvents(archiveBySlug('drep-deposit')!, [row('drep_deposit', 600, '"500000000"')], TIMELINE, 'mainnet');
     expect(later[0].decider).toEqual({ kind: 'first' });
     expect(later[0]).toMatchObject({ era: 'Conway', eraName: 'Plomin' });
@@ -142,8 +145,8 @@ describe('history', () => {
   });
 
   test('a lone protocol minor row before Chang is an update proposal without IDs', () => {
-    const ev = historyEvents(archiveBySlug('protocol-version')!, [row('protocol_minor', 400, '"1"')], TIMELINE, 'mainnet');
-    expect(ev[0].decider).toEqual({ kind: 'updateProposal', txIds: [] });
+    const ev = historyEvents(archiveBySlug('protocol-version')!, [row('protocol_minor', 365, '"0"'), row('protocol_minor', 400, '"1"')], TIMELINE, 'mainnet');
+    expect(ev[1].decider).toEqual({ kind: 'updateProposal', txIds: [] });
   });
 
   test('cost model events carry no values', () => {

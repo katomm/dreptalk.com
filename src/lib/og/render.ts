@@ -39,7 +39,7 @@ async function renderPng(html: string, fonts: OgFont[]): Promise<ArrayBuffer | n
 
 /** Loads the fonts, adds a fallback face for any script the bundled Latin subset
     cannot draw (CJK, Cyrillic, Greek, Latin Extended would otherwise render as an
-    empty gap; a Latin-only card gets an empty array without a single subrequest)
+    empty gap. A Latin-only card gets an empty array without a single subrequest)
     and encodes the card. Null when the render fails. */
 async function cardPng(assets: Fetcher, url: string, build: () => string | Promise<string>): Promise<ArrayBuffer | null> {
   const [fonts, html] = await Promise.all([loadOgFonts(assets, url), build()]);

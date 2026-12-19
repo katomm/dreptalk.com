@@ -32,7 +32,7 @@
     "format:check": "biome format .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test -c e2e/playwright.config.ts --project chromium",
+    "test:e2e": "playwright test -c e2e/playwright.config.ts --project=chromium",
     "typecheck:e2e": "tsc -p e2e",
     "test:live": "DREPTALK_LIVE=1 vitest run src/lib/governance/drepTx.live.test.ts",
     "test:live:script-vote": "DREPTALK_LIVE=1 vitest run src/lib/governance/scriptVoteTx.live.test.ts",

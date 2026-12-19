@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { paramCardPath } from '../og/paramCard.js';
+import { ogCardVersion } from '../og/version.js';
 import { PARAM_CARDS_PATH, warmParamCards } from './ogWarm.js';
 
 const ORIGIN = 'https://dreptalk.test';
@@ -23,6 +25,14 @@ describe('warmParamCards', () => {
     const s = site(paths);
     expect(await warmParamCards(s, ORIGIN)).toEqual({ requested: 2, failed: 0 });
     expect(s.requested).toEqual([`${ORIGIN}${PARAM_CARDS_PATH}`, ...paths.map((p) => `${ORIGIN}${p}`)]);
+  });
+
+  it('accepts the paths the pages put in og:image', async () => {
+    const paths = [
+      paramCardPath(null, ogCardVersion(['params-index', 1, '33', 'parameters in use'])),
+      paramCardPath('min-fee-ref-script-cost-per-byte', ogCardVersion(['param', 1, 'min-fee-ref-script-cost-per-byte', '15'])),
+    ];
+    expect(await warmParamCards(site(paths), ORIGIN)).toEqual({ requested: 2, failed: 0 });
   });
 
   it('counts a non-200 answer and a fallback image as failed', async () => {

@@ -33,7 +33,7 @@ This action adds or removes members of the constitutional committee, or changes 
 
 ## New constitution or guardrails script
 
-This action adopts a new constitution document or updates the on-chain guardrails script that constrains which protocol parameters are allowed to change and to what values. It is voted on by **DReps and the constitutional committee**.
+This action adopts a new constitution document or updates the on-chain guardrails script that constrains which [protocol parameters](/protocol-parameters/) are allowed to change and to what values. It is voted on by **DReps and the constitutional committee**.
 
 ## Hard fork initiation
 
@@ -41,7 +41,7 @@ A hard fork initiation moves the network to a new protocol major version, introd
 
 ## Protocol parameter changes
 
-This action adjusts one or more on-chain [protocol parameters](/protocol-parameters/), such as transaction fees, block sizes, or economic constants. It is voted on by **DReps and the constitutional committee**. For parameters classified as security-relevant, **SPOs** also have a vote. DRepTalk can submit changes to the five staking parameters and to the UTxO cost per byte. Stake pools vote on the UTxO cost per byte but not on the staking parameters. See [Submit a governance action](/help/submit-a-governance-action/).
+This action adjusts one or more on-chain protocol parameters, such as transaction fees, block sizes, or economic constants. It is voted on by **DReps and the constitutional committee**. For parameters classified as security-relevant, **SPOs** also have a vote. DRepTalk can submit changes to the five staking parameters and to the UTxO cost per byte. Stake pools vote on the UTxO cost per byte but not on the staking parameters. See [Submit a governance action](/help/submit-a-governance-action/).
 
 ## Treasury withdrawals
 

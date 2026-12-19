@@ -91,7 +91,7 @@ const today = valueText(entry, page.current.values);
   )}
   {entry.ledgerKey === 'utxoCostPerByte' && (
     <p class="effect__note">
-      The chart starts with Alonzo, when the minimum became a price per byte. Before that the fixed
+      The chart starts with Alonzo, when the minimum became a price for the size of each output (per word until Babbage, per byte since). Before that the fixed
       {' '}<a href="/protocol-parameters/min-utxo-value/">minUTxOValue</a> set the minimum of every output.
     </p>
   )}

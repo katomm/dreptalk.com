@@ -8,9 +8,8 @@ import { getParamLogState } from '../db/paramLog.js';
 import { parameterChangeMap, payloadRational, registryKey } from '../governance/onchain.js';
 import { payloadKoiosFields } from '../governance/paramLog.js';
 import type { ModelParams } from '../governance/paramImpact.js';
-import { EXAMPLE_OUTPUTS, UTXO_OVERHEAD_BYTES } from '../governance/utxoImpact.js';
 import { ARCHIVE, type ArchiveEntry, archiveByLedgerKey, archiveBySlug } from './archive.js';
-import { refScriptFeeLovelace, rewardSeries, SIMPLE_TRANSFER_BYTES, type SeriesPoint, stepSeries, txFeeLovelace } from './effects.js';
+import { plainOutputMinLovelace, refScriptFeeLovelace, rewardSeries, SIMPLE_TRANSFER_BYTES, type SeriesPoint, stepSeries, txFeeLovelace } from './effects.js';
 import { type EpochTotalsRow, loadEpochTotals } from './epochTotals.js';
 import { eraName, hardForkLabel } from './eras.js';
 import type { ChangeSummary } from './links.js';
@@ -72,7 +71,6 @@ export interface ParamPage {
   events: HistoryEvent[];
   open: OpenProposal[];
   freshness: Freshness;
-  firstYear: number | null;
   series: SeriesPoint[] | null;
   seriesMetric: string | null;
   latestTotals: EpochTotalsRow | null;
@@ -166,7 +164,7 @@ async function loadOpenProposals(db: D1Database): Promise<Map<string, OpenPropos
   const { results } = await db
     .prepare(
       `SELECT id, title, status, onchain_payload FROM governance_actions
-       WHERE type = 'ParameterChange' AND status IN ('active', 'ratified') ORDER BY id`,
+       WHERE type = 'ParameterChange' AND status IN ('active', 'pending', 'ratified') ORDER BY id`,
     )
     .all<{ id: string; title: string | null; status: string; onchain_payload: string | null }>();
   const byKey = new Map<string, OpenProposal[]>();
@@ -413,17 +411,18 @@ function effectSeries(
         },
         lastEpoch,
       );
-    case 'minUtxo': {
-      const plain = EXAMPLE_OUTPUTS.find((o) => o.id === 'plain')?.bytes ?? 0;
+    case 'minUtxo':
+      // A per word rate uses the Alonzo size of the output, from the value as logged on chain.
       return stepSeries(
         events,
         (e) => {
-          const v = changedValue(e, field);
-          return v === null ? null : ((UTXO_OVERHEAD_BYTES + plain) * v) / 1e6;
+          const c = e.changes.find((x) => x.field === field);
+          if (!c || c.after === null) return null;
+          const perWord = c.rawUnit === 'perWord' && c.rawAfter !== null;
+          return plainOutputMinLovelace(Number(perWord ? c.rawAfter : c.after), perWord) / 1e6;
         },
         lastEpoch,
       );
-    }
     case 'deposit':
       return stepSeries(
         events,
@@ -483,7 +482,6 @@ export async function loadParamPage(db: D1Database, cfg: NetworkConfig, slug: st
     events,
     open: open.get(entry.ledgerKey) ?? [],
     freshness,
-    firstYear: firstYearOf(rows, cfg),
     series: effectSeries(entry, events, rows, timeline, inScope, lastEpoch, cfg),
     seriesMetric: seriesMetricOf(entry),
     latestTotals: inScope.at(-1) ?? null,

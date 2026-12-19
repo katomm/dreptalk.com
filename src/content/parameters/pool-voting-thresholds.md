@@ -18,4 +18,4 @@ At 51%, more than half of the stake behind the pools has to vote yes.
 
 ## The limits in plain words
 
-Every threshold must be above 50% and at most 100%. The constitution adds a range for most of them: 51% to 75% for no confidence, 51% to 90% for committee updates and 51% to 80% for a hard fork. Its rule for technical and security parameter thresholds, 51% to 75%, covers the security threshold as well. The guardrails script checks only the general rule of above 50% on it, and that rule is what makes pools' support for critical parameter changes a requirement.
+The constitution says every threshold must be above 50% and at most 100%, and it adds a range for most of them: 51% to 75% for no confidence, 51% to 90% for committee updates and 51% to 80% for a hard fork. The constitution's rule for technical and security parameter thresholds, 51% to 75%, covers the security threshold as well. The guardrails script checks only the general rule of 50% to 100% on it, which keeps the pools' vote on critical parameter changes from becoming a formality.

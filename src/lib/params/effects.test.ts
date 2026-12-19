@@ -5,6 +5,7 @@ import type { HistoryEvent } from './history.js';
 import {
   EXAMPLE_POOL_STAKE_ADA,
   pledgeBonusPercent,
+  plainOutputMinLovelace,
   refScriptFeeLovelace,
   rewardSeries,
   saturationPointAda,
@@ -35,6 +36,10 @@ const afterOf = (e: HistoryEvent) => (e.changes[0].after === null ? null : Numbe
 describe('fees and deposits', () => {
   test('plain ada output at 4310 needs 0.99561 ada', () =>
     expect(minAdaLovelace(EXAMPLE_OUTPUTS.find((o) => o.id === 'plain')!.bytes, 4310n)).toBe(995_610n));
+  test('a plain ada output per word in Alonzo and per byte since Babbage', () => {
+    expect(plainOutputMinLovelace(34_482, true)).toBe(999_978);
+    expect(plainOutputMinLovelace(4_310, false)).toBe(995_610);
+  });
   test('simple transfer fee', () => expect(txFeeLovelace(44n, 155381n, 300)).toBe(168_581n));
   test('tiered reference script fee', () => {
     expect(refScriptFeeLovelace(15, 25_600)).toBe(384_000);

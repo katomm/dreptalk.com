@@ -500,11 +500,13 @@ const round2 = await awaitAll({
   // the DRep stake buckets the card needs and is not already above its threshold.
   passCandidates: db && govAction && needsPassCandidates(govAction) ? listPassCandidates(db, govAction.id) : Promise.resolve(null),
   basisData: db && (isParamChange || isHardFork) && basis !== null ? loadBasisData(db, basis) : Promise.resolve(null),
-  // How often each changed parameter changed before, for the links into the
-  // parameter archive. One log read of the touched fields.
+  // How often each changed parameter changed in total so far, for the links into
+  // the parameter archive. One log read of the touched fields, null on a failed read.
   paramArchive:
     db && isParamChange && govAction
-      ? loadChangeSummaries(db, netCfg, Object.keys(parameterChangeMap(govAction.onchainPayload ?? null) ?? {}).map(registryKey))
+      ? loadChangeSummaries(db, netCfg, Object.keys(parameterChangeMap(govAction.onchainPayload ?? null) ?? {}).map(registryKey)).catch(
+          () => null,
+        )
       : Promise.resolve(null),
   // Committee member names for the Overview's "On-chain changes" block, only
   // for the action types whose payload adds or removes members.
