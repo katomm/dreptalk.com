@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { env } from 'cloudflare:test';
 import { epochFromUnix, epochStartMs, resolveNetwork } from '../config/network.js';
-import { getRecap, getRecapMeta, replaceRecaps } from '../db/recap.js';
+import { getRecap, getRecapMeta } from '../db/recap.js';
 import { loadRecapInput, recapYearEpochs } from '../db/recapInputs.js';
 import { drepPhases, initialDrepSyncState, type DrepSyncContext } from '../sync/phases/dreps.js';
 import type { SyncPhaseOutcome } from '../db/syncRuns.js';
@@ -99,6 +99,14 @@ async function seedRun(kind: string, startedAt: number, status: string, phases: 
 
 const okPhase = (phase: string): SyncPhaseOutcome => ({ phase, ok: true, ms: 1, items: 0, failed: 0 });
 const failedPhase = (phase: string): SyncPhaseOutcome => ({ phase, ok: false, ms: 1, items: 0, failed: 0, error: 'x' });
+/** A phase that finished but reported failed items, recorded as ok by the run recorder. */
+const partialPhase = (phase: string): SyncPhaseOutcome => ({ phase, ok: true, ms: 1, items: 3, failed: 2 });
+
+async function markFinalized(at: number) {
+  await env.DB.prepare('INSERT INTO drep_recap_meta (year, computed_at, finalized_at) VALUES (?, ?, ?)')
+    .bind(RECAP_YEAR, at, at)
+    .run();
+}
 
 describe('runRecapPhase', () => {
   it('writes a payload for a DRep with 10 confirmed 2026 votes', async () => {
@@ -159,6 +167,12 @@ describe('runRecapPhase', () => {
     const ready = await runRecapPhase(env.DB, cfg, next, true);
     expect(ready).toEqual({ written: 1, finalized: true, skipped: false });
     expect(await getRecapMeta(env.DB, RECAP_YEAR)).toEqual({ computedAt: next, finalizedAt: next });
+  });
+
+  it('never finalizes an empty cohort', async () => {
+    const r = await runRecapPhase(env.DB, cfg, FINALIZE_AT_MS, true);
+    expect(r).toEqual({ written: 0, finalized: false, skipped: false });
+    expect((await getRecapMeta(env.DB, RECAP_YEAR))?.finalizedAt).toBeNull();
   });
 
   it('never finalizes before the finalize instant even when sources are ready', async () => {
@@ -417,6 +431,19 @@ describe('recapSourcesReady', () => {
     expect(await recapSourcesReady(env.DB, now)).toBe(false);
   });
 
+  it('is not ready when a source phase ran but reported failed items', async () => {
+    await seedRun('dreps', after, 'ok', drepsSources());
+    await seedRun('votes', after, 'partial', [partialPhase('votes'), okPhase('finalized-backfill')]);
+    expect(await recapSourcesReady(env.DB, now)).toBe(false);
+
+    await seedRun('votes', after + 1, 'partial', [okPhase('votes'), partialPhase('finalized-backfill')]);
+    expect(await recapSourcesReady(env.DB, now)).toBe(false);
+
+    await seedRun('votes', after + 2, 'ok', votesSources());
+    await seedRun('dreps', after + 2, 'partial', [okPhase('voting-power-history'), partialPhase('vote-history-sweep')]);
+    expect(await recapSourcesReady(env.DB, now)).toBe(false);
+  });
+
   it('is not ready on a killed run or no run at all', async () => {
     await seedRun('dreps', after, 'ok', drepsSources());
     expect(await recapSourcesReady(env.DB, now)).toBe(false);
@@ -443,6 +470,7 @@ describe('earlierPhasesReady', () => {
     expect(earlierPhasesReady([okPhase('voting-power-history'), okPhase('vote-history-sweep'), failedPhase('avatars')])).toBe(true);
     expect(earlierPhasesReady([okPhase('voting-power-history'), failedPhase('vote-history-sweep')])).toBe(false);
     expect(earlierPhasesReady([okPhase('vote-history-sweep')])).toBe(false);
+    expect(earlierPhasesReady([okPhase('voting-power-history'), partialPhase('vote-history-sweep')])).toBe(false);
     expect(earlierPhasesReady([])).toBe(false);
   });
 });
@@ -495,7 +523,7 @@ describe('runRecapSyncPhase', () => {
   });
 
   it('costs one read once the year is finalized', async () => {
-    await replaceRecaps(env.DB, RECAP_YEAR, [], FINALIZE_AT_MS, true);
+    await markFinalized(FINALIZE_AT_MS);
     const prepare = vi.spyOn(env.DB, 'prepare');
     const l = logger();
     expect(await runRecapSyncPhase(env.DB, cfg, FINALIZE_BACKSTOP_MS + DAY_MS, [], l)).toEqual({
@@ -551,8 +579,26 @@ describe('drep-recap phase', () => {
   });
 
   it('leaves a finalized snapshot untouched by a later run', async () => {
-    await replaceRecaps(env.DB, RECAP_YEAR, [], FINALIZE_AT_MS, true);
+    await markFinalized(FINALIZE_AT_MS);
     expect(await phase().run(ctx(FINALIZE_AT_MS + 1, []))).toEqual({ items: 0 });
     expect(await getRecapMeta(env.DB, RECAP_YEAR)).toEqual({ computedAt: FINALIZE_AT_MS, finalizedAt: FINALIZE_AT_MS });
+  });
+});
+
+describe('vote-history-sweep phase', () => {
+  it('reports failed actions as failed items, so the recap readiness sees them', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    await seedAction('ga_sweep_bad');
+    const koios = {
+      actionVoteList: async () => {
+        throw new Error('koios down');
+      },
+    };
+    const def = drepPhases.find((d) => d.name === 'vote-history-sweep');
+    if (!def) throw new Error('vote-history-sweep phase is not registered');
+    const ctx = { db: env.DB, cfg, now: MID_YEAR, koios, outcomes: [], state: initialDrepSyncState() } as unknown as DrepSyncContext;
+    const r = await def.run(ctx);
+    expect(r.failed).toBeGreaterThan(0);
+    vi.restoreAllMocks();
   });
 });

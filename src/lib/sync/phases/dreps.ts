@@ -232,7 +232,8 @@ export const drepPhases: readonly SyncPhaseDef<DrepSyncContext>[] = [
           `[vote-history-sweep] pending=${sweep.pending} swept=${sweep.swept} inserted=${sweep.inserted} failed=${sweep.failed}`,
         );
       }
-      return { items: sweep.inserted };
+      // Failed actions count as failed items, so the recap does not freeze on an incomplete sweep.
+      return { items: sweep.inserted, failed: sweep.failed };
     },
   },
   {

@@ -29,9 +29,13 @@ export interface RecapLogger {
   warn: (msg: string) => void;
 }
 
-/** Every named phase is present with ok true (fails closed when one is missing). */
+/**
+ * Every named phase is present with ok true and no failed items (fails closed
+ * when one is missing). A phase that returns failed items is still recorded
+ * as ok, so the count has to be checked as well.
+ */
 function phasesOk(outcomes: readonly SyncPhaseOutcome[], names: readonly string[]): boolean {
-  return names.every((name) => outcomes.some((o) => o.phase === name && o.ok === true));
+  return names.every((name) => outcomes.some((o) => o.phase === name && o.ok === true && (o.failed ?? 0) === 0));
 }
 
 function parsePhases(phases: string | null): SyncPhaseOutcome[] {
@@ -70,14 +74,19 @@ export function earlierPhasesReady(outcomes: readonly SyncPhaseOutcome[]): boole
   return phasesOk(outcomes, RECAP_SOURCE_PHASES.dreps);
 }
 
-async function writeRecaps(db: D1Database, cfg: NetworkConfig, now: number, finalize: boolean): Promise<number> {
+async function writeRecaps(
+  db: D1Database,
+  cfg: NetworkConfig,
+  now: number,
+  finalize: boolean,
+): Promise<{ written: number; finalized: boolean; skipped: boolean }> {
   const input = await loadRecapInput(db, cfg, now);
   const { payloads } = computeRecaps(input, now);
   // Every cohort member is written. Whether a recap page is shown (registered,
   // listed) is read from the live dreps row at request time.
   const rows = [...payloads.values()].map((payload) => ({ drepId: payload.drepId, payload }));
-  await replaceRecaps(db, RECAP_YEAR, rows, now, finalize);
-  return rows.length;
+  const r = await replaceRecaps(db, RECAP_YEAR, rows, now, finalize);
+  return { written: r.written ? rows.length : 0, finalized: r.finalized, skipped: !r.written };
 }
 
 export async function runRecapPhase(
@@ -88,8 +97,7 @@ export async function runRecapPhase(
 ): Promise<{ written: number; finalized: boolean; skipped: boolean }> {
   const meta = await getRecapMeta(db, RECAP_YEAR);
   if (meta?.finalizedAt != null) return { written: 0, finalized: false, skipped: true };
-  const finalize = now >= FINALIZE_AT_MS && sourcesReady;
-  return { written: await writeRecaps(db, cfg, now, finalize), finalized: finalize, skipped: false };
+  return writeRecaps(db, cfg, now, now >= FINALIZE_AT_MS && sourcesReady);
 }
 
 /**
@@ -119,7 +127,7 @@ export async function runRecapSyncPhase(
       logger.warn('[drep-recap] sources not ready, snapshot stays open');
     }
   }
-  const written = await writeRecaps(db, cfg, now, finalize);
-  logger.log(`[drep-recap] written=${written} finalized=${finalize}`);
-  return { written, finalized: finalize, skipped: false };
+  const r = await writeRecaps(db, cfg, now, finalize);
+  logger.log(`[drep-recap] written=${r.written} finalized=${r.finalized}${r.skipped ? ' skipped=already-finalized' : ''}`);
+  return r;
 }
