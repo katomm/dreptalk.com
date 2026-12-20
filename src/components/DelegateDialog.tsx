@@ -111,6 +111,7 @@ export default function DelegateDialog({
   network,
   viewer,
   source = 'delegate-dialog',
+  reloadOnDone = true,
   onClose,
   onSubmitted,
 }: {
@@ -118,6 +119,8 @@ export default function DelegateDialog({
   network: CardanoNetwork;
   viewer: TrackingViewer;
   source?: DelegateSource;
+  /** Reload the page after the post-delegation sign-in. Off where the page holds state a reload would lose. */
+  reloadOnDone?: boolean;
   onClose: () => void;
   /** Called once with the hash of a submitted delegation tx. */
   onSubmitted?: (txHash: string) => void;
@@ -288,16 +291,17 @@ export default function DelegateDialog({
       setSignInError(result.error ?? 'Sign-in failed. Please try again.');
       return;
     }
-    // On /match/ the quiz answers live in component state, so a reload would
-    // discard them at exactly the moment someone acted on the result. The
-    // recap story would restart from its first card, so it skips it too. Known
+    // The match page and the recap turn the reload off. On /match/ the quiz
+    // answers live in component state, so a reload would discard them at
+    // exactly the moment someone acted on the result. The recap story would
+    // restart from its first card. Known
     // limitation of skipping it: the page's header and the `viewer` prop of the
     // OTHER result rows still describe an anonymous visitor, so delegating to a
     // second DRep in the same quiz session offers the sign-in once more. It
     // signs the same wallet into the same account, so the cost is one extra
     // click, not a wrong account.
-    if (source === 'match' || source === 'recap') setSignedInNow(true);
-    else window.location.reload();
+    if (reloadOnDone) window.location.reload();
+    else setSignedInNow(true);
   }
 
   return (

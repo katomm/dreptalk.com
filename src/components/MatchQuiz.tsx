@@ -628,6 +628,7 @@ function ResultRow({
           network={network}
           viewer={viewer}
           source="match"
+          reloadOnDone={false}
           target={{
             drepId: d.drepId,
             slug: d.slug,

@@ -16,11 +16,13 @@ interface Props {
   // anonymous default would send a signed-in person to a login they do not need.
   viewer: TrackingViewer;
   source?: DelegateSource;
+  /** Passed to the dialog, false where a reload would lose page state. */
+  reloadOnDone?: boolean;
   /** Passed to the dialog, called with the hash of a submitted delegation. */
   onSubmitted?: (txHash: string) => void;
 }
 
-export default function DelegateButton({ target, network = 'preprod', viewer, source, onSubmitted }: Props) {
+export default function DelegateButton({ target, network = 'preprod', viewer, source, reloadOnDone, onSubmitted }: Props) {
   const [open, setOpen] = useState(false);
   const ariaLabel = isOptionTarget(target)
     ? `Delegate voting power to ${targetCopy(target).name.toLowerCase()}`
@@ -37,7 +39,15 @@ export default function DelegateButton({ target, network = 'preprod', viewer, so
         Delegate
       </button>
       {open && (
-        <DelegateDialog target={target} network={network} viewer={viewer} source={source} onSubmitted={onSubmitted} onClose={() => setOpen(false)} />
+        <DelegateDialog
+          target={target}
+          network={network}
+          viewer={viewer}
+          source={source}
+          reloadOnDone={reloadOnDone}
+          onSubmitted={onSubmitted}
+          onClose={() => setOpen(false)}
+        />
       )}
     </>
   );

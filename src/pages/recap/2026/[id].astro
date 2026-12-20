@@ -24,7 +24,11 @@ const id = Astro.params.id;
 const drep = db && id ? await getDrepByIdOrSlug(db, id) : null;
 if (!db || !drep) return Astro.redirect('/dreps/', 302);
 if (!recapPageAllowed(drep)) return Astro.redirect(drepPath(drep), 302);
-const [recap, meta] = await Promise.all([getRecap(db, RECAP_YEAR, drep.drepId), getRecapMeta(db, RECAP_YEAR)]);
+const [recap, meta, trackingViewer] = await Promise.all([
+  getRecap(db, RECAP_YEAR, drep.drepId),
+  getRecapMeta(db, RECAP_YEAR),
+  loadTrackingViewer(db, Astro.locals.user?.id ?? null),
+]);
 if (!recap) return Astro.redirect(drepPath(drep), 302);
 const name = recapDisplayName(drep, recap);
 const payload = { ...recap, name };
@@ -42,7 +46,6 @@ const asOf = meta?.finalizedAt
   ? null
   : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(recap.asOf);
 
-const trackingViewer = await loadTrackingViewer(db, Astro.locals.user?.id ?? null);
 const network = currentNetwork().network;
 const target = {
   drepId: drep.drepId,

@@ -65,6 +65,7 @@ export default function RecapDelegate({ target, network, viewer, inactive, pageU
         network={network}
         viewer={viewer}
         source="recap"
+        reloadOnDone={false}
         onSubmitted={(h) => void reportRecapDelegation(h, drepId)}
       />
     </div>
