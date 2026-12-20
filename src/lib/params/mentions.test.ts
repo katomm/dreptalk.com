@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { ARCHIVE } from './archive.js';
 import { linkifyParameters, PARAM_PLAIN_NAMES } from './mentions.js';
 
-const chip = (slug: string, title: string, text: string) =>
-  `<a class="chainid" data-param="${slug}" href="/protocol-parameters/${slug}/" rel="noopener" title="${title}">${text}</a>`;
+const chip = (slug: string, title: string, name: string) =>
+  `<a class="chainid" data-param="${slug}" href="/protocol-parameters/${slug}/" rel="noopener" title="${title}"><code>${name}</code></a>`;
 
 describe('linkifyParameters', () => {
   it('links a ledger key in a paragraph to its archive page', () => {
@@ -29,14 +29,15 @@ describe('linkifyParameters', () => {
     for (const text of ['costModelsV2', 'xcostModels', 'costModels_old', 'CostModels', 'minpoolcost', 'mincostModels2']) {
       expect(linkifyParameters(`<p>${text}</p>`), text).toBe(`<p>${text}</p>`);
     }
-    expect(linkifyParameters('<p>(costModels).</p>')).toContain('>costModels</a>).');
+    expect(linkifyParameters('<p>(costModels).</p>')).toContain('<code>costModels</code></a>).');
   });
 
-  it('links an inline code that holds exactly one name, keeping the code', () => {
+  it('links a bare name and an inline code name to the same markup', () => {
     expect(linkifyParameters('<p>Set <code>minPoolCost</code> to 0.</p>')).toBe(
-      `<p>Set ${chip('min-pool-cost', 'Minimum fixed cost of a stake pool', '<code>minPoolCost</code>')} to 0.</p>`,
+      `<p>Set ${chip('min-pool-cost', 'Minimum fixed cost of a stake pool', 'minPoolCost')} to 0.</p>`,
     );
     expect(linkifyParameters('<p><code>minFeeA</code></p>')).toContain('href="/protocol-parameters/tx-fee-per-byte/"');
+    expect(linkifyParameters('<p>Set minPoolCost to 0.</p>')).toBe(linkifyParameters('<p>Set <code>minPoolCost</code> to 0.</p>'));
   });
 
   it('leaves names inside code, pre, links and headings untouched', () => {
@@ -54,7 +55,7 @@ describe('linkifyParameters', () => {
     ]) {
       expect(linkifyParameters(html), html).toBe(html);
     }
-    expect(linkifyParameters('<h2>x</h2><p>minPoolCost</p>')).toContain('>minPoolCost</a>');
+    expect(linkifyParameters('<h2>x</h2><p>minPoolCost</p>')).toContain('<code>minPoolCost</code></a>');
   });
 
   it('never touches attributes', () => {

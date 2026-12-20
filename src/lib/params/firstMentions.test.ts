@@ -22,6 +22,8 @@ describe('unlinkRepeatParameters', () => {
     unlinkRepeatParameters(doc);
     expect(links(doc)).toEqual(['minPoolCost', 'maxTxSize']);
     expect(doc.body.textContent).toBe('minPoolCost and minPoolCost, then maxTxSize.Again minPoolCost and maxTxSize.');
+    // Unlinked repeats stay inline code.
+    expect(doc.querySelectorAll('code')).toHaveLength(5);
   });
 
   it('treats an old payload name and its ledger key as one parameter', () => {
