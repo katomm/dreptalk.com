@@ -37,8 +37,7 @@ import { drepGroupsAvailable } from '@/lib/groups/gate.js';
 import GroupChips from '@/components/GroupChips.astro';
 import RecapTeaser from '@/components/recap/RecapTeaser.astro';
 import { getRecapArchetype } from '@/lib/db/recap.js';
-import { ARCHETYPE_COPY } from '@/lib/recap/archetype.js';
-import { recapPageAllowed, recapPath } from '@/lib/recap/gate.js';
+import { recapTeaser } from '@/lib/recap/gate.js';
 import { RECAP_YEAR } from '@/lib/recap/year.js';
 import type { DrepGroupChip } from '@/lib/db/drepGroups.js';
 
@@ -93,7 +92,7 @@ const groupsP: Promise<DrepGroupChip[]> =
         .catch(() => [])
     : Promise.resolve([]);
 
-const [drep, recent, awaitingDrep, groups] = await Promise.all([
+const [drep, recent, awaitingDrep, groups, recapArchetype] = await Promise.all([
   db && drepId ? getDrepById(db, drepId) : Promise.resolve(null),
   db && defaultOption && (sinceEpoch != null || startGivenUp)
     ? // Without a start there is no window to bound the list by, so it runs
@@ -102,11 +101,10 @@ const [drep, recent, awaitingDrep, groups] = await Promise.all([
     : Promise.resolve([] as RecentDecidedAction[]),
   db && awaiting && !defaultOptionByDrepId(awaiting.drepId) ? getDrepById(db, awaiting.drepId) : Promise.resolve(null),
   groupsP,
+  // The delegated DRep's yearly recap, linked once it is computed. A failed read just hides it.
+  db && drepId ? getRecapArchetype(db, RECAP_YEAR, drepId).catch(() => null) : Promise.resolve(null),
 ]);
-
-// The delegated DRep's yearly recap, linked once it is computed. A failed read just hides it.
-const recapArchetype =
-  db && drep && recapPageAllowed(drep) ? await getRecapArchetype(db, RECAP_YEAR, drep.drepId).catch(() => null) : null;
+const teaser = view.kind === 'drep' ? recapTeaser(drep, recapArchetype) : null;
 
 // A predefined option has no name on chain, so its label comes from the site's
 // own copy rather than the dreps row.
@@ -243,9 +241,7 @@ const NO_CHANGE = 'Needs a figure for both epochs';
       )}
     </div>
 
-    {view.kind === 'drep' && drep && recapArchetype && (
-      <RecapTeaser href={recapPath(drep.drepId)} name={drepLabel} archetype={ARCHETYPE_COPY[recapArchetype].name} variant="delegator" />
-    )}
+    {teaser && <RecapTeaser href={teaser.href} name={drepLabel} archetype={teaser.archetype} variant="delegator" />}
 
     {awaiting && (
       <div class="callout callout--info" role="status">

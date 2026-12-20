@@ -28,8 +28,7 @@ import {
 import { drepPath, profileTabHref } from '../dreps/profile.js';
 import { parseReviewPayload } from '../db/reviewAnnouncements.js';
 import { editionPath } from '../review/windows.js';
-import { parseRecapReadyPayload, recapReadyTitle, RECAP_READY_BODY } from '../recap/notify.js';
-import { recapPath } from '../recap/gate.js';
+import { recapReadyView } from '../recap/notify.js';
 import {
   parseGroupNotificationPayload,
   formatGroupNotificationTitle,
@@ -239,9 +238,7 @@ async function hydratePersonal(db: D1Database, row: PersonalRow): Promise<Pendin
 
     case 'recap_ready': {
       // The DRep's yearly recap: straight to the recap page.
-      const p = parseRecapReadyPayload(row.payload);
-      if (!p) return null;
-      return { title: recapReadyTitle(p), body: RECAP_READY_BODY, href: recapPath(p.drepId) };
+      return recapReadyView(row.payload);
     }
 
     case 'group_join_request':

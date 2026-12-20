@@ -49,8 +49,7 @@ import ShareButton from '@/components/ShareButton.astro';
 import DelegateButton from '@/components/DelegateButton.tsx';
 import RecapTeaser from '@/components/recap/RecapTeaser.astro';
 import { getRecapArchetype } from '@/lib/db/recap.js';
-import { ARCHETYPE_COPY } from '@/lib/recap/archetype.js';
-import { recapPageAllowed, recapPath } from '@/lib/recap/gate.js';
+import { recapTeaser } from '@/lib/recap/gate.js';
 import { RECAP_YEAR } from '@/lib/recap/year.js';
 import { loadTrackingViewer } from '@/lib/delegation/viewer';
 import { defaultOptionByDrepId, defaultOptionHref } from '@/lib/dreps/defaultOptions.js';
@@ -114,15 +113,9 @@ const isOwner =
 // whole batch. Most DReps have no forum account, so that chain usually ends
 // at the user lookup.
 const drepUserP = drep && db ? getUserByDrepId(db, drep.drepId) : Promise.resolve(null);
-// The yearly recap teaser shows only once the recap is computed. Started here
-// so it runs alongside the reads below, a failed read just hides the teaser.
-const recapArchetypeP =
-  drep && db && recapPageAllowed(drep)
-    ? getRecapArchetype(db, RECAP_YEAR, drep.drepId).catch(() => null)
-    : Promise.resolve(null);
 // The group store is loaded only where groups exist, both group reads share the import.
 const groupStore = drep && db && drepGroupsAvailable(currentNetwork().network) ? import('@/lib/db/drepGroups.js') : null;
-const [trackingViewer, posts, activeStake, votingHistory, votesCast, voteBreakdown, rationaleStats, participation, earnedBadges, holderCounts, powerSeries, voteHistoryMap, reportCard, timingRows, drepLinkHandle, groups, groupActions] =
+const [trackingViewer, posts, activeStake, votingHistory, votesCast, voteBreakdown, rationaleStats, participation, earnedBadges, holderCounts, powerSeries, voteHistoryMap, reportCard, timingRows, drepLinkHandle, groups, groupActions, recapArchetype] =
   await Promise.all([
     // The dialog offers delegation tracking after a successful delegation,
     // which needs to know whether this account has a stake wallet linked.
@@ -162,8 +155,10 @@ const [trackingViewer, posts, activeStake, votingHistory, votesCast, voteBreakdo
             return [];
           })
       : Promise.resolve([]),
+    // The yearly recap teaser shows once the recap is computed, a failed read just hides it.
+    drep && db ? getRecapArchetype(db, RECAP_YEAR, drep.drepId).catch(() => null) : Promise.resolve(null),
   ]);
-const recapArchetype = await recapArchetypeP;
+const teaser = recapTeaser(drep, recapArchetype);
 // The DRep's short link, shown under its id. Absent until the drep.link seed ran.
 const drepLinkUrl = drepLinkHandle ? `${DREP_LINK_ORIGIN}/${drepLinkHandle}` : null;
 
@@ -418,9 +413,7 @@ const profileSummary = drep
       </div>
     </header>
 
-    {recapArchetype && (
-      <RecapTeaser href={recapPath(drep.drepId)} name={displayName} archetype={ARCHETYPE_COPY[recapArchetype].name} variant={isOwner ? 'own' : 'public'} />
-    )}
+    {teaser && <RecapTeaser href={teaser.href} name={displayName} archetype={teaser.archetype} variant={isOwner ? 'own' : 'public'} />}
 
     {isRetired && (
       <p style="border:1px solid var(--border);border-radius:8px;padding:0.5rem 0.75rem;color:var(--muted);font-size:0.875rem;max-width:65ch;margin:0 0 1rem;">

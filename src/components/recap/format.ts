@@ -26,11 +26,6 @@ export function adaShort(ada: number): string {
   return `${compact.format(ada)}${NBSP}ada`;
 }
 
-/** A compact amount with the ada symbol in front, for tight columns: ₳120M. */
-export function adaSymbol(ada: number): string {
-  return `₳${compact.format(ada)}`;
-}
-
 /** A duration in the unit that reads best: minutes below an hour, hours below two days, else days. */
 export function duration(hours: number): { value: number; decimals: number; unit: string } {
   if (hours < 1) {

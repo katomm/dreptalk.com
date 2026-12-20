@@ -18,7 +18,6 @@ import {
   CARD_COLORS,
   type CardId,
   CommunityCard,
-  DARK,
   GrowthCard,
   IntroCard,
   ParticipationCard,
@@ -27,7 +26,6 @@ import {
   SummaryCard,
   TreasuryCard,
   TypeCard,
-  VIOLET,
   VotesCard,
   visibleCards,
 } from './cards.js';
@@ -245,13 +243,9 @@ export default function RecapStory({ payload, avatarUrl, target, network, viewer
     </section>
   );
 
-  // A soft glow behind the stage in the current card's colour fills the empty
-  // desktop margins. Dark cards glow violet, a dark halo would read as a shadow.
-  const glow = colors.bg === DARK ? VIOLET : colors.bg;
-
   return (
     <>
-    <div className="recap-glow" style={{ '--recap-glow': glow } as CSSProperties} aria-hidden="true" />
+    <div className="recap-glow" style={{ '--recap-glow': colors.glow } as CSSProperties} aria-hidden="true" />
     <section
       ref={stage}
       className="recap-stage"

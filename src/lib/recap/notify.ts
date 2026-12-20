@@ -8,6 +8,7 @@
 
 import { DB_NOW_MS } from '../db/sql.js';
 import { SPECIAL_DREP_IDS } from '../dreps/special.js';
+import { recapPath } from './gate.js';
 import { RECAP_NOTIFY_FROM_MS, RECAP_YEAR } from './year.js';
 
 export interface RecapReadyPayload {
@@ -35,11 +36,11 @@ export async function notifyRecapsReady(db: D1Database, now: number): Promise<{ 
          JOIN users u ON u.drep_id = r.drep_id
         WHERE r.year = ?1
           AND d.status = 'registered' AND d.do_not_list = 0
-          AND r.drep_id NOT IN (?3, ?4)
+          AND r.drep_id NOT IN (${SPECIAL_DREP_IDS.map(() => '?').join(', ')})
           AND u.is_drep = 1 AND u.status = 'active'
        ON CONFLICT(recipient_id, event_key) WHERE event_key IS NOT NULL DO NOTHING`,
     )
-    .bind(RECAP_YEAR, `recap:${RECAP_YEAR}:`, SPECIAL_DREP_IDS[0], SPECIAL_DREP_IDS[1])
+    .bind(RECAP_YEAR, `recap:${RECAP_YEAR}:`, ...SPECIAL_DREP_IDS)
     .run();
   return { notified: res.meta.changes ?? 0 };
 }
@@ -56,9 +57,13 @@ export function parseRecapReadyPayload(payload: string | null): RecapReadyPayloa
   }
 }
 
-/** Title shared by the push message and the inbox row. */
-export function recapReadyTitle(p: RecapReadyPayload): string {
-  return `Your ${p.year} recap is ready`;
+/** Title, body and link of a recap_ready row, shared by the push message and the inbox. Null for a malformed payload. */
+export function recapReadyView(payload: string | null): { title: string; body: string; href: string } | null {
+  const p = parseRecapReadyPayload(payload);
+  if (!p) return null;
+  return {
+    title: `Your ${p.year} recap is ready`,
+    body: 'See your year in Cardano governance and share it',
+    href: recapPath(p.drepId),
+  };
 }
-
-export const RECAP_READY_BODY = 'See your year in Cardano governance and share it';

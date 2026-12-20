@@ -5,11 +5,11 @@ import { motion } from 'motion/react';
 import { type ReactNode, useContext } from 'react';
 import { getBadge } from '../../../config/badges.js';
 import { ARCHETYPE_COPY, ARCHETYPE_GROUPS, COHORT_GROUP, PARTICIPATION_GROUP } from '@/lib/recap/archetype.js';
+import { formatAdaCompact } from '@/lib/format/ada.js';
 import { RECAP_YEAR } from '@/lib/recap/year.js';
 import type { RecapPayload } from '@/lib/recap/types.js';
 import {
   adaShort,
-  adaSymbol,
   clip,
   duration,
   durationText,
@@ -51,7 +51,7 @@ export function visibleCards(p: RecapPayload): CardId[] {
 }
 
 export const VIOLET = '#6d28d9';
-export const DARK = '#14101c';
+const DARK = '#14101c';
 const LIME = '#d9f99d';
 const CORAL = '#ff6b5e';
 const TEAL = '#0f766e';
@@ -59,18 +59,22 @@ const YELLOW = '#fde047';
 const LAVENDER = '#c4b5fd';
 const WHITE = '#ffffff';
 
-/** Background and ink per card. The ink also colours the progress bars and the wordmark. */
-export const CARD_COLORS: Record<CardId, { bg: string; ink: string }> = {
-  intro: { bg: VIOLET, ink: WHITE },
-  votes: { bg: DARK, ink: WHITE },
-  participation: { bg: LIME, ink: DARK },
-  rationale: { bg: CORAL, ink: DARK },
-  speed: { bg: TEAL, ink: WHITE },
-  treasury: { bg: YELLOW, ink: DARK },
-  growth: { bg: DARK, ink: WHITE },
-  community: { bg: LAVENDER, ink: DARK },
-  type: { bg: DARK, ink: WHITE },
-  summary: { bg: VIOLET, ink: WHITE },
+/**
+ * Background and ink per card. The ink also colours the progress bars and the
+ * wordmark. The glow is the halo behind the stage on wide screens: the card
+ * colour, violet for dark cards, whose dark halo would read as a shadow.
+ */
+export const CARD_COLORS: Record<CardId, { bg: string; ink: string; glow: string }> = {
+  intro: { bg: VIOLET, ink: WHITE, glow: VIOLET },
+  votes: { bg: DARK, ink: WHITE, glow: VIOLET },
+  participation: { bg: LIME, ink: DARK, glow: LIME },
+  rationale: { bg: CORAL, ink: DARK, glow: CORAL },
+  speed: { bg: TEAL, ink: WHITE, glow: TEAL },
+  treasury: { bg: YELLOW, ink: DARK, glow: YELLOW },
+  growth: { bg: DARK, ink: WHITE, glow: VIOLET },
+  community: { bg: LAVENDER, ink: DARK, glow: LAVENDER },
+  type: { bg: DARK, ink: WHITE, glow: VIOLET },
+  summary: { bg: VIOLET, ink: WHITE, glow: VIOLET },
 };
 
 export function IntroCard({ p, avatarUrl }: { p: RecapPayload; avatarUrl: string | null }) {
@@ -243,7 +247,7 @@ export function TreasuryCard({ p }: { p: RecapPayload }) {
         <Rise className="recap-rows">
           {t.rows.map((r) => (
             <div key={r.gaId} className="recap-row">
-              <b>{adaSymbol(lovelaceToAda(r.lovelace))}</b>
+              <b>{formatAdaCompact(r.lovelace)}</b>
               <span className="recap-row__title">{r.title ? clip(r.title, 48) : 'Treasury withdrawal'}</span>
               <span className={`recap-vote recap-vote--${r.vote.toLowerCase()}`}>{r.vote}</span>
             </div>
