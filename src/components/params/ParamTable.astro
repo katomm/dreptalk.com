@@ -2,11 +2,12 @@
 // One group of the protocol parameter overview: a row per parameter with its
 // ledger and plain name, today's value, the "for you" sentence, the allowed
 // range and the last change. Rows carry their roles for the role chips.
+// Two type sizes: 0.9rem for names and values, 0.8rem for everything secondary.
 import MiniRail from './MiniRail.astro';
 import { epochStartUnix, type NetworkConfig } from '@/lib/config/network.js';
 import { archivePath } from '@/lib/params/archive.js';
 import type { OverviewRow } from '@/lib/params/data.js';
-import { forYouText, headlineValue, isMultiField, type PlainNames, plainName, railModel } from '@/lib/params/display.js';
+import { forYouText, headlineValue, isMultiField, type PlainNames, plainName, railModel, valueLines } from '@/lib/params/display.js';
 import { govActionHref } from '@/lib/review/links.js';
 
 interface Props {
@@ -45,6 +46,7 @@ const yearOf = (epoch: number) => new Date(epochStartUnix(epoch, cfg) * 1000).ge
           const value = headlineValue(entry, current.values, row.first !== null);
           const forYou = forYouText(entry, current.values);
           const rail = railModel(entry, current.values);
+          const lines = current.retiredSince ? null : valueLines(entry, current.values);
           return (
             <tr data-roles={entry.roles.join(' ')}>
               <th scope="row" class="ptable__name">
@@ -59,7 +61,18 @@ const yearOf = (epoch: number) => new Date(epochStartUnix(epoch, cfg) * 1000).ge
                 ))}
               </th>
               <td class="ptable__value" data-label={valueHeader}>
-                {value ?? <span class="ptable__muted">no value logged</span>}
+                {lines ? (
+                  <dl class="ptable__lines">
+                    {lines.map((l) => (
+                      <div>
+                        <dt>{l.label}</dt>
+                        <dd>{l.text}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : (
+                  value ?? <span class="ptable__muted">no value logged</span>
+                )}
                 {current.retiredSince && <span class="ptable__sub">retired since {current.retiredSince}</span>}
               </td>
               <td class="ptable__foryou" data-label={forYou ? 'For you' : undefined}>{forYou}</td>
@@ -127,7 +140,7 @@ const yearOf = (epoch: number) => new Date(epochStartUnix(epoch, cfg) * 1000).ge
   }
   .ptable__table thead th {
     text-align: left;
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     font-weight: 600;
     color: var(--muted);
     padding: 0.4rem 0.5rem;
@@ -147,7 +160,7 @@ const yearOf = (epoch: number) => new Date(epochStartUnix(epoch, cfg) * 1000).ge
   }
   .ptable__name code {
     font-weight: 600;
-    font-size: 0.875rem;
+    font-size: 0.9rem;
     overflow-wrap: anywhere;
   }
   .ptable__plain,
@@ -159,7 +172,7 @@ const yearOf = (epoch: number) => new Date(epochStartUnix(epoch, cfg) * 1000).ge
   .ptable__open {
     display: inline-block;
     margin-top: 0.3rem;
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     font-weight: 600;
     padding: 0.05rem 0.5rem;
     border-radius: 999px;
@@ -180,6 +193,16 @@ const yearOf = (epoch: number) => new Date(epochStartUnix(epoch, cfg) * 1000).ge
   .ptable__muted {
     color: var(--muted);
     font-size: 0.8rem;
+  }
+  .ptable__lines {
+    margin: 0;
+  }
+  .ptable__lines dt {
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .ptable__lines dd {
+    margin: 0 0 0.25rem;
   }
 
   /* Phones: every row becomes a small card, the cells labelled from the header. */
@@ -215,7 +238,7 @@ const yearOf = (epoch: number) => new Date(epochStartUnix(epoch, cfg) * 1000).ge
     .ptable__table tbody td::before {
       content: attr(data-label);
       display: block;
-      font-size: 0.7rem;
+      font-size: 0.8rem;
       font-weight: 600;
       color: var(--muted);
       text-transform: uppercase;

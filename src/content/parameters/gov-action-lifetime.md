@@ -5,14 +5,14 @@ description: "govActionLifetime sets how many epochs a Cardano governance action
 related:
   glossary: [governance-action, drep]
   guides: [governance-statuses, submit-a-governance-action]
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 ## What it does
 
-Once a governance action is submitted, DReps, stake pools and the constitutional committee can vote on it for this many epochs. If it has not been ratified by then, it expires and its deposit goes back. One epoch is 5 days.
+Once a governance action is submitted, DReps, stake pools and the constitutional committee can vote on it for the rest of the epoch it was submitted in, plus this many full epochs. If it has not been ratified by then, it expires and its deposit goes back. One epoch is 5 days.
 
-For example, at 6 epochs, an action stays open for about 30 days. A longer window gives voters more time to read and discuss. A shorter one allows faster decisions.
+For example, at 6 epochs, an action submitted in epoch 600 can be voted on until the end of epoch 606, so for about 30 to 35 days. An action can be ratified earlier than that. A longer window gives voters more time to read and discuss, a shorter one brings the deadline forward.
 
 The constitution calls it the governance action maximum lifetime in epochs.
 

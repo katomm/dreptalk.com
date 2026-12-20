@@ -187,7 +187,7 @@ const ROWS: readonly Row[] = [
   {
     slug: 'drep-activity', ledgerKey: 'dRepActivity', koiosFields: ['drep_activity'], group: 'Governance',
     roles: ['drep'], effect: 'epochs',
-    forYou: 'A DRep becomes inactive after {value} without voting or updating their registration. The stake delegated to them stops counting until they do either again.',
+    forYou: 'A DRep becomes inactive after {value} with open actions and no vote or registration update. The stake delegated to them stops counting until they do either again.',
   },
   {
     slug: 'committee-min-size', ledgerKey: 'committeeMinSize', koiosFields: ['committee_min_size'], group: 'Governance',
