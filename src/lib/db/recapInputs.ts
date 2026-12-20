@@ -8,8 +8,8 @@ import { epochFromUnix, epochStartMs, type NetworkConfig } from '../config/netwo
 import { treasuryEntries } from '../governance/onchain.js';
 import type { RecapAction, RecapDrep, RecapInput, RecapVote, RecapVoteEvent } from '../recap/types.js';
 import { YEAR_END_MS, YEAR_START_MS } from '../recap/year.js';
-import { confirmedVoteSql, liveVoteSql } from './drepVotes.js';
-import { concludedStatusSql } from './sql.js';
+import { qualifyingActionSql } from './drepReportCard.js';
+import { confirmedVoteSql } from './drepVotes.js';
 
 const YEAR_START_S = YEAR_START_MS / 1000;
 const YEAR_END_S = YEAR_END_MS / 1000;
@@ -26,13 +26,10 @@ export function recapYearEpochs(cfg: NetworkConfig, now: number): { start: numbe
 }
 
 // Binds shared by every CTE below: ?1/?2 the year in unix seconds, ?3/?4 the year epochs.
-// The same predicate as listQualifyingDecidedEpochs (concluded, so never dropped,
-// with at least one live DRep vote), restricted to the year epochs.
+// The predicate of listQualifyingDecidedEpochs, restricted to the year epochs.
 const QUALIFYING_SQL = `
   SELECT g.id, g.decided_epoch FROM governance_actions g
-   WHERE g.decided_epoch IS NOT NULL AND ${concludedStatusSql('g')}
-     AND g.decided_epoch BETWEEN ?3 AND ?4
-     AND EXISTS (SELECT 1 FROM drep_votes dv WHERE dv.ga_id = g.id AND dv.voter_role = 'DRep' AND ${liveVoteSql('dv')})`;
+   WHERE ${qualifyingActionSql('g')} AND g.decided_epoch BETWEEN ?3 AND ?4`;
 
 // Confirmed DRep casts inside the year, from the current votes and the archive.
 // The archive only ever holds confirmed rows (local rows are never archived).

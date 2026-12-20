@@ -38,8 +38,7 @@ import {
 } from '../../db/pools.js';
 
 import { syncConstitutions } from '../../constitution/sync.js';
-import { earlierPhasesReady, recapSourcesReady, runRecapPhase } from '../../recap/phase.js';
-import { FINALIZE_AT_MS } from '../../recap/year.js';
+import { runRecapSyncPhase } from '../../recap/phase.js';
 import type { SyncPhaseOutcome } from '../../db/syncRuns.js';
 import type { CoreSyncContext } from './context.js';
 import type { SyncPhaseDef } from './registry.js';
@@ -391,15 +390,12 @@ export const drepPhases: readonly SyncPhaseDef<DrepSyncContext>[] = [
     // The yearly DRep recap, recomputed from persisted votes and history and
     // swapped atomically. Last, so it runs after voting-power-history and
     // vote-history-sweep of the same run. The snapshot freezes on the first
-    // run at or after FINALIZE_AT_MS whose sources are complete: both source
-    // phases here succeeded and the latest finished votes and dreps runs are
-    // clean. After that every run is one meta read.
+    // run at or after FINALIZE_AT_MS whose recap sources are clean (see
+    // runRecapSyncPhase, with a backstop a week later). A finalized year
+    // costs one meta read per run.
     name: 'drep-recap',
     run: async (ctx) => {
-      const ready =
-        ctx.now >= FINALIZE_AT_MS && earlierPhasesReady(ctx.outcomes) && (await recapSourcesReady(ctx.db, ctx.now));
-      const r = await runRecapPhase(ctx.db, ctx.cfg, ctx.now, ready);
-      if (!r.skipped) console.log(`[drep-recap] written=${r.written} finalized=${r.finalized}`);
+      const r = await runRecapSyncPhase(ctx.db, ctx.cfg, ctx.now, ctx.outcomes);
       return { items: r.written };
     },
   },
