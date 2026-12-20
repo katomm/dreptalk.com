@@ -13,6 +13,10 @@
 //
 // A fallback for the narrow layout goes in the main content with the class
 // page-rail__narrow-only, which hides it once the rail is shown.
+//
+// Rail content that needs a compact look beside the content can use
+// `@container page-rail (...)`: the container only exists while the rail sits
+// next to the content, so those rules never apply in the narrow layout.
 
 interface Props {
   /** URL of a /help/<id>.webp line drawing, 360px for the 180 CSS px drawn here. */
@@ -20,7 +24,7 @@ interface Props {
   narrow?: 'below' | 'top' | 'hidden';
   /** Keep the rail slot in view under the site header while the page scrolls. */
   sticky?: boolean;
-  /** Max width of the main column, for content narrower than the free space. */
+  /** Max width of the main column, for content narrower than the free space. A rail below the content keeps it too. */
   mainWidth?: string;
   /**
    * Whether the rail slot has content. Defaults to whether it was passed;
@@ -34,8 +38,11 @@ const { illustration, narrow = 'below', sticky = false, mainWidth, rail = Astro.
 const hasRail = Boolean(illustration) || rail;
 ---
 
-<div class:list={['page-rail', `page-rail--${narrow}`, { 'page-rail--on': hasRail, 'page-rail--sticky': sticky }]}>
-  <div class="page-rail__main" style={mainWidth ? `max-width:${mainWidth}` : undefined}>
+<div
+  class:list={['page-rail', `page-rail--${narrow}`, { 'page-rail--on': hasRail, 'page-rail--sticky': sticky }]}
+  style={mainWidth ? `--page-rail-main:${mainWidth}` : undefined}
+>
+  <div class="page-rail__main">
     <slot />
   </div>
   {hasRail && (
@@ -53,6 +60,7 @@ const hasRail = Boolean(illustration) || rail;
 <style>
   .page-rail__main {
     min-width: 0;
+    max-width: var(--page-rail-main, none);
   }
   .page-rail__slot {
     display: flex;
@@ -68,8 +76,10 @@ const hasRail = Boolean(illustration) || rail;
 
   /* Narrow screens */
   @media (max-width: 1119.98px) {
+    /* Under the content the rail keeps the content's width. */
     .page-rail--below .page-rail__side {
       margin-top: 2.5rem;
+      max-width: var(--page-rail-main, none);
     }
     .page-rail--below .page-rail__illu,
     .page-rail--hidden .page-rail__side,
@@ -102,6 +112,9 @@ const hasRail = Boolean(illustration) || rail;
     }
     .page-rail__side {
       align-self: stretch;
+      container: page-rail / inline-size;
+    }
+    .page-rail__illu {
       margin-top: -1rem;
     }
     .page-rail--on :global(.page-rail__narrow-only) {

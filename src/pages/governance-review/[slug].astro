@@ -17,6 +17,7 @@ import { cacheControlFor } from '@/lib/forum/view.js';
 import { ogCardVersion } from '@/lib/og/version.js';
 import ReviewSubscribe from '@/components/review/ReviewSubscribe.astro';
 import PageOutline from '@/components/PageOutline.astro';
+import PageRail from '@/components/PageRail.astro';
 
 const slug = Astro.params.slug ?? '';
 // /governance-review/41/ is the short way to cite an edition. The epochs slug
@@ -90,59 +91,58 @@ Astro.response.headers.set('Cache-Control', cacheControlFor(Astro.locals.user));
 <Layout wide title={meta.title} description={meta.description} ogImage={ogImage}>
   <JsonLd data={articleLd} />
   <JsonLd data={crumbs} />
-  <div class="rv-layout">
-  <article class="rv">
-    <p class="rv-kicker">
-      <a href="/governance-review/">Governance Review</a><span>No. {d.edition}</span><span>Epochs {d.epochFrom} to {d.epochTo}</span><span
-        >{dates}</span
-      >
-    </p>
-    <h1 class="rv-title">{d.title}</h1>
-    <p class="rv-stand">{d.standfirst}</p>
-    <ReviewFacts facts={d.facts} />
-    {
-      d.corrections.length > 0 && (
-        <aside class="rv-corrections">
-          <strong>Corrections.</strong>
-          {d.corrections.map((c) => (
-            <span>
-              {c.date.toISOString().slice(0, 10)}: {c.note}{' '}
-            </span>
-          ))}
-        </aside>
-      )
-    }
-    <div class="rv-body prose"><Content /></div>
-    <ReviewAlsoDecided rows={d.alsoDecided} open={d.openActions} featured={d.featuredActions} epochTo={d.epochTo} />
-    <ReviewNumbers numbers={d.numbers} from={d.epochFrom} to={d.epochTo} />
-    <ReviewSources external={d.external} />
-    <ReviewSubscribe class="rv-subscribe" />
-  </article>
-  {/* On a wide screen this is the sticky column next to the article: the
-      outline, the data note and the edition links. Below the breakpoint the
-      outline is hidden and the other two follow the article, in the same place
-      and order they had before the sidebar existed. Rendered once, placed by CSS. */}
-  <aside class="rv-side">
-    <div class="rv-toc"><PageOutline headings={outline} /></div>
-    <p class="rv-data">
-      Data behind this edition: a snapshot of the site's governance data taken {dataAsOf}, frozen as{' '}
-      <a href={packUrl} rel="noopener">{slug}.pack.json</a> next to the article. Every on-chain figure above traces to a field in that file, and what was read from proposal documents and published rationales is listed above with its source. Its git blob hash{' '}
-      <a href={packBlobUrl} rel="noopener" title={d.packBlob}><code>{packBlobShort}</code></a> pins the exact bytes, whatever later happens to the branch.
-    </p>
-    {
-      (older || newer) && (
-        <nav class="rv-pager" aria-label="Other editions">
-          {older && <a href={`/governance-review/${editionSlug(older)}/`}>Older: epochs {older.data.epochFrom} to {older.data.epochTo}</a>}
-          {newer && (
-            <a class="rv-pager__newer" href={`/governance-review/${editionSlug(newer)}/`}>
-              Newer: epochs {newer.data.epochFrom} to {newer.data.epochTo}
-            </a>
-          )}
-        </nav>
-      )
-    }
-  </aside>
-  </div>
+  {/* Wide screens: the outline, the data note and the edition links sit in the
+      sticky rail. Narrow screens: the outline is left out and the other two
+      follow the article. Rendered once, placed by CSS. */}
+  <PageRail sticky mainWidth="46rem">
+    <article class="rv">
+      <p class="rv-kicker">
+        <a href="/governance-review/">Governance Review</a><span>No. {d.edition}</span><span>Epochs {d.epochFrom} to {d.epochTo}</span><span
+          >{dates}</span
+        >
+      </p>
+      <h1 class="rv-title">{d.title}</h1>
+      <p class="rv-stand">{d.standfirst}</p>
+      <ReviewFacts facts={d.facts} />
+      {
+        d.corrections.length > 0 && (
+          <aside class="rv-corrections">
+            <strong>Corrections.</strong>
+            {d.corrections.map((c) => (
+              <span>
+                {c.date.toISOString().slice(0, 10)}: {c.note}{' '}
+              </span>
+            ))}
+          </aside>
+        )
+      }
+      <div class="rv-body prose"><Content /></div>
+      <ReviewAlsoDecided rows={d.alsoDecided} open={d.openActions} featured={d.featuredActions} epochTo={d.epochTo} />
+      <ReviewNumbers numbers={d.numbers} from={d.epochFrom} to={d.epochTo} />
+      <ReviewSources external={d.external} />
+      <ReviewSubscribe class="rv-subscribe" />
+    </article>
+    <Fragment slot="rail">
+      <div class="rv-toc"><PageOutline headings={outline} /></div>
+      <p class="rv-data">
+        Data behind this edition: a snapshot of the site's governance data taken {dataAsOf}, frozen as{' '}
+        <a href={packUrl} rel="noopener">{slug}.pack.json</a> next to the article. Every on-chain figure above traces to a field in that file, and what was read from proposal documents and published rationales is listed above with its source. Its git blob hash{' '}
+        <a href={packBlobUrl} rel="noopener" title={d.packBlob}><code>{packBlobShort}</code></a> pins the exact bytes, whatever later happens to the branch.
+      </p>
+      {
+        (older || newer) && (
+          <nav class="rv-pager" aria-label="Other editions">
+            {older && <a href={`/governance-review/${editionSlug(older)}/`}>Older: epochs {older.data.epochFrom} to {older.data.epochTo}</a>}
+            {newer && (
+              <a class="rv-pager__newer" href={`/governance-review/${editionSlug(newer)}/`}>
+                Newer: epochs {newer.data.epochFrom} to {newer.data.epochTo}
+              </a>
+            )}
+          </nav>
+        )
+      }
+    </Fragment>
+  </PageRail>
 </Layout>
 
 <style is:global>
@@ -200,20 +200,6 @@ Astro.response.headers.set('Cache-Control', cacheControlFor(Astro.locals.user));
 </style>
 
 <style>
-  /* The article keeps its reading width under the logo, the sidebar ends at
-     the header's right edge, space-between takes the leftover width. Below
-     the breakpoint: one left-aligned column, the sidebar's parts follow. */
-  .rv-layout { max-width: 46rem; }
-  .rv, .rv-side { min-width: 0; }
-  .rv-toc { display: none; }
-  @media (min-width: 1120px) {
-    .rv-layout { max-width: none; display: grid; grid-template-columns: minmax(0, 46rem) 18rem; justify-content: space-between; align-items: start; }
-    .rv-side { position: sticky; top: calc(var(--site-header-h) + 1rem); max-height: calc(100vh - var(--site-header-h) - 2rem); overflow-y: auto; padding-top: 1rem; }
-    .rv-toc { display: block; }
-    .rv-side .rv-data { margin-top: 1.75rem; font-size: 0.78rem; }
-    .rv-side .rv-pager { flex-direction: column; gap: 0.5rem; margin-top: 1.5rem; }
-    .rv-side .rv-pager__newer { margin-left: 0; }
-  }
   /* A chapter jumped to from the outline sits a little below the header. */
   .rv-body :global(h2) { scroll-margin-top: calc(var(--site-header-h) + 1rem); }
   /* Glossary terms read as prose with a quiet dotted underline, so the
@@ -225,8 +211,17 @@ Astro.response.headers.set('Cache-Control', cacheControlFor(Astro.locals.user));
   .rv-title { font-size: clamp(1.9rem, 4.5vw, 2.7rem); line-height: 1.08; letter-spacing: -0.02em; margin: 0.75rem 0 1rem; text-wrap: balance; }
   .rv-stand { font-size: 1.15rem; line-height: 1.5; color: var(--muted); margin: 0 0 1.75rem; }
   .rv-corrections { border-left: 3px solid var(--accent); padding: 0.5rem 0.9rem; margin: 0 0 1.5rem; font-size: 0.9rem; }
-  .rv-data { font-size: 0.85rem; color: var(--muted); line-height: 1.5; margin: 1.5rem 0 0; }
-  .rv-pager { display: flex; justify-content: space-between; gap: 1rem; margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--border); font-size: 0.9rem; }
+  .rv-data { font-size: 0.85rem; color: var(--muted); line-height: 1.5; margin: 0; }
+  .rv-pager { display: flex; justify-content: space-between; gap: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); font-size: 0.9rem; }
   /* Keeps the newer link on the right even when it is the only one. */
   .rv-pager__newer { margin-left: auto; }
+  /* Beside the article the rail gets the outline and a compact data note and
+     pager. The outline starts level with the kicker. */
+  .rv-toc { display: none; }
+  @container page-rail (max-width: 30rem) {
+    .rv-toc { display: block; min-height: 0; overflow-y: auto; margin-top: 1rem; }
+    .rv-data { font-size: 0.78rem; }
+    .rv-pager { flex-direction: column; gap: 0.5rem; }
+    .rv-pager__newer { margin-left: 0; }
+  }
 </style>
