@@ -161,7 +161,7 @@ function FeeCalc({ a, b }: { a: number; b: number }) {
     <>
       <Slider label="Transaction size" value={bytes} valueText={`${n0(bytes)} bytes`} min={150} max={16_384} onChange={setBytes} />
       <Result
-        sentence={`A transaction of ${n0(bytes)} bytes pays a fee of ${lovelaceText(fee)}.`}
+        sentence={`The minimum fee for a transaction of ${n0(bytes)} bytes is ${lovelaceText(fee)}.`}
         assumptions={[
           `The fee is ${n0(a)} lovelace per byte times the size, plus ${n0(b)} lovelace.`,
           `A simple ada transfer with one input and two outputs is about ${SIMPLE_TRANSFER_BYTES} bytes.`,

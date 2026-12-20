@@ -69,7 +69,7 @@ const inclusiveHalf = model.minRule?.id === 'VT-GEN-01' ? model.minRule : null;
       )}
       <ul class="corr__facts">
         {model.current !== null && <li>Today: <strong>{text(model.current)}</strong></li>}
-        {model.noDecrease && <li>It must not decrease, so a lower value breaks the rules even inside the zone.</li>}
+        {model.noDecrease && <li>It must not decrease, so the zone starts at today's value.</li>}
         {proposals.map((p) => (
           <li>
             Open proposal <a href={govActionHref(p.id)}>{p.title || p.id.slice(0, 12)}</a> asks for {text(p.value)}.

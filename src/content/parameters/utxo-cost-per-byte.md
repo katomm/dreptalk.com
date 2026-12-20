@@ -5,7 +5,7 @@ description: "utxoCostPerByte sets the minimum ada every Cardano output must hol
 related:
   glossary: [protocol-parameter-change]
   guides: [governance-action-types]
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 ## What it does
@@ -14,7 +14,7 @@ Every output on Cardano, the piece of a wallet balance that sits at an address, 
 
 The ledger computes the minimum as (160 + the output size in bytes) x this parameter. For example, at 4,310 lovelace per byte, a plain ada output of 71 bytes must hold 231 x 4,310 = 995,610 lovelace, just under 1 ada. An output with one token, 116 bytes, must hold about 1.19 ada.
 
-It replaced the fixed [minUTxOValue](/protocol-parameters/min-utxo-value/) with the Alonzo hard fork. Since Babbage, the rate has been measured per byte. Before that, it was measured per word of 8 bytes.
+It replaced [minUTxOValue](/protocol-parameters/min-utxo-value/) with the Alonzo hard fork. In the Mary era, a plain ada output had to hold 1 ada, and an output with tokens more, depending on the size of its token bundle. Alonzo priced the whole output per word of 8 bytes. Since Babbage, the rate has been measured per byte.
 
 The constitution calls it the minimum lovelace deposit per byte of serialized UTxO.
 

@@ -136,6 +136,12 @@ describe('corridorScale', () => {
     expect(s.proposed[0]).toBeGreaterThan(s.zoneTo);
   });
 
+  it('starts the zone at today when the value must not decrease', () => {
+    const s = corridorScale(corridorModel(GUARDRAILS.maxTxSize ?? [], null, 16_384, [8_192], none));
+    expect(s.zoneFrom).toBeCloseTo(s.current ?? -1, 5);
+    expect(s.proposed[0]).toBeLessThan(s.zoneFrom);
+  });
+
   it('runs a half line to the end of the rail', () => {
     const s = corridorScale(corridorModel(GUARDRAILS.maxCollateralInputs ?? [], null, 3, [], none));
     expect(s.zoneTo).toBe(100);

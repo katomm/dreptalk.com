@@ -94,6 +94,12 @@ const jump = [...byGroup.filter((g) => g.rows.length > 0), ...(retired.length > 
           </p>
         )}
 
+        {overview.freshness.asOfEpoch !== null && (
+          <p class="pp-asof">
+            Values from {cfg.network}, epoch {overview.freshness.asOfEpoch}
+          </p>
+        )}
+
         {overview.firstEpoch !== null && overview.strip.length > 0 && (
           <HistoryStrip strip={overview.strip} firstEpoch={overview.firstEpoch} endEpoch={endEpoch} cfg={cfg} names={names} />
         )}
@@ -151,6 +157,11 @@ const jump = [...byGroup.filter((g) => g.rows.length > 0), ...(retired.length > 
   .pp-version {
     margin: 0 0 0.5rem;
     font-weight: 600;
+  }
+  .pp-asof {
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin: 0 0 0.5rem;
   }
   .pp-note {
     color: var(--muted);

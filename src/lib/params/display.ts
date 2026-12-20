@@ -3,7 +3,7 @@
 // numeric limits as positions on a small rail. Values come in as the
 // normalised decimal strings of the param_changes log (Koios epoch_params
 // units: lovelace, bytes, epochs, ratios as decimals).
-import { formatRationalDecimal, formatRationalPercent, parseDecimal, type Rational, rationalToNumber } from '../format/rational.js';
+import { compareRational, formatRationalDecimal, formatRationalPercent, parseDecimal, type Rational, rationalToNumber } from '../format/rational.js';
 import type { ArchiveEntry } from './archive.js';
 import { GUARDRAILS, effectiveLimits } from './guardrails.js';
 
@@ -185,6 +185,25 @@ export function shortValueText(entry: ArchiveEntry, values: Readonly<Record<stri
   return valueText(entry, values);
 }
 
+/** The logged sub-values of a parameter as labelled lines, in the order of the given fields. */
+export function subValueLines(
+  values: Readonly<Record<string, string>>,
+  fields: readonly string[],
+): { label: string; value: string }[] {
+  return fields.filter((f) => Object.hasOwn(values, f)).map((f) => ({ label: subFieldLabel(f), value: fieldText(f, values[f]) }));
+}
+
+/**
+ * The overview's value lines: the script limits and prices show their two
+ * numbers so they can be compared at a glance, every other parameter keeps
+ * its one-line value. Null when a value is missing.
+ */
+export function overviewLines(entry: ArchiveEntry, values: Readonly<Record<string, string>>): { label: string; value: string }[] | null {
+  if (!EXEC_UNITS.has(entry.ledgerKey) && entry.ledgerKey !== 'executionUnitPrices') return null;
+  const lines = subValueLines(values, entry.koiosFields);
+  return lines.length === entry.koiosFields.length ? lines : null;
+}
+
 /**
  * The value a page header, a share card and the overview show: the short
  * summary of a composite, the full value otherwise. Cost models only show
@@ -237,7 +256,9 @@ export function railModel(entry: ArchiveEntry, values: Readonly<Record<string, s
   const max = limits.max;
   if (!min && !max && !floor) return null;
   const value = rationalToNumber(q);
-  const lo = min ? rationalToNumber(min) : 0;
+  // A parameter that must not be decreased can only go up from today's value.
+  const fromToday = limits.noDecrease && (!min || compareRational(q, min) > 0);
+  const lo = fromToday ? value : min ? rationalToNumber(min) : 0;
   const hiLimit = max ? rationalToNumber(max) : null;
   // A limit with no maximum is drawn up to twice the larger of value and minimum.
   const hi = hiLimit ?? Math.max(value, lo, 1) * 2;
@@ -248,7 +269,8 @@ export function railModel(entry: ArchiveEntry, values: Readonly<Record<string, s
   const zoneFrom = pct(lo);
   const zoneTo = hiLimit !== null ? pct(hiLimit) : 100;
   const bound = (r: Rational) => fieldText(field, formatRationalDecimal(r));
-  const low = min ?? floor;
-  const text = low && max ? `${bound(low)} to ${bound(max)}` : low ? `at least ${bound(low)}` : `at most ${bound(max as Rational)}`;
+  const low = fromToday ? q : (min ?? floor);
+  const range = low && max ? `${bound(low)} to ${bound(max)}` : low ? `at least ${bound(low)}` : `at most ${bound(max as Rational)}`;
+  const text = fromToday ? `${range}, no decrease` : range;
   return { zoneFrom, zoneWidth: zoneTo - zoneFrom, dot: pct(value), text };
 }

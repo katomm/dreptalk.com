@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ARCHIVE, archiveBySlug } from './archive.js';
-import { adaText, fieldText, forYouText, hasSubValues, headlineValue, plainName, railModel, shortValueText, valueText } from './display.js';
+import { adaText, fieldText, forYouText, overviewLines, hasSubValues, headlineValue, plainName, railModel, shortValueText, valueText } from './display.js';
 
 const entry = (slug: string) => {
   const e = archiveBySlug(slug);
@@ -130,11 +130,37 @@ describe('railModel', () => {
     expect(r.zoneFrom + r.zoneWidth).toBe(100);
   });
 
+  it('starts the zone at today\'s value when the parameter must not be decreased', () => {
+    const r = railModel(entry('max-tx-size'), VALUES)!;
+    expect(r.text).toBe('16,384 bytes to 32,768 bytes, no decrease');
+    expect(r.dot).toBeCloseTo(r.zoneFrom, 5);
+    expect(railModel(entry('max-value-size'), VALUES)?.text).toBe('5,000 bytes to 12,288 bytes, no decrease');
+  });
+
   it('has no rail for composites, retired parameters or a missing value', () => {
     expect(railModel(entry('cost-models'), VALUES)).toBeNull();
     expect(railModel(entry('drep-voting-thresholds'), VALUES)).toBeNull();
     expect(railModel(entry('min-utxo-value'), VALUES)).toBeNull();
     expect(railModel(entry('tx-fee-per-byte'), {})).toBeNull();
+  });
+});
+
+describe('overviewLines', () => {
+  it('lists the script limits and prices as labelled lines', () => {
+    expect(overviewLines(entry('max-tx-execution-units'), VALUES)).toEqual([
+      { label: 'Memory', value: '16,500,000' },
+      { label: 'Steps', value: '10,000,000,000' },
+    ]);
+    expect(overviewLines(entry('execution-unit-prices'), { price_mem: '0.0577', price_step: '0.0000721' })).toEqual([
+      { label: 'Price per memory unit', value: '0.0577 lovelace' },
+      { label: 'Price per step', value: '0.0000721 lovelace' },
+    ]);
+  });
+
+  it('has no lines for other parameters or a missing value', () => {
+    expect(overviewLines(entry('tx-fee-per-byte'), VALUES)).toBeNull();
+    expect(overviewLines(entry('drep-voting-thresholds'), VALUES)).toBeNull();
+    expect(overviewLines(entry('max-tx-execution-units'), { max_tx_ex_mem: '1' })).toBeNull();
   });
 });
 
