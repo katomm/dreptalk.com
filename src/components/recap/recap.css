@@ -3,7 +3,6 @@
 
 .recap-page {
   position: relative;
-  isolation: isolate;
   overflow-x: clip;
   display: flex;
   flex-direction: column;
@@ -21,9 +20,15 @@
   initial-value: #6d28d9;
 }
 
+/* No z-index and no isolation on the page: a stacking context here would trap
+   the fixed delegate dialog under the site header. The glow comes first in the
+   DOM and every later sibling is positioned, so they paint above it. */
+.recap-page > :not(.recap-glow) {
+  position: relative;
+}
+
 .recap-glow {
   position: absolute;
-  z-index: -1;
   inset: 0 0 4%;
   background: radial-gradient(
     closest-side,
