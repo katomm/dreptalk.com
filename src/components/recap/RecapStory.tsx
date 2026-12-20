@@ -226,22 +226,7 @@ export default function RecapStory({ payload, avatarUrl, target, network, viewer
           <span className="recap-brand" aria-hidden="true">
             DRepTalk
           </span>
-          {reduce ? (
-            section
-          ) : (
-            <AnimatePresence custom={dir}>
-              <motion.div
-                key={id}
-                className="recap-card-wrap"
-                custom={dir}
-                initial={{ opacity: 0, scale: dir > 0 ? 1.06 : 0.96 }}
-                animate={{ opacity: 1, scale: 1, transition: { duration: 0.45, ease: [0.2, 0.8, 0.2, 1] } }}
-                exit={{ opacity: 0, scale: dir > 0 ? 0.94 : 1.04, transition: { duration: 0.35 }, pointerEvents: 'none' }}
-              >
-                {section}
-              </motion.div>
-            </AnimatePresence>
-          )}
+          {/* Below the card in paint order: the card lets taps through, its buttons do not. */}
           {idx > 0 && (
             <button
               type="button"
@@ -267,6 +252,22 @@ export default function RecapStory({ payload, avatarUrl, target, network, viewer
               onContextMenu={(e) => e.preventDefault()}
               onClick={() => tap(idx + 1)}
             />
+          )}
+          {reduce ? (
+            section
+          ) : (
+            <AnimatePresence custom={dir}>
+              <motion.div
+                key={id}
+                className="recap-card-wrap"
+                custom={dir}
+                initial={{ opacity: 0, scale: dir > 0 ? 1.06 : 0.96 }}
+                animate={{ opacity: 1, scale: 1, transition: { duration: 0.45, ease: [0.2, 0.8, 0.2, 1] } }}
+                exit={{ opacity: 0, scale: dir > 0 ? 0.94 : 1.04, transition: { duration: 0.35 }, pointerEvents: 'none' }}
+              >
+                {section}
+              </motion.div>
+            </AnimatePresence>
           )}
           {toast && (
             <div key={toast.n} className="recap-toast" role="status">

@@ -19,7 +19,6 @@
 
 .recap-stage {
   position: relative;
-  isolation: isolate;
   width: min(420px, 100%);
   aspect-ratio: 9 / 16;
   max-height: 82dvh;
@@ -35,11 +34,22 @@
   touch-action: manipulation;
 }
 
-.recap-stage *,
-.recap-stage *::before,
-.recap-stage *::after {
+/* The delegate dialog renders inside the summary card. Nothing of the story's
+   own styling may reach it, so every broad rule here leaves it out. */
+.recap-stage :where(*:not(.drep-dialog__backdrop, .drep-dialog__backdrop *)),
+.recap-stage :where(*:not(.drep-dialog__backdrop, .drep-dialog__backdrop *))::before,
+.recap-stage :where(*:not(.drep-dialog__backdrop, .drep-dialog__backdrop *))::after {
   box-sizing: border-box;
   min-width: 0;
+}
+
+.recap-stage .drep-dialog__backdrop {
+  color: var(--fg);
+  font-family: var(--font-body);
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+  pointer-events: auto;
 }
 
 .recap-bars {
@@ -83,6 +93,12 @@
   inset: 0;
 }
 
+/* Taps go through the card to the tap zones below it, except on the buttons. */
+.recap-card-wrap,
+.recap-card {
+  pointer-events: none;
+}
+
 .recap-card {
   padding: 64px 26px 30px;
   display: flex;
@@ -98,7 +114,7 @@
   gap: 14px;
 }
 
-.recap-card p {
+.recap-stack > * > p {
   margin: 0;
   font-size: 17px;
   line-height: 1.35;
@@ -379,10 +395,10 @@
   opacity: 0.75;
 }
 
-/* Above the tap zones, so the buttons on the summary card stay clickable. */
+/* The one part of a card that takes clicks. No z-index: a stacking context
+   here would hold the delegate dialog below the site header. */
 .recap-cta {
-  position: relative;
-  z-index: 6;
+  pointer-events: auto;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -423,7 +439,7 @@
 }
 
 /* The shared DelegateButton, restyled as the summary card's main action. */
-.recap-delegate .btn {
+.recap-delegate > .btn {
   width: 100%;
   min-height: 50px;
   border-radius: 14px;
@@ -433,7 +449,7 @@
   color: #14101c;
 }
 
-.recap-delegate .btn:hover {
+.recap-delegate > .btn:hover {
   background: #ecfccb;
 }
 
@@ -452,7 +468,6 @@
   position: absolute;
   top: 40px;
   bottom: 0;
-  z-index: 4;
   padding: 0;
   background: none;
   border: 0;
