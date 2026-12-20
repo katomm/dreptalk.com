@@ -48,7 +48,7 @@ export function errorMessage(err: unknown): string {
 export async function recordSyncRun(
   db: D1Database,
   kind: string,
-  run: (phase: PhaseFn) => Promise<void>,
+  run: (phase: PhaseFn, outcomes: readonly SyncPhaseOutcome[]) => Promise<void>,
   opts: { finishRetryMs?: number } = {},
 ): Promise<SyncRunSummary> {
   const startedAt = Date.now();
@@ -81,7 +81,7 @@ export async function recordSyncRun(
   // The run callback itself only throws on a programming error (phases catch
   // their own failures); record it as a failed primary so the run shows 'error'.
   try {
-    await run(phase);
+    await run(phase, outcomes);
   } catch (err) {
     outcomes.push({ phase: 'run', ok: false, ms: Date.now() - startedAt, items: 0, failed: 0, error: errorMessage(err) });
     primaryFailed = true;

@@ -38,6 +38,9 @@ import {
 } from '../../db/pools.js';
 
 import { syncConstitutions } from '../../constitution/sync.js';
+import { earlierPhasesReady, recapSourcesReady, runRecapPhase } from '../../recap/phase.js';
+import { FINALIZE_AT_MS } from '../../recap/year.js';
+import type { SyncPhaseOutcome } from '../../db/syncRuns.js';
 import type { CoreSyncContext } from './context.js';
 import type { SyncPhaseDef } from './registry.js';
 import { poolsPhase, mirrorPoolAvatars } from './shared.js';
@@ -77,6 +80,12 @@ export interface DrepSyncContext extends CoreSyncContext {
   /** Downscaler from the Images binding, undefined when the binding is absent. */
   downscale: ImageDownscaler | undefined;
   state: DrepSyncState;
+  /**
+   * Outcomes of this run's phases so far, filled by the run recorder as each
+   * phase finishes. The recap phase reads it to know whether the sources it
+   * builds on succeeded in this run.
+   */
+  outcomes: readonly SyncPhaseOutcome[];
 }
 
 // Per-run anchor-fetch budget for the DRep sync. The first sync from an empty
@@ -376,6 +385,22 @@ export const drepPhases: readonly SyncPhaseDef<DrepSyncContext>[] = [
       const deleted = await pruneResolvedGroupActions(ctx.db, Date.now());
       if (deleted > 0) console.log(`[group-action-retention] deleted=${deleted}`);
       return { items: deleted };
+    },
+  },
+  {
+    // The yearly DRep recap, recomputed from persisted votes and history and
+    // swapped atomically. Last, so it runs after voting-power-history and
+    // vote-history-sweep of the same run. The snapshot freezes on the first
+    // run at or after FINALIZE_AT_MS whose sources are complete: both source
+    // phases here succeeded and the latest finished votes and dreps runs are
+    // clean. After that every run is one meta read.
+    name: 'drep-recap',
+    run: async (ctx) => {
+      const ready =
+        ctx.now >= FINALIZE_AT_MS && earlierPhasesReady(ctx.outcomes) && (await recapSourcesReady(ctx.db, ctx.now));
+      const r = await runRecapPhase(ctx.db, ctx.cfg, ctx.now, ready);
+      if (!r.skipped) console.log(`[drep-recap] written=${r.written} finalized=${r.finalized}`);
+      return { items: r.written };
     },
   },
 ];
