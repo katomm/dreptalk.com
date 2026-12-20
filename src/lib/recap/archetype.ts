@@ -87,7 +87,7 @@ export const ARCHETYPE_COPY: Record<ArchetypeId, Copy> = {
   'ever-present': copy(
     'The Ever-Present',
     'Shows up to vote on decided actions.',
-    'Voted on more decided actions than',
+    'Voted on a larger share of decided actions than',
   ),
   independent: copy(
     'The Independent',
@@ -162,7 +162,8 @@ export function dimensionValues(input: RecapInput, cohort: string[]): Map<Archet
   }
   const changes = new Map<string, number>();
   for (const list of castsByPair.values()) {
-    list.sort((a, b) => a.blockTimeMs - b.blockTimeMs);
+    // Casts in the same block have no known order, the vote option keeps the result stable.
+    list.sort((a, b) => a.blockTimeMs - b.blockTimeMs || a.vote.localeCompare(b.vote));
     for (let i = 1; i < list.length; i++) {
       if (list[i].vote !== list[i - 1].vote && inYear(list[i].blockTimeMs)) {
         changes.set(list[i].voterId, (changes.get(list[i].voterId) ?? 0) + 1);

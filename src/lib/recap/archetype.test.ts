@@ -66,6 +66,17 @@ describe('dimensionValues', () => {
     expect(dimensionValues(makeInput({ votes: withoutJan }), ['d1']).get('rethinker')?.has('d1')).toBe(false);
   });
 
+  it('counts the same Rethinker changes whatever the input order of casts at the same time', () => {
+    const votes = ['a1', 'a2'].flatMap((ga) => [
+      vote('d1', ga, { vote: 'Yes', blockTimeMs: T0 }),
+      vote('d1', ga, { vote: 'No', blockTimeMs: T0 + DAY }),
+      vote('d1', ga, { vote: 'Yes', blockTimeMs: T0 + DAY }),
+    ]);
+    const forward = dimensionValues(makeInput({ votes }), ['d1']).get('rethinker')?.get('d1');
+    const backward = dimensionValues(makeInput({ votes: [...votes].reverse() }), ['d1']).get('rethinker')?.get('d1');
+    expect(forward).toBe(backward);
+  });
+
   it('a majority decided by votes of non-cohort DReps still counts for Independent', () => {
     const ids = Array.from({ length: 10 }, (_, i) => `a${i}`);
     const votes = [
