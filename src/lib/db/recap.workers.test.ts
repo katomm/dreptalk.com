@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { env } from 'cloudflare:test';
-import { replaceRecaps, getRecap, getRecapMeta } from './recap.js';
+import { replaceRecaps, getRecap, getRecapMeta, getRecapHomeCard, listRecapOverview } from './recap.js';
 import type { RecapPayload } from '../recap/types.js';
 
 // A minimal typed payload, `asOf` marks which write a row came from.
@@ -72,5 +72,44 @@ describe('recap storage', () => {
   it('never finalizes an empty result', async () => {
     expect(await replaceRecaps(env.DB, 2031, [], 100, true)).toEqual({ written: true, finalized: false });
     expect(await getRecapMeta(env.DB, 2031)).toEqual({ computedAt: 100, finalizedAt: null });
+  });
+});
+
+describe('recap overview', () => {
+  it('lists allowed recaps by voting power with the live name and the archetype', async () => {
+    const insert = (id: string, status: string, name: string | null, power: string, doNotList = 0) =>
+      env.DB.prepare(
+        `INSERT INTO dreps (drep_id, status, active, name, voting_power, do_not_list, last_synced_at, created_at)
+         VALUES (?, ?, 1, ?, ?, ?, 0, 0)`,
+      )
+        .bind(id, status, name, power, doNotList)
+        .run();
+    await insert('drep_ov_small', 'registered', 'Small', '5000000');
+    await insert('drep_ov_big', 'registered', '  ', '90000000000');
+    await insert('drep_ov_hidden', 'registered', 'Hidden', '7000000', 1);
+    await insert('drep_ov_retired', 'retired', 'Gone', '8000000');
+    const big = { ...payload(1), name: 'Stored Big', archetype: { id: 'explainer' as const, shareBelow: 80 } };
+    await replaceRecaps(
+      env.DB,
+      2031,
+      [
+        { drepId: 'drep_ov_small', payload: payload(1) },
+        { drepId: 'drep_ov_big', payload: big },
+        { drepId: 'drep_ov_hidden', payload: payload(1) },
+        { drepId: 'drep_ov_retired', payload: payload(1) },
+      ],
+      1,
+      false,
+    );
+    const rows = await listRecapOverview(env.DB, 2031);
+    expect(rows.map((r) => [r.drepId, r.name, r.archetype])).toEqual([
+      ['drep_ov_big', 'Stored Big', 'explainer'],
+      ['drep_ov_small', 'Small', 'ever-present'],
+    ]);
+    expect(await listRecapOverview(env.DB, 2032)).toEqual([]);
+    const card = await getRecapHomeCard(env.DB, 2031, 1);
+    expect(card.count).toBe(2);
+    expect(card.faces.map((f) => f.drepId)).toEqual(['drep_ov_big']);
+    expect(await getRecapHomeCard(env.DB, 2032, 5)).toEqual({ count: 0, faces: [] });
   });
 });

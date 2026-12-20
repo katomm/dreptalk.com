@@ -6,6 +6,7 @@
 // before another run froze the year changes nothing.
 
 import type { ArchetypeId, RecapPayload } from '../recap/types.js';
+import { SPECIAL_DREP_IDS } from '../dreps/special.js';
 import { chunked, D1_MAX_BINDS } from './sql.js';
 
 // Each row binds 3 values (year, drep_id, payload), plus one bind per INSERT
@@ -88,4 +89,67 @@ export async function getRecapArchetype(db: D1Database, year: number, drepId: st
     .bind(year, drepId)
     .first<{ id: string | null }>();
   return (row?.id as ArchetypeId | null | undefined) ?? null;
+}
+
+// Recaps whose page exists: the SQL twin of recapPageAllowed. Binds the year, then SPECIAL_DREP_IDS.
+const ALLOWED_RECAPS = `FROM drep_recap r
+       JOIN dreps d ON d.drep_id = r.drep_id
+       WHERE r.year = ? AND d.status = 'registered' AND d.do_not_list = 0
+         AND d.drep_id NOT IN (${SPECIAL_DREP_IDS.map(() => '?').join(', ')})`;
+const BY_POWER = `CAST(COALESCE(d.voting_power, '0') AS INTEGER) DESC, r.drep_id`;
+
+export type RecapOverviewRow = {
+  drepId: string;
+  slug: string | null;
+  /** The live DRep name, else the one stored in the recap. */
+  name: string;
+  hex: string | null;
+  imageContentHash: string | null;
+  archetype: ArchetypeId;
+};
+
+/**
+ * Every recap of the year whose page exists (registered, listed, not one of
+ * the special options; the same rule as recapPageAllowed), largest voting
+ * power first. Reads only the archetype and name out of each payload.
+ */
+export async function listRecapOverview(db: D1Database, year: number): Promise<RecapOverviewRow[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT r.drep_id, d.slug, d.hex, d.image_content_hash,
+              COALESCE(NULLIF(TRIM(d.name), ''), json_extract(r.payload, '$.name')) AS name,
+              json_extract(r.payload, '$.archetype.id') AS archetype
+       ${ALLOWED_RECAPS}
+       ORDER BY ${BY_POWER}`,
+    )
+    .bind(year, ...SPECIAL_DREP_IDS)
+    .all<{ drep_id: string; slug: string | null; hex: string | null; image_content_hash: string | null; name: string; archetype: ArchetypeId }>();
+  return results.map((r) => ({
+    drepId: r.drep_id,
+    slug: r.slug,
+    name: r.name,
+    hex: r.hex,
+    imageContentHash: r.image_content_hash,
+    archetype: r.archetype,
+  }));
+}
+
+/**
+ * What the home card shows: how many recaps exist and the avatars of the
+ * largest DReps among them. One small batch, no payload parsing.
+ */
+export async function getRecapHomeCard(
+  db: D1Database,
+  year: number,
+  faces: number,
+): Promise<{ count: number; faces: { drepId: string; hex: string | null; imageContentHash: string | null }[] }> {
+  const [countRes, facesRes] = await db.batch([
+    db.prepare(`SELECT COUNT(*) AS n ${ALLOWED_RECAPS}`).bind(year, ...SPECIAL_DREP_IDS),
+    db
+      .prepare(`SELECT r.drep_id, d.hex, d.image_content_hash ${ALLOWED_RECAPS} ORDER BY ${BY_POWER} LIMIT ?`)
+      .bind(year, ...SPECIAL_DREP_IDS, faces),
+  ]);
+  const count = (countRes.results[0] as { n: number } | undefined)?.n ?? 0;
+  const rows = facesRes.results as { drep_id: string; hex: string | null; image_content_hash: string | null }[];
+  return { count, faces: rows.map((r) => ({ drepId: r.drep_id, hex: r.hex, imageContentHash: r.image_content_hash })) };
 }

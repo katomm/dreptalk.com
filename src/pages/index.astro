@@ -53,6 +53,9 @@ import ReviewCard from '@/components/review/ReviewCard.astro';
 import ReviewSubscribe from '@/components/review/ReviewSubscribe.astro';
 import { loadEditions } from '@/lib/review/editions.js';
 import { resolveNetwork } from '@/lib/config/network';
+import RecapHomeCard from '@/components/recap/RecapHomeCard.astro';
+import { getRecapHomeCard } from '@/lib/db/recap.js';
+import { RECAP_HOME_UNTIL_MS, RECAP_YEAR } from '@/lib/recap/year.js';
 
 const db = requestDb();
 const now = Date.now();
@@ -88,6 +91,12 @@ type HeroVoteRow = { descriptor: ReturnType<typeof voterDescriptor>; vote: strin
 // running after it. A personalized hero replaces them for a signed-in DRep,
 // and that rare case just discards the prefetched ring.
 const cutoff = now - ACTIVE_WINDOW_MS;
+// The year recap card, only in the weeks around the turn of the year and only
+// once recaps exist. Started here so it overlaps the Promise.all below.
+const recapCardP =
+  db && now < RECAP_HOME_UNTIL_MS
+    ? getRecapHomeCard(db, RECAP_YEAR, 5).catch(() => null)
+    : Promise.resolve(null);
 const votedHeroP = db ? getLatestActionWithVotes(db, { minVoters: HERO_MIN_ACTIVE }) : Promise.resolve(null);
 // Protocol params only feed the hero card's threshold marker, so they are read
 // only when the voted action has an on-chain threshold. Started here so the read
@@ -139,6 +148,7 @@ const [stats, feed, votedHero, latestHero, defaultHeroRows, activeFaces, activeD
 const glanceEpoch = latestEpochStats.at(-1) ?? null;
 const glanceTiles = buildGlanceTiles(latestEpochStats, circulationLovelace);
 const latestReview = (await loadEditions())[0] ?? null;
+const recapCard = await recapCardP;
 // Mainnet only, like the editions themselves: the card dates come from mainnet
 // epoch boundaries whatever network this worker runs on.
 const reviewCfg = resolveNetwork('mainnet');
@@ -581,6 +591,8 @@ const heroFeatures = [
       )
     }
   </aside>
+
+  {recapCard && recapCard.count > 0 && <RecapHomeCard count={recapCard.count} faces={recapCard.faces} />}
 
   <section id="categories" class="categories" aria-labelledby="categories-heading">
     <div class="categories__head">
