@@ -164,13 +164,13 @@ walletTest('with a wallet the delegate dialog opens over the whole page', async 
   await expect(dialog).toBeVisible();
   // A transformed card would trap the fixed backdrop inside the story.
   const backdrop = await page.locator('.drep-dialog__backdrop').boundingBox();
-  // The layout viewport, so a classic scrollbar (Linux CI) does not count.
-  const viewport = await page.evaluate(() => ({
-    width: document.documentElement.clientWidth,
-    height: document.documentElement.clientHeight,
-  }));
-  expect(backdrop?.width).toBe(viewport.width);
-  expect(backdrop?.height).toBe(viewport.height);
+  // The page always reserves a scrollbar gutter, which a classic scrollbar
+  // (Linux CI) fills, so the backdrop may stop up to that gutter.
+  const viewport = page.viewportSize();
+  expect(backdrop?.x).toBe(0);
+  expect(backdrop?.y).toBe(0);
+  expect(backdrop?.width).toBeGreaterThanOrEqual((viewport?.width ?? 0) - 20);
+  expect(backdrop?.height).toBe(viewport?.height);
   // Nothing of the page, the site header included, sits above the backdrop.
   expect(await page.evaluate(() => !!document.elementFromPoint(5, 5)?.closest('.drep-dialog__backdrop'))).toBe(true);
   // The card's white ink does not reach the dialog.
