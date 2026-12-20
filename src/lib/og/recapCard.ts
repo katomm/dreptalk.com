@@ -14,6 +14,7 @@ const LIME = '#d9f99d';
 const DARK = '#14101c';
 const WHITE = '#ffffff';
 const AVATAR = 240;
+const RING = 8;
 
 export type RecapCardModel = { name: string; avatarDataUrl: string | null; archetypeName: string; year: number };
 
@@ -33,13 +34,15 @@ function titleSize(title: string): number {
   return 48;
 }
 
+// The lime ring is a wrapping circle, the picture inside uses only the
+// border-radius pattern the shipped cards already use (no border on an img),
+// on white like the story's avatar so transparent pictures stay legible.
 function avatar(name: string, dataUrl: string | null): string {
-  const ring = `border:8px solid ${LIME};border-radius:${AVATAR / 2}px;`;
-  if (dataUrl) {
-    return `<img src="${dataUrl}" width="${AVATAR}" height="${AVATAR}" style="display:flex;${ring}background:${WHITE};" />`;
-  }
-  const initial = esc(Array.from(name.trim())[0]?.toUpperCase() ?? '');
-  return `<div style="display:flex;align-items:center;justify-content:center;width:${AVATAR}px;height:${AVATAR}px;${ring}background:${LIME};color:${DARK};font-size:96px;font-weight:800;">${initial}</div>`;
+  const inner = AVATAR - 2 * RING;
+  const content = dataUrl
+    ? `<div style="display:flex;width:${inner}px;height:${inner}px;border-radius:${inner / 2}px;background:${WHITE};"><img src="${dataUrl}" width="${inner}" height="${inner}" style="border-radius:${inner / 2}px;" /></div>`
+    : `<div style="display:flex;align-items:center;justify-content:center;width:${inner}px;height:${inner}px;color:${DARK};font-size:96px;font-weight:800;">${esc(Array.from(name.trim())[0]?.toUpperCase() ?? '')}</div>`;
+  return `<div style="display:flex;align-items:center;justify-content:center;width:${AVATAR}px;height:${AVATAR}px;border-radius:${AVATAR / 2}px;background:${LIME};">${content}</div>`;
 }
 
 export function recapCardHtml(m: RecapCardModel): string {
