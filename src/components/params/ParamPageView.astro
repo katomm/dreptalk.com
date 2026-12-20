@@ -14,7 +14,7 @@ import Timeline from './Timeline.astro';
 import { BINDING_LABELS, entryCorridors, subFieldLabel, uniqueRules } from './corridor.js';
 import { isoDate } from '@/lib/format/date.js';
 import { paramCardPath, paramCardVersion } from '@/lib/og/paramCard.js';
-import { fieldText, hasSubValues, headlineValue } from '@/lib/params/display.js';
+import { hasSubValues, headlineValue, subValueLines } from '@/lib/params/display.js';
 import { GUARDRAILS, type Guardrail } from '@/lib/params/guardrails.js';
 import { govActionHref } from '@/lib/review/links.js';
 
@@ -130,14 +130,12 @@ const jump = [
       )}
       {ready && hasSubValues(entry) && (
         <dl class="pp-subs">
-          {entry.koiosFields.map((f) =>
-            Object.hasOwn(values, f) ? (
-              <div>
-                <dt>{subFieldLabel(f)}</dt>
-                <dd>{fieldText(f, values[f])}</dd>
-              </div>
-            ) : null,
-          )}
+          {subValueLines(values, entry.koiosFields).map((l) => (
+            <div>
+              <dt>{l.label}</dt>
+              <dd>{l.value}</dd>
+            </div>
+          ))}
         </dl>
       )}
     </header>

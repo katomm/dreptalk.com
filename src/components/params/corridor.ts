@@ -135,8 +135,10 @@ export function corridorScale(m: CorridorModel): CorridorScale {
     if (v > end) end = v + span * 0.05;
   }
   const pct = (x: number) => Math.min(100, Math.max(0, ((x - start) / (end - start || 1)) * 100));
+  // A value that must not decrease can only go up from today, as on the overview rail.
+  const zoneStart = m.noDecrease && m.current !== null && m.current > lo ? m.current : m.min;
   return {
-    zoneFrom: m.min !== null ? pct(m.min) : 0,
+    zoneFrom: zoneStart !== null ? pct(zoneStart) : 0,
     zoneTo: m.max !== null ? pct(m.max) : 100,
     current: m.current === null ? null : pct(m.current),
     proposed: m.proposed.map(pct),

@@ -7,7 +7,7 @@ import MiniRail from './MiniRail.astro';
 import { epochStartUnix, type NetworkConfig } from '@/lib/config/network.js';
 import { archivePath } from '@/lib/params/archive.js';
 import type { OverviewRow } from '@/lib/params/data.js';
-import { forYouText, headlineValue, isMultiField, type PlainNames, plainName, railModel, valueLines } from '@/lib/params/display.js';
+import { forYouText, headlineValue, isMultiField, type PlainNames, plainName, overviewLines, railModel } from '@/lib/params/display.js';
 import { govActionHref } from '@/lib/review/links.js';
 
 interface Props {
@@ -43,10 +43,10 @@ const yearOf = (epoch: number) => new Date(epochStartUnix(epoch, cfg) * 1000).ge
         {rows.map((row) => {
           const { entry, current } = row;
           // No logged row at all reads "no value logged", composites included.
-          const value = headlineValue(entry, current.values, row.first !== null);
+          const lines = current.retiredSince ? null : overviewLines(entry, current.values);
+          const value = lines ? null : headlineValue(entry, current.values, row.first !== null);
           const forYou = forYouText(entry, current.values);
           const rail = railModel(entry, current.values);
-          const lines = current.retiredSince ? null : valueLines(entry, current.values);
           return (
             <tr data-roles={entry.roles.join(' ')}>
               <th scope="row" class="ptable__name">
@@ -66,7 +66,7 @@ const yearOf = (epoch: number) => new Date(epochStartUnix(epoch, cfg) * 1000).ge
                     {lines.map((l) => (
                       <div>
                         <dt>{l.label}</dt>
-                        <dd>{l.text}</dd>
+                        <dd>{l.value}</dd>
                       </div>
                     ))}
                   </dl>
@@ -164,7 +164,8 @@ const yearOf = (epoch: number) => new Date(epochStartUnix(epoch, cfg) * 1000).ge
     overflow-wrap: anywhere;
   }
   .ptable__plain,
-  .ptable__sub {
+  .ptable__sub,
+  .ptable__lines dt {
     display: block;
     font-size: 0.8rem;
     color: var(--muted);
@@ -196,10 +197,6 @@ const yearOf = (epoch: number) => new Date(epochStartUnix(epoch, cfg) * 1000).ge
   }
   .ptable__lines {
     margin: 0;
-  }
-  .ptable__lines dt {
-    font-size: 0.8rem;
-    color: var(--muted);
   }
   .ptable__lines dd {
     margin: 0 0 0.25rem;

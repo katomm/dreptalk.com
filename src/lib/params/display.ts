@@ -185,20 +185,23 @@ export function shortValueText(entry: ArchiveEntry, values: Readonly<Record<stri
   return valueText(entry, values);
 }
 
+/** The logged sub-values of a parameter as labelled lines, in the order of the given fields. */
+export function subValueLines(
+  values: Readonly<Record<string, string>>,
+  fields: readonly string[],
+): { label: string; value: string }[] {
+  return fields.filter((f) => Object.hasOwn(values, f)).map((f) => ({ label: subFieldLabel(f), value: fieldText(f, values[f]) }));
+}
+
 /**
- * The labelled numbers of the script limits and prices, one line per value,
- * so the overview can compare them at a glance. Null for every other
- * parameter and when a value is missing.
+ * The overview's value lines: the script limits and prices show their two
+ * numbers so they can be compared at a glance, every other parameter keeps
+ * its one-line value. Null when a value is missing.
  */
-export function valueLines(entry: ArchiveEntry, values: Readonly<Record<string, string>>): { label: string; text: string }[] | null {
+export function overviewLines(entry: ArchiveEntry, values: Readonly<Record<string, string>>): { label: string; value: string }[] | null {
   if (!EXEC_UNITS.has(entry.ledgerKey) && entry.ledgerKey !== 'executionUnitPrices') return null;
-  const [mem, step] = entry.koiosFields;
-  if (!Object.hasOwn(values, mem) || !Object.hasOwn(values, step)) return null;
-  const prices = entry.ledgerKey === 'executionUnitPrices';
-  return [
-    { label: prices ? 'Memory unit' : 'Memory', text: fieldText(mem, values[mem]) },
-    { label: prices ? 'Step' : 'Steps', text: fieldText(step, values[step]) },
-  ];
+  const lines = subValueLines(values, entry.koiosFields);
+  return lines.length === entry.koiosFields.length ? lines : null;
 }
 
 /**
@@ -254,7 +257,7 @@ export function railModel(entry: ArchiveEntry, values: Readonly<Record<string, s
   if (!min && !max && !floor) return null;
   const value = rationalToNumber(q);
   // A parameter that must not be decreased can only go up from today's value.
-  const fromToday = limits.noDecrease && (!limits.min || compareRational(q, limits.min) > 0);
+  const fromToday = limits.noDecrease && (!min || compareRational(q, min) > 0);
   const lo = fromToday ? value : min ? rationalToNumber(min) : 0;
   const hiLimit = max ? rationalToNumber(max) : null;
   // A limit with no maximum is drawn up to twice the larger of value and minimum.

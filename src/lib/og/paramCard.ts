@@ -5,7 +5,7 @@
 // the stored object change whenever the card would.
 import type { CardanoNetwork } from '../config/network.js';
 import type { Overview, ParamPage } from '../params/data.js';
-import { fieldText, hasSubValues, headlineValue, subFieldLabel } from '../params/display.js';
+import { hasSubValues, headlineValue, subValueLines } from '../params/display.js';
 import { changedValue, type SeriesPoint, stepSeries } from '../params/effects.js';
 import { ogCardVersion } from './version.js';
 
@@ -96,9 +96,7 @@ function subValues(page: ParamPage): ParamCardModel['subValues'] {
   }
   if (!hasSubValues(entry)) return [];
   const fields: readonly string[] = Object.hasOwn(CARD_SUB_FIELDS, entry.ledgerKey) ? CARD_SUB_FIELDS[entry.ledgerKey] : entry.koiosFields;
-  return fields
-    .filter((f) => Object.hasOwn(current.values, f))
-    .map((f) => ({ label: subFieldLabel(f), value: fieldText(f, current.values[f]) }));
+  return subValueLines(current.values, fields);
 }
 
 export function paramCardModel(page: ParamPage, plainName: string): ParamCardModel {

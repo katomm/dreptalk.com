@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ARCHIVE, archiveBySlug } from './archive.js';
-import { adaText, fieldText, forYouText, hasSubValues, headlineValue, plainName, railModel, shortValueText, valueLines, valueText } from './display.js';
+import { adaText, fieldText, forYouText, overviewLines, hasSubValues, headlineValue, plainName, railModel, shortValueText, valueText } from './display.js';
 
 const entry = (slug: string) => {
   const e = archiveBySlug(slug);
@@ -145,21 +145,22 @@ describe('railModel', () => {
   });
 });
 
-describe('valueLines', () => {
+describe('overviewLines', () => {
   it('lists the script limits and prices as labelled lines', () => {
-    expect(valueLines(entry('max-tx-execution-units'), VALUES)).toEqual([
-      { label: 'Memory', text: '16,500,000' },
-      { label: 'Steps', text: '10,000,000,000' },
+    expect(overviewLines(entry('max-tx-execution-units'), VALUES)).toEqual([
+      { label: 'Memory', value: '16,500,000' },
+      { label: 'Steps', value: '10,000,000,000' },
     ]);
-    expect(valueLines(entry('execution-unit-prices'), { price_mem: '0.0577', price_step: '0.0000721' })).toEqual([
-      { label: 'Memory unit', text: '0.0577 lovelace' },
-      { label: 'Step', text: '0.0000721 lovelace' },
+    expect(overviewLines(entry('execution-unit-prices'), { price_mem: '0.0577', price_step: '0.0000721' })).toEqual([
+      { label: 'Price per memory unit', value: '0.0577 lovelace' },
+      { label: 'Price per step', value: '0.0000721 lovelace' },
     ]);
   });
 
   it('has no lines for other parameters or a missing value', () => {
-    expect(valueLines(entry('tx-fee-per-byte'), VALUES)).toBeNull();
-    expect(valueLines(entry('max-tx-execution-units'), { max_tx_ex_mem: '1' })).toBeNull();
+    expect(overviewLines(entry('tx-fee-per-byte'), VALUES)).toBeNull();
+    expect(overviewLines(entry('drep-voting-thresholds'), VALUES)).toBeNull();
+    expect(overviewLines(entry('max-tx-execution-units'), { max_tx_ex_mem: '1' })).toBeNull();
   });
 });
 
