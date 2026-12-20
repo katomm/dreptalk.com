@@ -413,8 +413,6 @@ const profileSummary = drep
       </div>
     </header>
 
-    {teaser && <RecapTeaser href={teaser.href} name={displayName} archetype={teaser.archetype} variant={isOwner ? 'own' : 'public'} />}
-
     {isRetired && (
       <p style="border:1px solid var(--border);border-radius:8px;padding:0.5rem 0.75rem;color:var(--muted);font-size:0.875rem;max-width:65ch;margin:0 0 1rem;">
         This DRep has retired: the credential was deregistered on-chain, so it no longer holds voting power or accepts delegation. The history below is kept for the governance record.
@@ -470,6 +468,12 @@ const profileSummary = drep
                 <summary><span class="about__more-show">Read more</span><span class="about__more-hide">Show less</span></summary>
               </details>
             )}
+          </div>
+        )}
+        {teaser && (
+          <div class="about__block">
+            <h3 class="about__field">{RECAP_YEAR} recap</h3>
+            <RecapTeaser class="about__recap" href={teaser.href} name={displayName} archetype={teaser.archetype} avatarSeed={drep.hex ?? drep.drepId} avatarHash={drep.imageContentHash} variant={isOwner ? 'own' : 'public'} />
           </div>
         )}
       </div>
@@ -713,6 +717,7 @@ const profileSummary = drep
   .about__more-hide { display: none; }
   .about__more[open] .about__more-show { display: none; }
   .about__more[open] .about__more-hide { display: inline; }
+  .about__block .about__recap { margin: 0; }
   .about__links { list-style: none; padding: 0; margin: 0.85rem 0 0; display: flex; gap: 1rem; flex-wrap: wrap; }
 
   /* Activity tab bar: link-based like the governance-action page, the active

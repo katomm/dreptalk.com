@@ -241,7 +241,7 @@ const NO_CHANGE = 'Needs a figure for both epochs';
       )}
     </div>
 
-    {teaser && <RecapTeaser href={teaser.href} name={drepLabel} archetype={teaser.archetype} variant="delegator" />}
+    {teaser && drep && <RecapTeaser href={teaser.href} name={drepLabel} archetype={teaser.archetype} avatarSeed={drep.hex ?? drep.drepId} avatarHash={drep.imageContentHash} variant="delegator" />}
 
     {awaiting && (
       <div class="callout callout--info" role="status">
