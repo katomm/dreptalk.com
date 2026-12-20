@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { computeRecaps, firstCasts } from './compute.js';
+import { firstCasts } from './casts.js';
+import { computeRecaps } from './compute.js';
 import type { RecapAction, RecapDrep, RecapInput, RecapVoteEvent } from './types.js';
 import { YEAR_START_MS } from './year.js';
 

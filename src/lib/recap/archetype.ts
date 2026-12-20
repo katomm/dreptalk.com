@@ -3,8 +3,9 @@
 // Only the strict share within the dimension's qualifying group is printed.
 
 import { median } from '../analytics/median.js';
-import { firstCasts, inYear, speedGaps } from './casts.js';
+import { type CastIndex, indexCasts, inYear, speedGaps } from './casts.js';
 import { midRank, strictShareBelow } from './rank.js';
+import { MIN_ELIGIBLE, MIN_SPEED_VOTES, MIN_YEAR_VOTES } from './thresholds.js';
 import type { ArchetypeId, ArchetypeResult, RecapInput, RecapVote } from './types.js';
 import { RECAP_YEAR } from './year.js';
 
@@ -36,7 +37,6 @@ export const ARCHETYPE_WEIGHTS: Record<ArchetypeId, number> = {
   deliberator: 1,
 };
 
-const MIN_SPEED_VOTES = 5;
 const MIN_IN_SYNC_VOTES = 10;
 const MIN_INDEPENDENT_VOTES = 10;
 const MIN_WITHDRAWAL_VOTES = 5;
@@ -44,9 +44,9 @@ const MIN_CHANGES = 2;
 const MIN_RATIONALES = 5;
 
 /** Every DRep with a recap is ranked within this group. */
-export const COHORT_GROUP = `DReps with 10 or more votes in ${RECAP_YEAR}`;
+export const COHORT_GROUP = `DReps with ${MIN_YEAR_VOTES} or more votes in ${RECAP_YEAR}`;
 /** The group the participation share is taken in. */
-export const PARTICIPATION_GROUP = `DReps with 10 or more votes and 5 or more decided actions in ${RECAP_YEAR}`;
+export const PARTICIPATION_GROUP = `DReps with ${MIN_YEAR_VOTES} or more votes and ${MIN_ELIGIBLE} or more decided actions in ${RECAP_YEAR}`;
 
 /** The group each dimension ranks within, named in the why line. Derived at render time, never stored. */
 export const ARCHETYPE_GROUPS: Record<ArchetypeId, string> = {
@@ -131,11 +131,15 @@ function share(n: number, of: number): number {
 /**
  * Raw dimension values for the cohort, only for DReps that meet the minimum
  * data of a dimension. The Ever-Present map is left out: its value is the
- * participation from the recap computation, which the caller adds.
+ * participation from the recap computation, which the caller adds. The cast
+ * index is the one the recap computation already built, tests leave it out.
  */
-export function dimensionValues(input: RecapInput, cohort: string[]): Map<ArchetypeId, Map<string, number>> {
-  const actions = new Map(input.actions.map((a) => [a.id, a]));
-  const casts = [...firstCasts(input.votes).values()];
+export function dimensionValues(
+  input: RecapInput,
+  cohort: string[],
+  index: CastIndex = indexCasts(input),
+): Map<ArchetypeId, Map<string, number>> {
+  const { actions, casts, yearByVoter } = index;
   const members = new Set(cohort);
 
   // Head-count majority per action over every DRep's current vote, ties left out.
@@ -148,14 +152,6 @@ export function dimensionValues(input: RecapInput, cohort: string[]): Map<Archet
   }
   const majority = new Map<string, RecapVote>();
   for (const [gaId, t] of tally) if (t.yes !== t.no) majority.set(gaId, t.yes > t.no ? 'Yes' : 'No');
-
-  const yearByVoter = new Map<string, typeof casts>();
-  for (const c of casts) {
-    if (!members.has(c.voterId) || !inYear(c.firstCastMs)) continue;
-    const list = yearByVoter.get(c.voterId) ?? [];
-    list.push(c);
-    yearByVoter.set(c.voterId, list);
-  }
 
   // Vote changes: consecutive casts on one action with a different option, dated by the later cast.
   const castsByPair = new Map<string, RecapInput['votes']>();

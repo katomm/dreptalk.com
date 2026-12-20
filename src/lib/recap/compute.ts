@@ -6,15 +6,11 @@ import { median } from '../analytics/median.js';
 import { SPECIAL_DREP_IDS } from '../dreps/special.js';
 import { truncateIdMiddle } from '../forum/view.js';
 import { assignArchetypes, dimensionValues } from './archetype.js';
-import { type FirstCast, firstCasts, inYear, speedGaps } from './casts.js';
+import { indexCasts, speedGaps } from './casts.js';
 import { strictShareBelow } from './rank.js';
+import { MIN_ELIGIBLE, MIN_SPEED_VOTES, MIN_YEAR_VOTES } from './thresholds.js';
 import type { RecapDrep, RecapInput, RecapPayload } from './types.js';
 
-export { firstCasts } from './casts.js';
-
-const MIN_YEAR_VOTES = 10;
-const MIN_ELIGIBLE = 5;
-const MIN_SPEED_VOTES = 5;
 const MIN_POSTS = 3;
 const TREASURY_ROWS = 6;
 const SUMMARY_MAX = 4;
@@ -85,21 +81,11 @@ export function computeRecaps(
   input: RecapInput,
   now: number,
 ): { cohort: string[]; payloads: Map<string, RecapPayload> } {
-  const actions = new Map(input.actions.map((a) => [a.id, a]));
   const special = new Set<string>(SPECIAL_DREP_IDS);
 
   // All casts per voter (participation counts any cast time), and the 2026 ones.
-  const allByVoter = new Map<string, FirstCast[]>();
-  const yearByVoter = new Map<string, FirstCast[]>();
-  for (const c of firstCasts(input.votes).values()) {
-    const all = allByVoter.get(c.voterId) ?? [];
-    all.push(c);
-    allByVoter.set(c.voterId, all);
-    if (!inYear(c.firstCastMs)) continue;
-    const year = yearByVoter.get(c.voterId) ?? [];
-    year.push(c);
-    yearByVoter.set(c.voterId, year);
-  }
+  const index = indexCasts(input);
+  const { actions, allByVoter, yearByVoter } = index;
 
   const cohortDreps: RecapDrep[] = input.dreps.filter(
     (d) => !special.has(d.drepId) && (yearByVoter.get(d.drepId)?.length ?? 0) >= MIN_YEAR_VOTES,
@@ -140,7 +126,7 @@ export function computeRecaps(
   const rationaleValues = raw.map((r) => r.rationaleRate);
 
   const cohort = cohortDreps.map((d) => d.drepId);
-  const dimensions = dimensionValues(input, cohort);
+  const dimensions = dimensionValues(input, cohort, index);
   dimensions.set(
     'ever-present',
     new Map(raw.flatMap((r) => (r.participation ? [[r.drep.drepId, r.participation.voted / r.participation.eligible]] : []))),

@@ -1,6 +1,6 @@
 // Cast helpers shared by the recap computation and the archetypes.
 
-import type { RecapAction, RecapVoteEvent } from './types.js';
+import type { RecapAction, RecapInput, RecapVoteEvent } from './types.js';
 import { YEAR_END_MS, YEAR_START_MS } from './year.js';
 
 const HOUR_MS = 3_600_000;
@@ -25,6 +25,34 @@ export function firstCasts(votes: RecapVoteEvent[]): Map<string, FirstCast> {
     out.set(key, { ...first, current });
   }
   return out;
+}
+
+/** First casts grouped once per computation, shared by the recap and the archetypes. */
+export type CastIndex = {
+  actions: Map<string, RecapAction>;
+  /** Every first cast, any voter and any time. */
+  casts: FirstCast[];
+  /** All first casts per voter, any cast time. */
+  allByVoter: Map<string, FirstCast[]>;
+  /** First casts per voter made in the recap year. */
+  yearByVoter: Map<string, FirstCast[]>;
+};
+
+export function indexCasts(input: RecapInput): CastIndex {
+  const actions = new Map(input.actions.map((a) => [a.id, a]));
+  const casts = [...firstCasts(input.votes).values()];
+  const allByVoter = new Map<string, FirstCast[]>();
+  const yearByVoter = new Map<string, FirstCast[]>();
+  for (const c of casts) {
+    const all = allByVoter.get(c.voterId) ?? [];
+    all.push(c);
+    allByVoter.set(c.voterId, all);
+    if (!inYear(c.firstCastMs)) continue;
+    const year = yearByVoter.get(c.voterId) ?? [];
+    year.push(c);
+    yearByVoter.set(c.voterId, year);
+  }
+  return { actions, casts, allByVoter, yearByVoter };
 }
 
 export function inYear(ms: number): boolean {
