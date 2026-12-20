@@ -19,7 +19,7 @@ test('the overview lists the recaps and filters them by name and by type', async
   await page.getByRole('searchbox', { name: 'Search DReps by name' }).fill('inactive');
   await expect(inactive).toBeVisible();
   await expect(full).toBeHidden();
-  await expect(page.getByRole('status')).toHaveText('1 DRep.');
+  await expect(page.locator('[data-recap-status]')).toHaveText('1 DRep.');
 
   await page.getByRole('searchbox', { name: 'Search DReps by name' }).fill('');
   const builder = page.locator('.rov__bar[data-type="builder"]');
