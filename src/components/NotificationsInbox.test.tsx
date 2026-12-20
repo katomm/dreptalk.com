@@ -58,6 +58,18 @@ describe('NotificationsInbox', () => {
     expect(html).not.toContain('Governance action is now');
   });
 
+  it('leads a recap notification with its own label and links the recap page', () => {
+    const html = renderToStaticMarkup(
+      <NotificationsInbox
+        items={[item({ kind: 'recap_ready', title: 'Your 2026 recap is ready', href: '/recap/2026/drep1abc/' })]}
+        now={1_700_000_100_000}
+      />,
+    );
+    expect(html).toContain('Year recap');
+    expect(html).toMatch(/<a[^>]*href="\/recap\/2026\/drep1abc\/"[^>]*>Your 2026 recap is ready<\/a>/);
+    expect(html).not.toContain('Governance action is now');
+  });
+
   it('leads both group notification kinds with their own label', () => {
     const html = renderToStaticMarkup(
       <NotificationsInbox

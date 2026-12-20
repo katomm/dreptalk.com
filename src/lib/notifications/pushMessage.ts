@@ -63,6 +63,9 @@ export function formatSummary(counts: PendingCounts): string {
   if (counts.drepStats > 0) {
     parts.push(`${counts.drepStats} DRep stats ${counts.drepStats === 1 ? 'update' : 'updates'}`);
   }
+  if (counts.recapReady > 0) {
+    parts.push(`${counts.recapReady} year ${counts.recapReady === 1 ? 'recap' : 'recaps'} ready`);
+  }
   if (counts.rationaleReady > 0) {
     parts.push(`${counts.rationaleReady} ${counts.rationaleReady === 1 ? 'rationale' : 'rationales'} ready to share`);
   }

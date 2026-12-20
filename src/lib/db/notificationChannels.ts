@@ -270,6 +270,8 @@ export interface PendingCounts {
   myDelegation: number;
   /** DRep stats epoch digests (the user's own DRep). */
   drepStats: number;
+  /** The user's own yearly DRep recap is ready (gated by the drep_stats pref). */
+  recapReady: number;
   /** Delegator epoch digests about the user's DRep. */
   delegationDigest: number;
   /** The user's own vote rationale confirmed on chain and ready to share. */
@@ -288,7 +290,8 @@ export interface PendingCounts {
  * included, under the same pref) and mention
  * notifications, distinct live governance threads with activity, delegator
  * fan-out notifications (drep vote activity, drep status changes, and the
- * user's own delegation changes), the delegator's epoch digests, the user's own DRep stats epoch digests,
+ * user's own delegation changes), the delegator's epoch digests, the user's own DRep stats epoch digests
+ * and yearly recap,
  * the user's own shareable vote rationales, new Governance Review editions,
  * all inside the pass interval delivered_until < ts <= passEnd (see
  * readPassStart: rows written after the pass started wait for the next pass,
@@ -315,6 +318,7 @@ export async function getPendingCounts(
          (SELECT COUNT(*) FROM notifications WHERE recipient_id = ?1 AND type = 'delegator_drep_status_changed' AND created_at > ?2 AND created_at <= ?3) AS drepStatus,
          (SELECT COUNT(*) FROM notifications WHERE recipient_id = ?1 AND type = 'delegation_changed' AND created_at > ?2 AND created_at <= ?3) AS myDelegation,
          (SELECT COUNT(*) FROM notifications WHERE recipient_id = ?1 AND type = 'drep_stats' AND created_at > ?2 AND created_at <= ?3) AS drepStats,
+         (SELECT COUNT(*) FROM notifications WHERE recipient_id = ?1 AND type = 'recap_ready' AND created_at > ?2 AND created_at <= ?3) AS recapReady,
          (SELECT COUNT(*) FROM notifications WHERE recipient_id = ?1 AND type = 'delegation_digest' AND created_at > ?2 AND created_at <= ?3) AS delegationDigest,
          (SELECT COUNT(*) FROM notifications WHERE recipient_id = ?1 AND type = 'rationale_ready' AND created_at > ?2 AND created_at <= ?3) AS rationaleReady,
          (SELECT COUNT(*) FROM notifications WHERE recipient_id = ?1 AND type = 'review_published' AND created_at > ?2 AND created_at <= ?3) AS reviews,
@@ -331,6 +335,7 @@ export async function getPendingCounts(
       drepStatus: number;
       myDelegation: number;
       drepStats: number;
+      recapReady: number;
       delegationDigest: number;
       rationaleReady: number;
       reviews: number;
@@ -344,6 +349,7 @@ export async function getPendingCounts(
   const drepStatus = prefs.drep_status ? (result?.drepStatus ?? 0) : 0;
   const myDelegation = prefs.my_delegation ? (result?.myDelegation ?? 0) : 0;
   const drepStats = prefs.drep_stats ? (result?.drepStats ?? 0) : 0;
+  const recapReady = prefs.drep_stats ? (result?.recapReady ?? 0) : 0;
   const delegationDigest = prefs.delegation_digest ? (result?.delegationDigest ?? 0) : 0;
   const rationaleReady = prefs.rationale_ready ? (result?.rationaleReady ?? 0) : 0;
   const reviews = prefs.governance_review ? (result?.reviews ?? 0) : 0;
@@ -359,6 +365,7 @@ export async function getPendingCounts(
     drepStatus,
     myDelegation,
     drepStats,
+    recapReady,
     delegationDigest,
     rationaleReady,
     reviews,

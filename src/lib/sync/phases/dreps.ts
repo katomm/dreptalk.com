@@ -39,6 +39,7 @@ import {
 
 import { syncConstitutions } from '../../constitution/sync.js';
 import { runRecapSyncPhase } from '../../recap/phase.js';
+import { notifyRecapsReady } from '../../recap/notify.js';
 import { confirmRecapDelegations } from '../../recap/delegations.js';
 import type { SyncPhaseOutcome } from '../../db/syncRuns.js';
 import type { CoreSyncContext } from './context.js';
@@ -394,10 +395,18 @@ export const drepPhases: readonly SyncPhaseDef<DrepSyncContext>[] = [
     // vote-history-sweep of the same run. The snapshot freezes on the first
     // run at or after FINALIZE_AT_MS whose recap sources are clean (see
     // runRecapSyncPhase, with a backstop a week later). A finalized year
-    // costs one meta read per run.
+    // costs one meta read per run. After it, every linked account of a DRep
+    // with a recap gets its one recap_ready notification (from the launch
+    // instant on). A notify failure only logs, the recap itself is written.
     name: 'drep-recap',
     run: async (ctx) => {
       const r = await runRecapSyncPhase(ctx.db, ctx.cfg, ctx.now, ctx.outcomes);
+      try {
+        const { notified } = await notifyRecapsReady(ctx.db, ctx.now);
+        if (notified > 0) console.log(`[drep-recap] notified=${notified}`);
+      } catch (err) {
+        console.warn('[drep-recap] recap_ready notifications failed', err);
+      }
       return { items: r.written };
     },
   },

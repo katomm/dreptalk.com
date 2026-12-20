@@ -40,6 +40,7 @@ const KIND_LEAD: Record<Exclude<InboxItem['kind'], 'reply' | 'vote_reply' | 'men
   delegation_digest: 'Epoch summary',
   rationale_ready: 'Your vote',
   review_published: 'New Governance Review',
+  recap_ready: 'Year recap',
   group_join_request: 'Group join request',
   group_signature_request: 'Signature request',
   gov_created: 'New governance action',
@@ -121,6 +122,17 @@ function KindIcon({ kind }: { kind: InboxItem['kind'] }) {
         <path d="M14 2v6h6" />
         <path d="M8 13h8" />
         <path d="M8 17h5" />
+      </svg>
+    );
+  }
+  if (kind === 'recap_ready') {
+    // The DRep's yearly recap: a calendar.
+    return (
+      <svg {...common} aria-hidden="true">
+        <rect x="3" y="4" width="18" height="18" rx="2" />
+        <path d="M16 2v4" />
+        <path d="M8 2v4" />
+        <path d="M3 10h18" />
       </svg>
     );
   }

@@ -28,6 +28,8 @@ import {
 import { drepPath, profileTabHref } from '../dreps/profile.js';
 import { parseReviewPayload } from '../db/reviewAnnouncements.js';
 import { editionPath } from '../review/windows.js';
+import { parseRecapReadyPayload, recapReadyTitle, RECAP_READY_BODY } from '../recap/notify.js';
+import { recapPath } from '../recap/gate.js';
 import {
   parseGroupNotificationPayload,
   formatGroupNotificationTitle,
@@ -48,6 +50,7 @@ const PERSONAL_PREF: Record<string, NotificationEventType | 'always'> = {
   delegator_drep_status_changed: 'drep_status',
   delegation_changed: 'my_delegation',
   drep_stats: 'drep_stats',
+  recap_ready: 'drep_stats',
   delegation_digest: 'delegation_digest',
   rationale_ready: 'rationale_ready',
   review_published: 'governance_review',
@@ -232,6 +235,13 @@ async function hydratePersonal(db: D1Database, row: PersonalRow): Promise<Pendin
       const p = parseReviewPayload(row.payload);
       if (!p) return null;
       return { title: clip(p.title), body: `New Governance Review, edition ${p.edition}`, href: editionPath(p.slug) };
+    }
+
+    case 'recap_ready': {
+      // The DRep's yearly recap: straight to the recap page.
+      const p = parseRecapReadyPayload(row.payload);
+      if (!p) return null;
+      return { title: recapReadyTitle(p), body: RECAP_READY_BODY, href: recapPath(p.drepId) };
     }
 
     case 'group_join_request':
