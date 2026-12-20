@@ -1,0 +1,37 @@
+---
+// Help demo: protocol parameter names in a post, before and after rendering.
+// Runs the real post pipeline, so the links follow the live styling.
+import HelpDemo from './HelpDemo.astro';
+import { enhanceStoredHtml, renderMarkdown } from '@/lib/markdown.js';
+
+const SOURCE = 'Lowering minPoolCost helps small pools, and `maxTxSize` can stay as it is.';
+const html = enhanceStoredHtml(renderMarkdown(SOURCE));
+---
+
+<HelpDemo label="Example: a post that names minPoolCost as plain text and maxTxSize in backticks, and the same post as readers see it, with both names linked to their parameter pages">
+  <p class="pc__label">You write</p>
+  <p class="pc__source">{SOURCE}</p>
+  <p class="pc__label">Readers see</p>
+  <div class="pc__result" set:html={html} />
+</HelpDemo>
+
+<style>
+  .pc__label {
+    margin: 0 0 0.3rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .pc__source {
+    margin: 0 0 1rem;
+    padding: 0.6rem 0.75rem;
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+  }
+  .pc__result :global(p) {
+    margin: 0;
+  }
+</style>

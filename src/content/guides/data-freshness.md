@@ -3,7 +3,7 @@ title: "Data freshness"
 description: "How often DRepTalk refreshes Cardano on-chain values: governance tallies, DRep profiles, and vote badges. Cached, not live."
 cardLabel: "Data freshness"
 category: "About DRepTalk"
-order: 7
+order: 8
 updated: 2026-11-30
 ---
 

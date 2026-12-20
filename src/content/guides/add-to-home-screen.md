@@ -3,7 +3,7 @@ title: "Install DRepTalk as an app on your home screen"
 description: "How to install DRepTalk as an app on iPhone, iPad, and Android (a progressive web app, or PWA). On iOS and iPadOS the installed app is also required for push notifications."
 cardLabel: "DRepTalk as an app"
 category: "About DRepTalk"
-order: 8
+order: 9
 featured: true
 updated: 2026-11-30
 ---

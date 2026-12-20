@@ -3,7 +3,7 @@ title: "Citing a post so it stays verifiable"
 description: "Posts on DRepTalk have a permanent, verifiable version you can cite in a vote rationale or anywhere else, so the quote cannot silently change later."
 cardLabel: "Citing a post"
 category: "About DRepTalk"
-order: 6
+order: 7
 updated: 2026-11-30
 faqs:
   - q: "How do I cite a DRepTalk post so the quote cannot change?"
