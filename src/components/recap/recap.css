@@ -23,8 +23,9 @@
   aspect-ratio: 9 / 16;
   max-height: 82dvh;
   min-height: min(560px, 82dvh);
-  /* Short phones get a smaller stage, the queries at the end shrink the type to fit. */
-  container-type: size;
+  /* Short phones get a smaller stage, the height queries at the end shrink the
+     type to fit. No container query: size containment would make the stage the
+     containing block of the fixed delegate dialog. */
   border-radius: 22px;
   overflow: hidden;
   background: #14101c;
@@ -524,7 +525,8 @@
   outline-offset: 3px;
 }
 
-@container (max-height: 540px) {
+/* The stage is 82dvh tall here, about 540px and below. */
+@media (max-height: 660px) {
   .recap-card {
     padding: 52px 22px 18px;
   }
@@ -571,7 +573,8 @@
   }
 }
 
-@container (max-height: 460px) {
+/* About 460px of stage and below. */
+@media (max-height: 560px) {
   .recap-card {
     padding: 46px 20px 14px;
   }
