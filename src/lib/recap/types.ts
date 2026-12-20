@@ -46,8 +46,19 @@ export type RecapInput = {
   epochStartMs: (epoch: number) => number;
 };
 
-// Task 3 narrows `id` to the archetype ids.
-export type ArchetypeResult = { id: string; shareBelow: number | null; group: string };
+export type ArchetypeId =
+  | 'builder'
+  | 'early-bird'
+  | 'in-sync'
+  | 'ever-present'
+  | 'independent'
+  | 'explainer'
+  | 'treasury-guardian'
+  | 'rethinker'
+  | 'deliberator';
+
+/** `shareBelow` is the strict share within `group`, null when below 50. */
+export type ArchetypeResult = { id: ArchetypeId; shareBelow: number | null; group: string };
 
 export type RecapSummaryKey = 'votes' | 'participation' | 'rationale' | 'speed' | 'growth' | 'treasury' | 'posts';
 

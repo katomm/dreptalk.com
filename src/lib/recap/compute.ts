@@ -4,16 +4,12 @@
 
 import { median } from '../analytics/median.js';
 import { SPECIAL_DREP_IDS } from '../dreps/special.js';
+import { assignArchetypes, dimensionValues } from './archetype.js';
+import { type FirstCast, firstCasts, inYear, speedGaps } from './casts.js';
 import { strictShareBelow } from './rank.js';
-import type {
-  ArchetypeResult,
-  RecapAction,
-  RecapDrep,
-  RecapInput,
-  RecapPayload,
-  RecapVoteEvent,
-} from './types.js';
-import { YEAR_END_MS, YEAR_START_MS } from './year.js';
+import type { RecapDrep, RecapInput, RecapPayload } from './types.js';
+
+export { firstCasts } from './casts.js';
 
 const MIN_YEAR_VOTES = 10;
 const MIN_ELIGIBLE = 5;
@@ -21,7 +17,6 @@ const MIN_SPEED_VOTES = 5;
 const MIN_POSTS = 3;
 const TREASURY_ROWS = 6;
 const SUMMARY_MAX = 4;
-const HOUR_MS = 3_600_000;
 const MONTHS = [
   'January',
   'February',
@@ -37,53 +32,11 @@ const MONTHS = [
   'December',
 ];
 
-// Filled by the archetype module in a later step.
-const PLACEHOLDER_ARCHETYPE: ArchetypeResult = { id: 'ever-present', shareBelow: null, group: 'DReps' };
-
-export type FirstCast = RecapVoteEvent & { firstCastMs: number; current: RecapVoteEvent };
-
-/**
- * One entry per action and voter, keyed `gaId|voterId`. The spread fields are
- * the first cast (minimum block time), `current` is the latest cast.
- */
-export function firstCasts(votes: RecapVoteEvent[]): Map<string, FirstCast> {
-  const out = new Map<string, FirstCast>();
-  for (const v of votes) {
-    const key = `${v.gaId}|${v.voterId}`;
-    const prev = out.get(key);
-    if (!prev) {
-      out.set(key, { ...v, firstCastMs: v.blockTimeMs, current: v });
-      continue;
-    }
-    const current = v.blockTimeMs >= prev.current.blockTimeMs ? v : prev.current;
-    const first = v.blockTimeMs < prev.firstCastMs ? { ...v, firstCastMs: v.blockTimeMs } : prev;
-    out.set(key, { ...first, current });
-  }
-  return out;
-}
-
 function shortDrepId(id: string): string {
   return id.length > 15 ? `${id.slice(0, 10)}…${id.slice(-4)}` : id;
 }
 
 const round1 = (n: number): number => Math.round(n * 10) / 10;
-
-function inYear(ms: number): boolean {
-  return ms >= YEAR_START_MS && ms < YEAR_END_MS;
-}
-
-/** Usable speed gaps in hours (first cast minus submission), NULL and negative left out. */
-function speedGaps(casts: FirstCast[], actions: Map<string, RecapAction>): { gaId: string; hours: number }[] {
-  const out: { gaId: string; hours: number }[] = [];
-  for (const c of casts) {
-    const submitted = actions.get(c.gaId)?.submittedAtMs;
-    if (submitted === null || submitted === undefined) continue;
-    const gap = c.firstCastMs - submitted;
-    if (gap < 0) continue;
-    out.push({ gaId: c.gaId, hours: gap / HOUR_MS });
-  }
-  return out;
-}
 
 type Growth = NonNullable<RecapPayload['growth']>;
 
@@ -208,6 +161,14 @@ export function computeRecaps(
   const participationValues = raw.flatMap((r) => (r.participation ? [r.participation.voted / r.participation.eligible] : []));
   const rationaleValues = raw.map((r) => r.rationaleRate);
 
+  const cohort = cohortDreps.map((d) => d.drepId);
+  const dimensions = dimensionValues(input, cohort);
+  dimensions.set(
+    'ever-present',
+    new Map(raw.flatMap((r) => (r.participation ? [[r.drep.drepId, r.participation.voted / r.participation.eligible]] : []))),
+  );
+  const archetypes = assignArchetypes(dimensions);
+
   // Pass 2: gate the cards and print the strict shares.
   const payloads = new Map<string, RecapPayload>();
   for (const r of raw) {
@@ -269,6 +230,10 @@ export function computeRecaps(
     if (posts && posts.posts >= MIN_POSTS) community = { posts: posts.posts, upvotes: posts.upvotes, badges };
     else if (badges.length > 0) community = { posts: 0, upvotes: 0, badges };
 
+    // Every cohort DRep has a Builder value, so every DRep gets an archetype.
+    const archetype = archetypes.get(d.drepId);
+    if (!archetype) throw new Error(`no archetype for ${d.drepId}`);
+
     const base: Omit<RecapPayload, 'summary'> = {
       drepId: d.drepId,
       name: d.name ?? shortDrepId(d.drepId),
@@ -284,11 +249,11 @@ export function computeRecaps(
       treasury,
       growth: computeGrowth(powerByDrep.get(d.drepId) ?? [], input),
       community,
-      archetype: { ...PLACEHOLDER_ARCHETYPE },
+      archetype,
       asOf: now,
     };
     payloads.set(d.drepId, { ...base, summary: buildSummary(base) });
   }
 
-  return { cohort: cohortDreps.map((d) => d.drepId), payloads };
+  return { cohort, payloads };
 }
