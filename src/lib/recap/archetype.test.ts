@@ -169,7 +169,7 @@ describe('assignArchetypes', () => {
     expect(one('builder')).toBe('DReps');
     expect(one('treasury-guardian')).toBe('DReps with 5 or more withdrawal votes');
     expect(one('deliberator')).toBe('DReps with 5 or more rationales on DRepTalk');
-    expect(one('explainer')).toBe('DReps with 5 or more rationales on DRepTalk');
+    expect(one('explainer')).toBe('DReps');
     expect(one('rethinker')).toBe('DReps with 2 or more vote changes');
     expect(one('independent')).toBe('DReps with 10 or more Yes or No votes');
   });

@@ -42,9 +42,6 @@ const MIN_WITHDRAWAL_VOTES = 5;
 const MIN_CHANGES = 2;
 const MIN_RATIONALES = 5;
 
-// Rationale texts are only fetched for DReps above the rationale gate.
-const RATIONALE_GROUP = `DReps with ${MIN_RATIONALES} or more rationales on DRepTalk`;
-
 /** The group each dimension ranks within, named in the why line. */
 const GROUPS: Record<ArchetypeId, string> = {
   builder: 'DReps',
@@ -52,10 +49,11 @@ const GROUPS: Record<ArchetypeId, string> = {
   'in-sync': `DReps with ${MIN_IN_SYNC_VOTES} or more votes on passed or expired actions`,
   'ever-present': 'DReps',
   independent: `DReps with ${MIN_INDEPENDENT_VOTES} or more Yes or No votes`,
-  explainer: RATIONALE_GROUP,
+  explainer: 'DReps',
   'treasury-guardian': `DReps with ${MIN_WITHDRAWAL_VOTES} or more withdrawal votes`,
   rethinker: `DReps with ${MIN_CHANGES} or more vote changes`,
-  deliberator: RATIONALE_GROUP,
+  // Rationale texts are only fetched for DReps above the rationale gate.
+  deliberator: `DReps with ${MIN_RATIONALES} or more rationales on DRepTalk`,
 };
 
 type Copy = { name: string; line: string; why: (shareBelow: number | null, group: string) => string };
