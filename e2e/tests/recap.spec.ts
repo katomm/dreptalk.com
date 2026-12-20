@@ -19,6 +19,8 @@ test('the recap opens on the intro and the arrow keys reach the summary', async 
   await page.goto(FULL);
   await expect(page.getByRole('heading', { name: "E2E Test DRep's 2026 in Cardano governance" })).toBeVisible();
   await expect(page).toHaveTitle(/E2E Test DRep's 2026 in Cardano governance/);
+  // The payload was stored under an older name, the page shows the live one.
+  await expect(page.getByText('E2E Stored Name')).toHaveCount(0);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /\/og\/recap\/2026\/e2e-test-drep\.png\?v=/);
   await toSummary(page, 9);
@@ -88,6 +90,25 @@ test('on a phone the badge chips stop at eight plus a "+N more" chip inside the 
   const stage = await page.locator('.recap-stage').boundingBox();
   const last = await chips.last().boundingBox();
   expect(stage && last && last.y + last.height <= stage.y + stage.height && last.x + last.width <= stage.x + stage.width).toBe(true);
+});
+
+test('on a phone the rationale and type lines stay inside the story', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 600 });
+  await page.goto(FULL);
+  await waitForHydration(page);
+  const stage = await page.locator('.recap-stage').boundingBox();
+  const inside = async (text: string) => {
+    const box = await card(page).getByText(text).boundingBox();
+    return !!(stage && box && box.y + box.height <= stage.y + stage.height && box.x + box.width <= stage.x + stage.width);
+  };
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.recap-card[data-card="rationale"]')).toBeVisible();
+  await page.waitForTimeout(1_500);
+  expect(await inside('of DReps with 10 or more votes in 2026.')).toBe(true);
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.recap-card[data-card="type"]')).toBeVisible();
+  await page.waitForTimeout(1_500);
+  expect(await inside('Added a rationale more often than')).toBe(true);
 });
 
 test('with reduced motion the story does not advance on its own', async ({ page }) => {
