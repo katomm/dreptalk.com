@@ -25,11 +25,14 @@ describe('reportRecapDelegation', () => {
   });
 
   it('keeps the report for a retry on a network error or a server error', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
     stubFetch(async () => {
       throw new TypeError('offline');
     });
     await reportRecapDelegation(TX, DREP);
-    expect(JSON.parse(localStorage.getItem(PENDING_KEY) ?? 'null')).toEqual({ txHash: TX, drepId: DREP });
+    vi.restoreAllMocks();
+    // The original submit time is kept for the retry.
+    expect(JSON.parse(localStorage.getItem(PENDING_KEY) ?? 'null')).toEqual({ txHash: TX, drepId: DREP, submittedAt: 1_800_000_000_000 });
 
     localStorage.clear();
     stubFetch(async () => new Response('', { status: 503 }));
@@ -53,6 +56,16 @@ describe('retryPendingRecapDelegation', () => {
     expect(localStorage.getItem(PENDING_KEY)).toBeNull();
     await retryPendingRecapDelegation();
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends the original submit time on the retry', async () => {
+    localStorage.setItem(PENDING_KEY, JSON.stringify({ txHash: TX, drepId: DREP, submittedAt: 1_800_000_000_000 }));
+    const fetchMock = stubFetch(async () => new Response('{"ok":true}', { status: 200 }));
+    await retryPendingRecapDelegation();
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/recap/delegation',
+      expect.objectContaining({ body: JSON.stringify({ txHash: TX, drepId: DREP, submittedAt: 1_800_000_000_000 }) }),
+    );
   });
 
   it('ignores a malformed entry without posting', async () => {

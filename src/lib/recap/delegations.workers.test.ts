@@ -4,7 +4,7 @@
 import { beforeEach, describe, it, expect } from 'vitest';
 import { env } from 'cloudflare:test';
 import type { TxInfoCertsRow } from '../koios/client.js';
-import { confirmRecapDelegations, recordRecapDelegation } from './delegations.js';
+import { confirmRecapDelegations, isRecapDelegationTarget, recordRecapDelegation, reportedSubmitTime } from './delegations.js';
 import { RECAP_YEAR } from './year.js';
 import { POST } from '../../pages/api/recap/delegation.js';
 import { drepPhases } from '../sync/phases/dreps.js';
@@ -120,6 +120,21 @@ describe('confirmRecapDelegations', () => {
     expect(await confirmRecapDelegations(env.DB, koios, NOW + 2 * HOUR_MS)).toEqual({ confirmed: 5, rejected: 0, expired: 0 });
   });
 
+  it('rotates rows Koios does not know yet, so they cannot block a real report', async () => {
+    // 100 forged hashes, all older than the one real report.
+    for (let i = 0; i < 100; i++) {
+      await recordRecapDelegation(env.DB, { txHash: hash(2000 + i), drepId: DREP, network: 'mainnet', now: NOW - HOUR_MS + i });
+    }
+    await recordRecapDelegation(env.DB, { txHash: hash(3000), drepId: DREP, network: 'mainnet', now: NOW });
+    const koios = fakeKoios([certRow(hash(3000), DREP, NOW)]);
+    expect(await confirmRecapDelegations(env.DB, koios, NOW + 60_000)).toEqual({ confirmed: 0, rejected: 0, expired: 0 });
+    expect(koios.calls[0]).not.toContain(hash(3000));
+    expect((await env.DB.prepare('SELECT last_checked_at FROM recap_delegations WHERE tx_hash = ?').bind(hash(2000)).first<{ last_checked_at: number }>())?.last_checked_at).toBe(NOW + 60_000);
+    // The unchecked real report goes first on the next run.
+    expect(await confirmRecapDelegations(env.DB, koios, NOW + 120_000)).toEqual({ confirmed: 1, rejected: 0, expired: 0 });
+    expect(koios.calls[1][0]).toBe(hash(3000));
+  });
+
   it('runs as the last DRep phase, right after drep-recap', () => {
     const names = drepPhases.map((d) => d.name);
     expect(names.at(-1)).toBe('recap-delegation-confirm');
@@ -128,11 +143,11 @@ describe('confirmRecapDelegations', () => {
 });
 
 describe('POST /api/recap/delegation', () => {
-  async function seedRecapDrep(drepId: string, status = 'registered') {
+  async function seedRecapDrep(drepId: string, status = 'registered', doNotList = 0) {
     await env.DB.batch([
       env.DB.prepare(
-        `INSERT INTO dreps (drep_id, status, active, name, last_synced_at, created_at) VALUES (?, ?, 1, 'Recap DRep', 0, 0)`,
-      ).bind(drepId, status),
+        `INSERT INTO dreps (drep_id, status, active, name, do_not_list, last_synced_at, created_at) VALUES (?, ?, 1, 'Recap DRep', ?, 0, 0)`,
+      ).bind(drepId, status, doNotList),
       env.DB.prepare('INSERT INTO drep_recap (year, drep_id, payload) VALUES (?, ?, ?)').bind(RECAP_YEAR, drepId, '{}'),
     ]);
   }
@@ -172,6 +187,42 @@ describe('POST /api/recap/delegation', () => {
   it('rejects a DRep with a recap row that is no longer registered', async () => {
     await seedRecapDrep(DREP, 'retired');
     expect((await post({ txHash: hash(9), drepId: DREP }, '10.0.0.4')).status).toBe(400);
+  });
+
+  it('rejects a DRep with a recap row that is flagged do not list', async () => {
+    await seedRecapDrep(DREP, 'registered', 1);
+    expect((await post({ txHash: hash(11), drepId: DREP }, '10.0.0.6')).status).toBe(400);
+    expect(await row(hash(11))).toBeNull();
+  });
+
+  it('never treats a special DRep as a target, recap row or not', async () => {
+    await env.DB.prepare('DELETE FROM dreps WHERE drep_id = ?').bind('drep_always_abstain').run();
+    await seedRecapDrep('drep_always_abstain');
+    expect(await isRecapDelegationTarget(env.DB, 'drep_always_abstain')).toBe(false);
+    await env.DB.prepare('DELETE FROM dreps WHERE drep_id = ?').bind('drep_always_abstain').run();
+  });
+
+  it('keeps the original submit time of a retry from the last 48 hours, else uses now', async () => {
+    await seedRecapDrep(DREP);
+    const before = Date.now();
+    const original = before - 5 * HOUR_MS;
+    expect((await post({ txHash: hash(12), drepId: DREP, submittedAt: original }, '10.0.0.7')).status).toBe(200);
+    expect((await row(hash(12)))?.submitted_at).toBe(original);
+    expect((await post({ txHash: hash(13), drepId: DREP, submittedAt: before + HOUR_MS }, '10.0.0.7')).status).toBe(200);
+    expect((await row(hash(13)))?.submitted_at).toBeGreaterThanOrEqual(before);
+    expect((await row(hash(13)))?.submitted_at).toBeLessThan(before + HOUR_MS);
+    expect((await post({ txHash: hash(14), drepId: DREP, submittedAt: before - 49 * HOUR_MS }, '10.0.0.7')).status).toBe(200);
+    expect((await row(hash(14)))?.submitted_at).toBeGreaterThanOrEqual(before);
+  });
+
+  it('reportedSubmitTime accepts only a finite time inside the last 48 hours', () => {
+    expect(reportedSubmitTime(NOW - HOUR_MS, NOW)).toBe(NOW - HOUR_MS);
+    expect(reportedSubmitTime(NOW - 48 * HOUR_MS, NOW)).toBe(NOW - 48 * HOUR_MS);
+    expect(reportedSubmitTime(NOW - 48 * HOUR_MS - 1, NOW)).toBe(NOW);
+    expect(reportedSubmitTime(NOW + 1, NOW)).toBe(NOW);
+    expect(reportedSubmitTime('1', NOW)).toBe(NOW);
+    expect(reportedSubmitTime(Number.NaN, NOW)).toBe(NOW);
+    expect(reportedSubmitTime(undefined, NOW)).toBe(NOW);
   });
 
   it('records a valid report once and answers ok on a repeat', async () => {

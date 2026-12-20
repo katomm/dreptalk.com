@@ -1,13 +1,17 @@
 // Client side of the recap delegation count. The recap page reports a
 // submitted delegation once. When that fails for a reason other than a
 // rejected request, the report is kept in localStorage and retried once on the
-// next page load. The endpoint is idempotent, so a retry is always safe.
+// next page load, with the original submit time, so the server checks the
+// chain against the time of the delegation, not of the retry. The endpoint is
+// idempotent, so a retry is always safe.
 
 export const PENDING_KEY = 'recap-delegation-pending';
 
 interface PendingReport {
   txHash: string;
   drepId: string;
+  /** Unix ms of the original submit. Sent on the retry only. */
+  submittedAt?: number;
 }
 
 /** 'kept' when a retry could still succeed, 'done' otherwise. */
@@ -34,8 +38,9 @@ function store(report: PendingReport | null): void {
 }
 
 export async function reportRecapDelegation(txHash: string, drepId: string): Promise<void> {
-  const report = { txHash, drepId };
-  if ((await post(report)) === 'kept') store(report);
+  // Taken before the post, a slow failing request must not move it.
+  const submittedAt = Date.now();
+  if ((await post({ txHash, drepId })) === 'kept') store({ txHash, drepId, submittedAt });
 }
 
 export async function retryPendingRecapDelegation(): Promise<void> {
@@ -56,5 +61,9 @@ export async function retryPendingRecapDelegation(): Promise<void> {
   }
   const p = parsed as Partial<PendingReport> | null;
   if (!p || typeof p.txHash !== 'string' || typeof p.drepId !== 'string') return;
-  await post({ txHash: p.txHash, drepId: p.drepId });
+  await post({
+    txHash: p.txHash,
+    drepId: p.drepId,
+    ...(typeof p.submittedAt === 'number' ? { submittedAt: p.submittedAt } : {}),
+  });
 }

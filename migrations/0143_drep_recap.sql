@@ -19,8 +19,10 @@ CREATE TABLE IF NOT EXISTS recap_delegations (
   year INTEGER NOT NULL,
   network TEXT NOT NULL,
   submitted_at INTEGER NOT NULL,
-  confirmed_at INTEGER
+  confirmed_at INTEGER,
+  -- Last confirmation attempt, so rows Koios does not know yet rotate to the back.
+  last_checked_at INTEGER
 );
 
 CREATE INDEX IF NOT EXISTS idx_recap_delegations_pending
-  ON recap_delegations (confirmed_at, submitted_at);
+  ON recap_delegations (confirmed_at, last_checked_at, submitted_at);

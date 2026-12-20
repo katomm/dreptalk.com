@@ -4,7 +4,7 @@
 // (confirmRecapDelegations). Idempotent, a repeated hash is a no-op.
 import type { APIRoute } from 'astro';
 import { currentNetwork, jsonResponse, runtimeEnv } from '@/lib/api/response';
-import { isRecapDelegationTarget, recordRecapDelegation } from '@/lib/recap/delegations';
+import { isRecapDelegationTarget, recordRecapDelegation, reportedSubmitTime } from '@/lib/recap/delegations';
 import { checkRate } from '@/lib/rate';
 import { clientIpFrom } from '@/lib/http/clientIp';
 import { isSameOriginRequest } from '@/lib/http/origin';
@@ -35,7 +35,11 @@ export const POST: APIRoute = async ({ request, locals }) => {
     });
     if (!allowed) return jsonResponse({ ok: false, error: 'rate_limited' }, 429);
 
-    const body = (await request.json().catch(() => null)) as { txHash?: unknown; drepId?: unknown } | null;
+    const body = (await request.json().catch(() => null)) as {
+      txHash?: unknown;
+      drepId?: unknown;
+      submittedAt?: unknown;
+    } | null;
     const txHash = body?.txHash;
     const drepId = body?.drepId;
     if (typeof txHash !== 'string' || !TX_HASH.test(txHash)) return jsonResponse({ ok: false, error: 'bad_request' }, 400);
@@ -43,7 +47,9 @@ export const POST: APIRoute = async ({ request, locals }) => {
       return jsonResponse({ ok: false, error: 'bad_request' }, 400);
     }
 
-    await recordRecapDelegation(db, { txHash, drepId, network: currentNetwork().network, now });
+    // A retry sends the original submit time, so the chain window still fits.
+    const submitted = reportedSubmitTime(body?.submittedAt, now);
+    await recordRecapDelegation(db, { txHash, drepId, network: currentNetwork().network, now: submitted });
     return jsonResponse({ ok: true });
   } catch {
     return jsonResponse({ ok: false, error: 'service unavailable' }, 503);

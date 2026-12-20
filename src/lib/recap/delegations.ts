@@ -5,14 +5,29 @@
 
 import type { TxInfoCertsRow } from '../koios/client.js';
 import { normalizeTarget } from '../delegation/provenance.js';
+import { recapPageAllowed } from './gate.js';
 import { RECAP_YEAR } from './year.js';
 
-/** Pending rows looked up per run, oldest first. */
+/** Pending rows looked up per run, never checked first, then the longest unchecked. */
 export const CONFIRM_BATCH = 100;
 /** A tx counts only when its block time lies this close to the report. */
 export const CONFIRM_WINDOW_MS = 2 * 3_600_000;
 /** Pending rows older than this are dropped unconfirmed. */
 export const PENDING_EXPIRY_MS = 48 * 3_600_000;
+
+/**
+ * The submit time to record: the client's original submit time on a retry
+ * when it is a finite time within the last 48 hours and not in the future,
+ * otherwise now.
+ */
+export function reportedSubmitTime(submittedAt: unknown, now: number): number {
+  return typeof submittedAt === 'number' &&
+    Number.isFinite(submittedAt) &&
+    submittedAt <= now &&
+    submittedAt >= now - PENDING_EXPIRY_MS
+    ? submittedAt
+    : now;
+}
 
 export async function recordRecapDelegation(
   db: D1Database,
@@ -29,17 +44,17 @@ export async function recordRecapDelegation(
   return (res.meta.changes ?? 0) > 0 ? 'recorded' : 'duplicate';
 }
 
-/** True when the id is a registered DRep that has a recap for RECAP_YEAR. */
+/** True when the id has a recap page: the live dreps row passes recapPageAllowed and a recap row exists for RECAP_YEAR. */
 export async function isRecapDelegationTarget(db: D1Database, drepId: string): Promise<boolean> {
-  const hit = await db
+  const row = await db
     .prepare(
-      `SELECT 1 AS ok FROM dreps d
+      `SELECT d.drep_id, d.status, d.do_not_list FROM dreps d
        JOIN drep_recap r ON r.drep_id = d.drep_id AND r.year = ?
-       WHERE d.drep_id = ? AND d.status = 'registered'`,
+       WHERE d.drep_id = ?`,
     )
     .bind(RECAP_YEAR, drepId)
-    .first<{ ok: number }>();
-  return hit !== null;
+    .first<{ drep_id: string; status: string; do_not_list: number }>();
+  return recapPageAllowed(row ? { drepId: row.drep_id, status: row.status, doNotList: row.do_not_list === 1 } : null);
 }
 
 interface VoteDelegationInfo {
@@ -62,7 +77,8 @@ function verdict(tx: TxInfoCertsRow | undefined, drepId: string, submittedAt: nu
  * Confirms pending reports against the chain. A tx Koios returns with a block
  * time gets a final verdict: confirmed, or deleted right away when the chain
  * rules it out (no matching cert, or outside the window), so forged reports
- * cannot hold the queue. Rows still without a verdict expire after 48 hours.
+ * cannot hold the queue. Rows still without a verdict are stamped with the
+ * check time and move behind the unchecked ones, and expire after 48 hours.
  */
 export async function confirmRecapDelegations(
   db: D1Database,
@@ -79,7 +95,7 @@ export async function confirmRecapDelegations(
     .prepare(
       `SELECT tx_hash, drep_id, submitted_at FROM recap_delegations
        WHERE confirmed_at IS NULL
-       ORDER BY submitted_at, tx_hash
+       ORDER BY last_checked_at ASC NULLS FIRST, submitted_at, tx_hash
        LIMIT ?`,
     )
     .bind(CONFIRM_BATCH)
@@ -102,6 +118,9 @@ export async function confirmRecapDelegations(
     } else if (v === 'rejected') {
       rejected++;
       stmts.push(db.prepare('DELETE FROM recap_delegations WHERE tx_hash = ? AND confirmed_at IS NULL').bind(r.tx_hash));
+    } else {
+      // Still unknown: stamped, so the next run checks the rows behind it first.
+      stmts.push(db.prepare('UPDATE recap_delegations SET last_checked_at = ? WHERE tx_hash = ?').bind(now, r.tx_hash));
     }
   }
   if (stmts.length > 0) await db.batch(stmts);
