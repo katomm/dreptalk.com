@@ -97,10 +97,7 @@ export function clip(text: string, max: number): string {
   return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,.:]+$/, '')}…`;
 }
 
-/** First character of a name for the avatar fallback, safe for emoji and CJK. */
-export function initial(name: string): string {
-  return Array.from(name.trim())[0]?.toUpperCase() ?? '';
-}
+export { initial } from '@/lib/recap/initial.js';
 
 /** Polyline points for the growth line in a 300 by 140 box. A single point or a flat series draws a level line. */
 export function sparkPoints(series: number[]): string {

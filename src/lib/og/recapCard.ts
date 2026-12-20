@@ -3,7 +3,9 @@
 // archetype name, deliberately without numbers, so it fits every DRep. Same
 // satori rules as templates.ts: explicit display:flex, literal colours, images
 // as data URLs, inter-tag whitespace stripped.
+import { initial } from '../recap/initial.js';
 import type { RecapPayload } from '../recap/types.js';
+import { compact, esc } from './templates.js';
 import { OG_HEIGHT, OG_WIDTH } from './theme.js';
 import { ogCardVersion } from './version.js';
 
@@ -17,15 +19,6 @@ const AVATAR = 240;
 const RING = 8;
 
 export type RecapCardModel = { name: string; avatarDataUrl: string | null; archetypeName: string; year: number };
-
-// satori-html renders text verbatim, so only the tag opener is neutralized (see templates.ts).
-function esc(s: string): string {
-  return s.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
-function compact(html: string): string {
-  return html.replace(/>\s+</g, '><').trim();
-}
 
 // Long names get a smaller title so it stays within three lines.
 function titleSize(title: string): number {
@@ -41,7 +34,7 @@ function avatar(name: string, dataUrl: string | null): string {
   const inner = AVATAR - 2 * RING;
   const content = dataUrl
     ? `<div style="display:flex;width:${inner}px;height:${inner}px;border-radius:${inner / 2}px;background:${WHITE};"><img src="${dataUrl}" width="${inner}" height="${inner}" style="border-radius:${inner / 2}px;" /></div>`
-    : `<div style="display:flex;align-items:center;justify-content:center;width:${inner}px;height:${inner}px;color:${DARK};font-size:96px;font-weight:800;">${esc(Array.from(name.trim())[0]?.toUpperCase() ?? '')}</div>`;
+    : `<div style="display:flex;align-items:center;justify-content:center;width:${inner}px;height:${inner}px;color:${DARK};font-size:96px;font-weight:800;">${esc(initial(name))}</div>`;
   return `<div style="display:flex;align-items:center;justify-content:center;width:${AVATAR}px;height:${AVATAR}px;border-radius:${AVATAR / 2}px;background:${LIME};">${content}</div>`;
 }
 
