@@ -319,10 +319,13 @@ export function CommunityCard({ p }: { p: RecapPayload }) {
   const more = c.badges.length - MAX_BADGES;
   const chips = c.badges.length > 0 && (
     <Rise className="recap-badges">
-      {c.badges.slice(0, MAX_BADGES).map((b) => {
-        const label = badgeLabel(b.id, b.tier);
-        return <img key={b.id} src={badgeImagePath(b.id, b.tier)} alt={label} title={label} width={68} height={68} decoding="async" />;
-      })}
+      {c.badges.slice(0, MAX_BADGES).map((b) => (
+        // The artwork colour shows the tier, the tooltip spells it out.
+        <figure key={b.id} title={badgeLabel(b.id, b.tier)}>
+          <img src={badgeImagePath(b.id, b.tier)} alt="" width={68} height={68} decoding="async" />
+          <figcaption>{getBadge(b.id)?.name ?? b.id}</figcaption>
+        </figure>
+      ))}
       {more > 0 && <span className="recap-badges__more">+{more} more</span>}
     </Rise>
   );

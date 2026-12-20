@@ -100,7 +100,9 @@ describe('recap cards', () => {
     const imgs = [...container.querySelectorAll('.recap-badges img')];
     expect(imgs).toHaveLength(MAX_BADGES);
     expect(imgs[0]?.getAttribute('src')).toBe('/badges/active-voice-gold.svg');
-    expect(imgs[0]?.getAttribute('alt')).toBe('Active Voice (gold)');
+    const first = container.querySelector('.recap-badges figure');
+    expect(first?.getAttribute('title')).toBe('Active Voice (gold)');
+    expect(first?.querySelector('figcaption')?.textContent).toBe('Active Voice');
     expect(imgs[1]?.getAttribute('src')).toBe('/badges/badge-0.svg');
     expect(container.querySelector('.recap-badges__more')?.textContent).toBe('+3 more');
     // The big number is still every badge.
