@@ -32,6 +32,9 @@ export type RecapDrep = {
   registered: boolean;
 };
 
+/** A badge held, with its award tier (0 = untiered, 1 to 3 = bronze to gold). */
+export type RecapBadge = { id: string; tier: number };
+
 export type RecapInput = {
   dreps: RecapDrep[];
   votes: RecapVoteEvent[];
@@ -42,7 +45,8 @@ export type RecapInput = {
   power: { drepId: string; epoch: number; lovelace: bigint; delegators: number | null }[];
   rationaleWords: Map<string, { count: number; words: number }>;
   posts: Map<string, { posts: number; upvotes: number }>;
-  badges: Map<string, string[]>;
+  /** Badges held, best first: highest tier, then fewest holders. */
+  badges: Map<string, RecapBadge[]>;
   epochStartMs: (epoch: number) => number;
 };
 
@@ -85,7 +89,7 @@ export type RecapPayload = {
     endMonth: string;
     delegatorDelta: number | null;
   } | null;
-  community: { posts: number; upvotes: number; badges: string[] } | null;
+  community: { posts: number; upvotes: number; badges: RecapBadge[] } | null;
   archetype: ArchetypeResult;
   /**
    * Raw values, formatted at render time with the card formatters: a count,

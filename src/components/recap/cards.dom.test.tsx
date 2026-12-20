@@ -3,7 +3,7 @@ import { cleanup, render } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { RecapPayload } from '@/lib/recap/types.js';
-import { CommunityCard, GrowthCard, MAX_CHIPS, RationaleCard, SpeedCard, SummaryCard, TreasuryCard, TypeCard } from './cards.js';
+import { CommunityCard, GrowthCard, MAX_BADGES, RationaleCard, SpeedCard, SummaryCard, TreasuryCard, TypeCard } from './cards.js';
 import { NBSP } from './format.js';
 import { ReduceMotion } from './motionParts.js';
 
@@ -31,7 +31,7 @@ const BASE: RecapPayload = {
     endMonth: 'November',
     delegatorDelta: 3,
   },
-  community: { posts: 4, upvotes: 2, badges: ['first-vote'] },
+  community: { posts: 4, upvotes: 2, badges: [{ id: 'first-vote', tier: 0 }] },
   archetype: { id: 'builder', shareBelow: 60 },
   summary: [
     { key: 'votes', value: 20 },
@@ -87,16 +87,22 @@ describe('recap cards', () => {
     expect(text(<TreasuryCard p={BASE} />)).toContain('Yes on 1 of 2');
   });
 
-  it('the community card shows at most 8 badge chips plus a "+N more" chip', () => {
-    const badges = Array.from({ length: 11 }, (_, i) => `badge-${i}`);
+  it('the community card shows at most 8 badge artworks in their tier plus a "+N more" chip', () => {
+    const badges = [
+      { id: 'active-voice', tier: 3 },
+      ...Array.from({ length: 10 }, (_, i) => ({ id: `badge-${i}`, tier: 0 })),
+    ];
     const { container } = render(
       <ReduceMotion.Provider value={true}>
         <CommunityCard p={{ ...BASE, community: { posts: 0, upvotes: 0, badges } }} />
       </ReduceMotion.Provider>,
     );
-    const chips = [...container.querySelectorAll('.recap-chips span')].map((s) => s.textContent);
-    expect(chips).toHaveLength(MAX_CHIPS + 1);
-    expect(chips.at(-1)).toBe('+3 more');
+    const imgs = [...container.querySelectorAll('.recap-badges img')];
+    expect(imgs).toHaveLength(MAX_BADGES);
+    expect(imgs[0]?.getAttribute('src')).toBe('/badges/active-voice-gold.svg');
+    expect(imgs[0]?.getAttribute('alt')).toBe('Active Voice (gold)');
+    expect(imgs[1]?.getAttribute('src')).toBe('/badges/badge-0.svg');
+    expect(container.querySelector('.recap-badges__more')?.textContent).toBe('+3 more');
     // The big number is still every badge.
     expect(container.querySelector('.recap-big')?.textContent).toBe('11');
   });

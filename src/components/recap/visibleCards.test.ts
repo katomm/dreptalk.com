@@ -19,7 +19,7 @@ const full: RecapPayload = {
     endMonth: 'December',
     delegatorDelta: 3,
   },
-  community: { posts: 4, upvotes: 2, badges: ['first-vote'] },
+  community: { posts: 4, upvotes: 2, badges: [{ id: 'first-vote', tier: 0 }] },
   archetype: { id: 'builder', shareBelow: 60 },
   summary: [{ key: 'votes', value: 20 }],
   asOf: 0,

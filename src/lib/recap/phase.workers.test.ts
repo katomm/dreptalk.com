@@ -331,12 +331,16 @@ describe('loadRecapInput', () => {
     ]);
 
     const badge = env.DB.prepare(
-      `INSERT INTO badge_awards (subject_type, subject_id, badge_id, tier, awarded_at) VALUES (?, ?, ?, 0, ?)`,
+      `INSERT INTO badge_awards (subject_type, subject_id, badge_id, tier, awarded_at) VALUES (?, ?, ?, ?, ?)`,
     );
+    const holders = env.DB.prepare(`INSERT INTO badge_holder_counts (badge_id, n, updated_at) VALUES (?, ?, 0)`);
     await env.DB.batch([
-      badge.bind('drep', 'drep_x', 'first-vote', 1),
-      badge.bind('drep', 'drep_x', 'rationale', 2),
-      badge.bind('spo', 'drep_x', 'pool-thing', 3),
+      badge.bind('drep', 'drep_x', 'first-vote', 0, 1),
+      badge.bind('drep', 'drep_x', 'identified', 0, 2),
+      badge.bind('drep', 'drep_x', 'active-voice', 2, 3),
+      badge.bind('spo', 'drep_x', 'pool-thing', 3, 4),
+      holders.bind('first-vote', 300),
+      holders.bind('identified', 40),
     ]);
 
     const input = await loadRecapInput(env.DB, cfg, MID_YEAR);
@@ -356,7 +360,12 @@ describe('loadRecapInput', () => {
       { drepId: 'drep_x', epoch: end, lovelace: 250n, delegators: null },
     ]);
     expect(input.rationaleWords.get('drep_x')).toEqual({ count: 2, words: 5 });
-    expect(input.badges.get('drep_x')).toEqual(['first-vote', 'rationale']);
+    // Highest tier first, then the rarer badge.
+    expect(input.badges.get('drep_x')).toEqual([
+      { id: 'active-voice', tier: 2 },
+      { id: 'identified', tier: 0 },
+      { id: 'first-vote', tier: 0 },
+    ]);
     expect(input.dreps).toEqual([
       { drepId: 'drep_x', name: 'Name drep_x', slug: null, registeredEpoch: epochOf(YEAR_START_MS) - 50, listed: true, registered: true },
     ]);

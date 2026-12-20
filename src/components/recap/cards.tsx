@@ -3,7 +3,7 @@
 // rule, so a card is shown exactly when its payload section is not null.
 import { motion } from 'motion/react';
 import { type ReactNode, useContext } from 'react';
-import { getBadge } from '../../../config/badges.js';
+import { badgeImagePath, getBadge, TIER_SLUGS } from '../../../config/badges.js';
 import { ARCHETYPE_COPY, ARCHETYPE_GROUPS, COHORT_GROUP, PARTICIPATION_GROUP } from '@/lib/recap/archetype.js';
 import { formatAdaCompact } from '@/lib/format/ada.js';
 import { RECAP_YEAR } from '@/lib/recap/year.js';
@@ -302,20 +302,28 @@ export function GrowthCard({ p }: { p: RecapPayload }) {
   );
 }
 
-/** Badge chips shown at most, the rest collapse into "+N more". */
-export const MAX_CHIPS = 8;
+/** Badge artworks shown at most (two rows of four), the rest collapse into "+N more". */
+export const MAX_BADGES = 8;
+
+/** "Active Voice (gold)" for a tiered award, the plain name otherwise. */
+function badgeLabel(id: string, tier: number): string {
+  const name = getBadge(id)?.name ?? id;
+  const slug = TIER_SLUGS[tier];
+  return slug ? `${name} (${slug})` : name;
+}
 
 export function CommunityCard({ p }: { p: RecapPayload }) {
   const c = p.community;
   if (!c) return null;
-  const names = [...new Set(c.badges)].map((id) => getBadge(id)?.name ?? id);
-  const more = names.length - MAX_CHIPS;
-  const chips = names.length > 0 && (
-    <Rise className="recap-chips">
-      {names.slice(0, MAX_CHIPS).map((n) => (
-        <span key={n}>{n}</span>
-      ))}
-      {more > 0 && <span className="recap-chips__more">+{more} more</span>}
+  // The payload lists the best badges first (highest tier, then rarest).
+  const more = c.badges.length - MAX_BADGES;
+  const chips = c.badges.length > 0 && (
+    <Rise className="recap-badges">
+      {c.badges.slice(0, MAX_BADGES).map((b) => {
+        const label = badgeLabel(b.id, b.tier);
+        return <img key={b.id} src={badgeImagePath(b.id, b.tier)} alt={label} title={label} width={68} height={68} decoding="async" />;
+      })}
+      {more > 0 && <span className="recap-badges__more">+{more} more</span>}
     </Rise>
   );
   if (c.posts > 0) {
@@ -342,7 +350,7 @@ export function CommunityCard({ p }: { p: RecapPayload }) {
         <p>Badges on DRepTalk</p>
       </Rise>
       <Rise className="recap-big">
-        <CountUp to={names.length} />
+        <CountUp to={c.badges.length} />
       </Rise>
       {chips}
     </Stack>

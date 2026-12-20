@@ -6,7 +6,7 @@
 
 import { epochFromUnix, epochStartMs, type NetworkConfig } from '../config/network.js';
 import { treasuryEntries } from '../governance/onchain.js';
-import type { RecapAction, RecapDrep, RecapInput, RecapVote, RecapVoteEvent } from '../recap/types.js';
+import type { RecapAction, RecapBadge, RecapDrep, RecapInput, RecapVote, RecapVoteEvent } from '../recap/types.js';
 import { YEAR_END_MS, YEAR_START_MS } from '../recap/year.js';
 import { qualifyingActionSql } from './drepReportCard.js';
 import { confirmedVoteSql } from './drepVotes.js';
@@ -131,7 +131,12 @@ export async function loadRecapInput(db: D1Database, cfg: NetworkConfig, now: nu
             AND r.created_at >= ?1 AND r.created_at < ?2
           GROUP BY u.drep_id`),
     db.prepare(
-      `SELECT subject_id, badge_id FROM badge_awards WHERE subject_type = 'drep' ORDER BY subject_id, awarded_at, badge_id`,
+      // Best first: gold before silver before bronze, then the rarest badge.
+      `SELECT b.subject_id, b.badge_id, b.tier
+         FROM badge_awards b
+         LEFT JOIN badge_holder_counts h ON h.badge_id = b.badge_id
+        WHERE b.subject_type = 'drep'
+        ORDER BY b.subject_id, b.tier DESC, COALESCE(h.n, 0), b.badge_id`,
     ),
   ]);
 
@@ -219,10 +224,10 @@ export async function loadRecapInput(db: D1Database, cfg: NetworkConfig, now: nu
     postStats.set(r.drep_id, s);
   }
 
-  const badgeMap = new Map<string, string[]>();
-  for (const r of (badges.results ?? []) as { subject_id: string; badge_id: string }[]) {
+  const badgeMap = new Map<string, RecapBadge[]>();
+  for (const r of (badges.results ?? []) as { subject_id: string; badge_id: string; tier: number }[]) {
     const list = badgeMap.get(r.subject_id) ?? [];
-    list.push(r.badge_id);
+    list.push({ id: r.badge_id, tier: r.tier });
     badgeMap.set(r.subject_id, list);
   }
 

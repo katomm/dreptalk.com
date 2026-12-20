@@ -359,13 +359,23 @@
   overflow: visible;
 }
 
-.recap-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+.recap-badges {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 68px));
+  gap: 10px;
+  align-items: center;
 }
 
-.recap-chips span {
+.recap-badges img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 3px 6px #14101c40);
+}
+
+.recap-badges__more {
+  grid-column: 1 / -1;
+  justify-self: start;
   font-size: 13px;
   font-weight: 700;
   padding: 6px 10px;

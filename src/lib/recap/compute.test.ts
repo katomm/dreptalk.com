@@ -403,11 +403,11 @@ describe('computeRecaps', () => {
         ['b', { posts: 2, upvotes: 9 }],
         ['c', { posts: 3, upvotes: 7 }],
       ]),
-      badges: new Map([['b', ['first-post']]]),
+      badges: new Map([['b', [{ id: 'first-post', tier: 0 }]]]),
     });
     const { payloads } = computeRecaps(input, NOW);
     expect(payloads.get('a')?.community).toBeNull();
-    expect(payloads.get('b')?.community).toEqual({ posts: 0, upvotes: 0, badges: ['first-post'] });
+    expect(payloads.get('b')?.community).toEqual({ posts: 0, upvotes: 0, badges: [{ id: 'first-post', tier: 0 }] });
     expect(payloads.get('c')?.community).toEqual({ posts: 3, upvotes: 7, badges: [] });
     expect(payloads.get('b')?.summary.map((s) => s.key)).toEqual(['votes']);
     expect(payloads.get('c')?.summary.map((s) => s.key)).toEqual(['votes', 'posts']);
