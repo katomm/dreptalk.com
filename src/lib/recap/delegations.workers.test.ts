@@ -63,40 +63,43 @@ describe('confirmRecapDelegations', () => {
     await recordRecapDelegation(env.DB, { txHash: hash(2), drepId: DREP, network: 'mainnet', now: NOW });
     const koios = fakeKoios([certRow(hash(2), DREP, NOW + 5 * 60_000)]);
     const r = await confirmRecapDelegations(env.DB, koios, NOW + HOUR_MS);
-    expect(r).toEqual({ confirmed: 1, expired: 0 });
+    expect(r).toEqual({ confirmed: 1, rejected: 0, expired: 0 });
     expect((await row(hash(2)))?.confirmed_at).toBe(NOW + HOUR_MS);
     // A confirmed row is never looked up again.
     await confirmRecapDelegations(env.DB, koios, NOW + 2 * HOUR_MS);
     expect(koios.calls).toHaveLength(1);
   });
 
-  it('a tx whose cert targets another DRep stays unconfirmed and expires after 48 hours', async () => {
+  it('a tx whose cert targets another DRep is dropped once Koios returns it', async () => {
     await recordRecapDelegation(env.DB, { txHash: hash(3), drepId: DREP, network: 'mainnet', now: NOW });
     const koios = fakeKoios([certRow(hash(3), OTHER, NOW + 60_000)]);
-    expect(await confirmRecapDelegations(env.DB, koios, NOW + 6 * HOUR_MS)).toEqual({ confirmed: 0, expired: 0 });
-    expect((await row(hash(3)))?.confirmed_at).toBeNull();
-    expect(await confirmRecapDelegations(env.DB, koios, NOW + 47 * HOUR_MS)).toEqual({ confirmed: 0, expired: 0 });
-    expect(await confirmRecapDelegations(env.DB, koios, NOW + 49 * HOUR_MS)).toEqual({ confirmed: 0, expired: 1 });
+    expect(await confirmRecapDelegations(env.DB, koios, NOW + HOUR_MS)).toEqual({ confirmed: 0, rejected: 1, expired: 0 });
     expect(await row(hash(3))).toBeNull();
   });
 
-  it('a matching tx from long before submitted_at is not confirmed', async () => {
+  it('a matching tx from long before submitted_at is not confirmed and is dropped', async () => {
     await recordRecapDelegation(env.DB, { txHash: hash(4), drepId: DREP, network: 'mainnet', now: NOW });
     const koios = fakeKoios([certRow(hash(4), DREP, NOW - 30 * 24 * HOUR_MS)]);
-    expect(await confirmRecapDelegations(env.DB, koios, NOW + HOUR_MS)).toEqual({ confirmed: 0, expired: 0 });
-    expect((await row(hash(4)))?.confirmed_at).toBeNull();
+    expect(await confirmRecapDelegations(env.DB, koios, NOW + HOUR_MS)).toEqual({ confirmed: 0, rejected: 1, expired: 0 });
+    expect(await row(hash(4))).toBeNull();
   });
 
-  it('keeps a tx pending while Koios has no timestamp or no row for it', async () => {
+  it('keeps a tx pending while Koios has no timestamp or no row, and expires it after 48 hours', async () => {
     await recordRecapDelegation(env.DB, { txHash: hash(5), drepId: DREP, network: 'mainnet', now: NOW });
     await recordRecapDelegation(env.DB, { txHash: hash(6), drepId: DREP, network: 'mainnet', now: NOW });
     const koios = fakeKoios([certRow(hash(5), DREP, null)]);
-    expect(await confirmRecapDelegations(env.DB, koios, NOW + HOUR_MS)).toEqual({ confirmed: 0, expired: 0 });
+    expect(await confirmRecapDelegations(env.DB, koios, NOW + HOUR_MS)).toEqual({ confirmed: 0, rejected: 0, expired: 0 });
+    expect(await row(hash(5))).toMatchObject({ confirmed_at: null });
+    expect(await row(hash(6))).toMatchObject({ confirmed_at: null });
+    expect(await confirmRecapDelegations(env.DB, koios, NOW + 47 * HOUR_MS)).toEqual({ confirmed: 0, rejected: 0, expired: 0 });
+    expect(await confirmRecapDelegations(env.DB, koios, NOW + 49 * HOUR_MS)).toEqual({ confirmed: 0, rejected: 0, expired: 2 });
+    expect(await row(hash(5))).toBeNull();
+    expect(await row(hash(6))).toBeNull();
   });
 
   it('skips Koios when nothing is pending', async () => {
     const koios = fakeKoios([]);
-    expect(await confirmRecapDelegations(env.DB, koios, NOW)).toEqual({ confirmed: 0, expired: 0 });
+    expect(await confirmRecapDelegations(env.DB, koios, NOW)).toEqual({ confirmed: 0, rejected: 0, expired: 0 });
     expect(koios.calls).toHaveLength(0);
   });
 
@@ -109,12 +112,12 @@ describe('confirmRecapDelegations', () => {
       rows.push(certRow(hash(1000 + i), DREP, submitted));
     }
     const koios = fakeKoios(rows);
-    expect(await confirmRecapDelegations(env.DB, koios, NOW + HOUR_MS)).toEqual({ confirmed: 100, expired: 0 });
+    expect(await confirmRecapDelegations(env.DB, koios, NOW + HOUR_MS)).toEqual({ confirmed: 100, rejected: 0, expired: 0 });
     expect(koios.calls[0]).toHaveLength(100);
     // The five newest stay pending for the next run.
     const pending = await env.DB.prepare('SELECT tx_hash FROM recap_delegations WHERE confirmed_at IS NULL ORDER BY tx_hash').all<{ tx_hash: string }>();
     expect(pending.results.map((r) => r.tx_hash)).toEqual([0, 1, 2, 3, 4].map((i) => hash(1000 + i)));
-    expect(await confirmRecapDelegations(env.DB, koios, NOW + 2 * HOUR_MS)).toEqual({ confirmed: 5, expired: 0 });
+    expect(await confirmRecapDelegations(env.DB, koios, NOW + 2 * HOUR_MS)).toEqual({ confirmed: 5, rejected: 0, expired: 0 });
   });
 
   it('runs as the last DRep phase, right after drep-recap', () => {

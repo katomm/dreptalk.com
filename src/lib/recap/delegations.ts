@@ -46,20 +46,29 @@ interface VoteDelegationInfo {
   drep_id?: unknown;
 }
 
-function certifiesDelegation(tx: TxInfoCertsRow, drepId: string, submittedAt: number): boolean {
-  // No block time yet means no verdict yet, the row stays pending.
-  if (tx.tx_timestamp == null) return false;
-  if (Math.abs(tx.tx_timestamp * 1000 - submittedAt) > CONFIRM_WINDOW_MS) return false;
-  return (tx.certificates ?? []).some(
+type Verdict = 'confirmed' | 'rejected' | 'pending';
+
+function verdict(tx: TxInfoCertsRow | undefined, drepId: string, submittedAt: number): Verdict {
+  // Not on chain yet, or no block time yet: no verdict, the row stays pending.
+  if (tx === undefined || tx.tx_timestamp == null) return 'pending';
+  if (Math.abs(tx.tx_timestamp * 1000 - submittedAt) > CONFIRM_WINDOW_MS) return 'rejected';
+  const matches = (tx.certificates ?? []).some(
     (c) => c.type === 'vote_delegation' && normalizeTarget((c.info as VoteDelegationInfo | null)?.drep_id) === drepId,
   );
+  return matches ? 'confirmed' : 'rejected';
 }
 
+/**
+ * Confirms pending reports against the chain. A tx Koios returns with a block
+ * time gets a final verdict: confirmed, or deleted right away when the chain
+ * rules it out (no matching cert, or outside the window), so forged reports
+ * cannot hold the queue. Rows still without a verdict expire after 48 hours.
+ */
 export async function confirmRecapDelegations(
   db: D1Database,
   koios: { txInfoCertsBatch(h: string[]): Promise<TxInfoCertsRow[]> },
   now: number,
-): Promise<{ confirmed: number; expired: number }> {
+): Promise<{ confirmed: number; rejected: number; expired: number }> {
   const expiredRes = await db
     .prepare('DELETE FROM recap_delegations WHERE confirmed_at IS NULL AND submitted_at < ?')
     .bind(now - PENDING_EXPIRY_MS)
@@ -75,21 +84,26 @@ export async function confirmRecapDelegations(
     )
     .bind(CONFIRM_BATCH)
     .all<{ tx_hash: string; drep_id: string; submitted_at: number }>();
-  if (pending.results.length === 0) return { confirmed: 0, expired };
+  if (pending.results.length === 0) return { confirmed: 0, rejected: 0, expired };
 
   const txs = await koios.txInfoCertsBatch(pending.results.map((r) => r.tx_hash));
   const byHash = new Map(txs.map((t) => [t.tx_hash, t]));
-  const hits = pending.results.filter((r) => {
-    const tx = byHash.get(r.tx_hash);
-    return tx !== undefined && certifiesDelegation(tx, r.drep_id, r.submitted_at);
-  });
-  if (hits.length > 0) {
+  const stmts: D1PreparedStatement[] = [];
+  let confirmed = 0;
+  let rejected = 0;
+  for (const r of pending.results) {
+    const v = verdict(byHash.get(r.tx_hash), r.drep_id, r.submitted_at);
     // One statement per row keeps every statement far below D1's bound-param cap.
-    await db.batch(
-      hits.map((r) =>
+    if (v === 'confirmed') {
+      confirmed++;
+      stmts.push(
         db.prepare('UPDATE recap_delegations SET confirmed_at = ? WHERE tx_hash = ? AND confirmed_at IS NULL').bind(now, r.tx_hash),
-      ),
-    );
+      );
+    } else if (v === 'rejected') {
+      rejected++;
+      stmts.push(db.prepare('DELETE FROM recap_delegations WHERE tx_hash = ? AND confirmed_at IS NULL').bind(r.tx_hash));
+    }
   }
-  return { confirmed: hits.length, expired };
+  if (stmts.length > 0) await db.batch(stmts);
+  return { confirmed, rejected, expired };
 }

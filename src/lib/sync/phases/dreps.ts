@@ -403,11 +403,14 @@ export const drepPhases: readonly SyncPhaseDef<DrepSyncContext>[] = [
   {
     // Delegations reported from a recap page, confirmed against their chain
     // certificate. At most one Koios batch per run, none while nothing is
-    // pending. Unconfirmed reports expire after 48 hours.
+    // pending. Reports the chain rules out are dropped at once, reports
+    // without a verdict expire after 48 hours.
     name: 'recap-delegation-confirm',
     run: async (ctx) => {
       const r = await confirmRecapDelegations(ctx.db, ctx.koios, ctx.now);
-      if (r.confirmed || r.expired) console.log(`[recap-delegation-confirm] confirmed=${r.confirmed} expired=${r.expired}`);
+      if (r.confirmed || r.rejected || r.expired) {
+        console.log(`[recap-delegation-confirm] confirmed=${r.confirmed} rejected=${r.rejected} expired=${r.expired}`);
+      }
       return { items: r.confirmed };
     },
   },
