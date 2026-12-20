@@ -5,7 +5,7 @@
 // the batch is guarded on the year not being finalized, so a run that started
 // before another run froze the year changes nothing.
 
-import type { RecapPayload } from '../recap/types.js';
+import type { ArchetypeId, RecapPayload } from '../recap/types.js';
 import { chunked, D1_MAX_BINDS } from './sql.js';
 
 // Each row binds 3 values (year, drep_id, payload), plus one bind per INSERT
@@ -76,4 +76,16 @@ export async function getRecapMeta(
     .bind(year)
     .first<{ computed_at: number; finalized_at: number | null }>();
   return row ? { computedAt: row.computed_at, finalizedAt: row.finalized_at } : null;
+}
+
+/**
+ * The archetype of one DRep's recap, without parsing the whole payload: the
+ * profile and My DRep teasers only need to know a recap exists and its type.
+ */
+export async function getRecapArchetype(db: D1Database, year: number, drepId: string): Promise<ArchetypeId | null> {
+  const row = await db
+    .prepare("SELECT json_extract(payload, '$.archetype.id') AS id FROM drep_recap WHERE year = ? AND drep_id = ?")
+    .bind(year, drepId)
+    .first<{ id: string | null }>();
+  return (row?.id as ArchetypeId | null | undefined) ?? null;
 }
