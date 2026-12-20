@@ -1,0 +1,416 @@
+---
+export const prerender = false;
+// Overview of the 2026 recaps: how the governance types split across all
+// DReps, and a list to find a DRep's recap by name. The entry point the home
+// card and the campaign posts link to.
+import Avatar from '@/components/Avatar.astro';
+import Layout from '@/layouts/Layout.astro';
+import { getRecapMeta, listRecapOverview } from '@/lib/db/recap.js';
+import { requestDb } from '@/lib/db/requestDb.js';
+import { cacheControlForSynced } from '@/lib/forum/view.js';
+import { AVATAR_SIZE } from '@/lib/forum/avatarSizes.js';
+import { avatarUrl } from '@/lib/identity/avatarUrl';
+import { ARCHETYPE_COPY, ARCHETYPE_IDS } from '@/lib/recap/archetype.js';
+import { recapPath } from '@/lib/recap/gate.js';
+import { initial } from '@/lib/recap/initial.js';
+import { MIN_YEAR_VOTES } from '@/lib/recap/thresholds.js';
+import { RECAP_YEAR } from '@/lib/recap/year.js';
+
+const AS_OF = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+const db = requestDb();
+const [rows, meta] = db ? await Promise.all([listRecapOverview(db, RECAP_YEAR), getRecapMeta(db, RECAP_YEAR)]) : [[], null];
+
+const counts = new Map<string, number>();
+for (const r of rows) counts.set(r.archetype, (counts.get(r.archetype) ?? 0) + 1);
+// Most common type first, the fixed archetype order breaks ties.
+const types = ARCHETYPE_IDS.filter((id) => counts.has(id))
+  .map((id) => ({ id, count: counts.get(id) ?? 0, ...ARCHETYPE_COPY[id] }))
+  .sort((a, b) => b.count - a.count);
+const maxCount = types[0]?.count ?? 1;
+// The largest DReps show up front, the rest after "Show all" or a search.
+// Only those get the full identicon avatar (about 3.5 KB of SVG each), the rest
+// a lazy image or their initial, so a few hundred rows stay light.
+const FIRST_SHOWN = 24;
+
+// Until the snapshot is final the numbers can still move.
+const asOf = meta && !meta.finalizedAt ? AS_OF.format(meta.computedAt) : null;
+
+const title = `DRep recaps ${RECAP_YEAR}`;
+const description = `Every Cardano DRep's ${RECAP_YEAR} in governance: votes, rationales and their governance type. Find your DRep's recap.`;
+
+Astro.response.headers.set('Cache-Control', cacheControlForSynced(Astro.locals.user));
+---
+
+<Layout title={title} description={description}>
+  <div class="rov">
+    <header class="rov__head">
+      <p class="rov__eyebrow">{RECAP_YEAR} in Cardano governance</p>
+      <h1>DRep recaps {RECAP_YEAR}</h1>
+      <p class="rov__lead">
+        Every DRep with {MIN_YEAR_VOTES} or more votes this year has a recap of it: votes, rationales, speed, treasury and the governance type that fits them best.
+      </p>
+      {asOf && <p class="rov__asof">Numbers as of {asOf}. They are final from early January.</p>}
+    </header>
+
+    {
+      rows.length === 0 ? (
+        <p class="rov__empty">The {RECAP_YEAR} recaps are being computed. Check back in a few hours.</p>
+      ) : (
+        <>
+          <section class="rov__types" aria-labelledby="rov-types-heading">
+            <h2 id="rov-types-heading">Governance types</h2>
+            <p class="rov__sub">{rows.length} DReps with a recap. Pick a type to see who got it.</p>
+            <ul class="rov__bars">
+              {types.map((t) => (
+                <li>
+                  <button type="button" class="rov__bar" data-type={t.id} data-name={t.name} aria-pressed="false">
+                    <span class="rov__bar-head">
+                      <span class="rov__bar-name">{t.name}</span>
+                      <span class="rov__bar-count">{t.count}</span>
+                    </span>
+                    <span class="rov__bar-track" aria-hidden="true">
+                      <span class="rov__bar-fill" style={`--w:${(t.count / maxCount) * 100}%`} />
+                    </span>
+                    <span class="rov__bar-line">{t.line}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section class="rov__find" aria-labelledby="rov-find-heading">
+            <h2 id="rov-find-heading">Find a DRep's recap</h2>
+            <label class="rov__search">
+              <span class="sr-only">Search DReps by name</span>
+              <input type="search" placeholder="Search by DRep name" autocomplete="off" spellcheck="false" data-recap-search />
+            </label>
+            <p class="rov__status" role="status" data-recap-status></p>
+            <ul class="rov__list" data-recap-list data-collapsed={rows.length > FIRST_SHOWN ? '' : undefined}>
+              {rows.map((r, i) => (
+                <li data-name={r.name.toLowerCase()} data-id={r.drepId} data-type={r.archetype}>
+                  <a class="rov__item" href={recapPath(r)}>
+                    {i < FIRST_SHOWN ? (
+                      <Avatar seed={r.hex ?? r.drepId} imageHash={r.imageContentHash} size={AVATAR_SIZE.rowLead} />
+                    ) : (
+                      <span class="rov__face" aria-hidden="true">
+                        {r.imageContentHash ? (
+                          <img src={avatarUrl(r.imageContentHash, AVATAR_SIZE.rowLead)} alt="" loading="lazy" decoding="async" width={AVATAR_SIZE.rowLead} height={AVATAR_SIZE.rowLead} />
+                        ) : (
+                          initial(r.name)
+                        )}
+                      </span>
+                    )}
+                    <span class="rov__item-text">
+                      <span class="rov__item-name">{r.name}</span>
+                      <span class="rov__item-type">{ARCHETYPE_COPY[r.archetype].name}</span>
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+            {rows.length > FIRST_SHOWN && (
+              <button type="button" class="rov__more" data-recap-more>
+                Show all {rows.length} DReps
+              </button>
+            )}
+          </section>
+        </>
+      )
+    }
+  </div>
+</Layout>
+
+<script>
+  // Filters the list by name (or DRep ID) and by the picked governance type.
+  const input = document.querySelector<HTMLInputElement>('[data-recap-search]');
+  const list = document.querySelector<HTMLElement>('[data-recap-list]');
+  const status = document.querySelector<HTMLElement>('[data-recap-status]');
+  const bars = [...document.querySelectorAll<HTMLButtonElement>('.rov__bar')];
+  const more = document.querySelector<HTMLButtonElement>('[data-recap-more]');
+  let type: string | null = null;
+
+  // A search or a type shows every match, so the list stops being collapsed for good.
+  function expand() {
+    list?.removeAttribute('data-collapsed');
+    if (more) more.hidden = true;
+  }
+
+  function describe(shown: number): string {
+    if (shown === 0) return 'No DRep matches.';
+    const picked = bars.find((b) => b.dataset.type === type)?.dataset.name;
+    return `${shown} ${shown === 1 ? 'DRep' : 'DReps'}${picked ? ` with the type ${picked}` : ''}.`;
+  }
+
+  function apply() {
+    if (!list) return;
+    const q = (input?.value ?? '').trim().toLowerCase();
+    if (q || type) expand();
+    let shown = 0;
+    for (const li of list.querySelectorAll<HTMLElement>('li')) {
+      const match =
+        (!q || (li.dataset.name ?? '').includes(q) || (li.dataset.id ?? '').startsWith(q)) &&
+        (!type || li.dataset.type === type);
+      li.hidden = !match;
+      if (match) shown++;
+    }
+    if (status) status.textContent = q || type ? describe(shown) : '';
+  }
+
+  input?.addEventListener('input', apply);
+  more?.addEventListener('click', expand);
+  for (const bar of bars) {
+    bar.addEventListener('click', () => {
+      type = type === bar.dataset.type ? null : (bar.dataset.type ?? null);
+      for (const b of bars) b.setAttribute('aria-pressed', String(b.dataset.type === type));
+      apply();
+      if (type) document.getElementById('rov-find-heading')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+</script>
+
+<style>
+  .rov {
+    display: flex;
+    flex-direction: column;
+    gap: 2.5rem;
+    padding: 2rem 0 3rem;
+  }
+
+  .rov h1 {
+    margin: 0 0 0.75rem;
+  }
+
+  .rov h2 {
+    margin: 0 0 0.25rem;
+    font-size: 1.25rem;
+  }
+
+  .rov__eyebrow {
+    margin: 0 0 0.375rem;
+    color: var(--accent);
+    font-weight: 700;
+    font-size: 0.875rem;
+  }
+
+  .rov__lead {
+    max-width: 40rem;
+    margin: 0;
+    color: var(--muted);
+    font-size: 1.0625rem;
+    line-height: 1.55;
+  }
+
+  .rov__asof,
+  .rov__sub,
+  .rov__status {
+    margin: 0.5rem 0 0;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
+  .rov__status:empty {
+    display: none;
+  }
+
+  .rov__empty {
+    padding: 1.5rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  .rov__bars {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+    gap: 0.75rem;
+    margin: 1rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .rov__bar {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: 100%;
+    height: 100%;
+    padding: 0.875rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg);
+    color: var(--fg);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .rov__bar:hover {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  }
+
+  .rov__bar[aria-pressed='true'] {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+
+  .rov__bar-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .rov__bar-name {
+    font-weight: 700;
+  }
+
+  .rov__bar-count {
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    color: var(--accent);
+  }
+
+  .rov__bar-track {
+    display: block;
+    height: 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+    overflow: hidden;
+  }
+
+  .rov__bar-fill {
+    display: block;
+    width: var(--w);
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #6d28d9, #a78bfa);
+  }
+
+  .rov__bar-line {
+    color: var(--muted);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+  }
+
+  .rov__search input {
+    width: 100%;
+    max-width: 28rem;
+    margin-top: 0.75rem;
+    padding: 0.625rem 0.875rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    color: var(--fg);
+    font: inherit;
+  }
+
+  .rov__search input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  .rov__list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    gap: 0.5rem;
+    margin: 1rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .rov__more {
+    margin-top: 1rem;
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--bg);
+    color: var(--fg);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .rov__more:hover {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  }
+
+  /* 25 is FIRST_SHOWN + 1. */
+  .rov__list[data-collapsed] > li:nth-child(n + 25) {
+    display: none;
+  }
+
+  .rov__face {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--avatar-ground);
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  .rov__face img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* Nine types stacked would push the search far down on a phone. */
+  @media (max-width: 600px) {
+    .rov__bars {
+      grid-template-columns: 1fr;
+      gap: 0.5rem;
+    }
+
+    .rov__bar {
+      gap: 0.375rem;
+      padding: 0.625rem 0.875rem;
+    }
+
+    .rov__bar-line {
+      display: none;
+    }
+  }
+
+  .rov__item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--fg);
+    text-decoration: none;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .rov__item:hover,
+  .rov__item:focus-visible {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+    background: var(--surface);
+  }
+
+  .rov__item-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .rov__item-name {
+    overflow: hidden;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .rov__item-type {
+    color: var(--muted);
+    font-size: 0.8125rem;
+  }
+</style>

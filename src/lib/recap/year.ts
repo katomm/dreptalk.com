@@ -6,3 +6,10 @@ export const YEAR_END_MS = Date.UTC(2027, 0, 1);
 export const FINALIZE_AT_MS = Date.UTC(2027, 0, 3);
 // Launch instant of the recap (09:00 Berlin): no recap_ready notification is written before it.
 export const RECAP_NOTIFY_FROM_MS = Date.UTC(2026, 11, 23, 8);
+// The home page card points to the recap overview until this instant.
+export const RECAP_HOME_UNTIL_MS = Date.UTC(2027, 0, 18);
+
+/** The home card shows from the launch instant (the notification start) until RECAP_HOME_UNTIL_MS. */
+export function recapHomeCardVisible(now: number): boolean {
+  return now >= RECAP_NOTIFY_FROM_MS && now < RECAP_HOME_UNTIL_MS;
+}

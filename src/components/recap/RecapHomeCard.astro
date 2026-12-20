@@ -1,0 +1,111 @@
+---
+// Home page card for the yearly recaps, shown in the weeks around the turn of
+// the year: a few faces of DReps with a recap and the way to the overview.
+import Avatar from '@/components/Avatar.astro';
+import type { RecapFace } from '@/lib/db/recap.js';
+import { AVATAR_SIZE } from '@/lib/forum/avatarSizes.js';
+import { RECAP_OVERVIEW_PATH } from '@/lib/recap/gate.js';
+import { RECAP_YEAR } from '@/lib/recap/year.js';
+
+interface Props {
+  count: number;
+  faces: RecapFace[];
+}
+
+const { count, faces } = Astro.props;
+---
+
+<a class="recap-home" href={RECAP_OVERVIEW_PATH}>
+  <span class="recap-home__faces" aria-hidden="true">
+    {faces.map((f) => <Avatar seed={f.hex ?? f.drepId} imageHash={f.imageContentHash} size={AVATAR_SIZE.rowLead} ring />)}
+  </span>
+  <span class="recap-home__text">
+    <strong>The DRep recaps {RECAP_YEAR} are here</strong>
+    <span class="recap-home__line">See what {count} DReps did this year: votes, rationales and the governance type that fits each of them.</span>
+  </span>
+  <span class="recap-home__cta">Find your DRep's recap</span>
+</a>
+
+<style>
+  .recap-home {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    margin: 0 0 2.5rem;
+    padding: 1.125rem 1.5rem;
+    border-radius: var(--radius);
+    background: linear-gradient(120deg, #6d28d9, #7c3aed 60%, #a78bfa);
+    color: #fff;
+    text-decoration: none;
+    box-shadow: 0 8px 24px #6d28d933;
+  }
+
+  .recap-home:hover .recap-home__cta,
+  .recap-home:focus-visible .recap-home__cta {
+    background: #fff;
+  }
+
+  .recap-home:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .recap-home__faces {
+    display: flex;
+    flex: none;
+  }
+
+  .recap-home__faces > :global(*) + :global(*) {
+    margin-left: -12px;
+  }
+
+  .recap-home__text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+    line-height: 1.4;
+  }
+
+  .recap-home__text strong {
+    font-family: var(--font-display);
+    font-size: 1.125rem;
+  }
+
+  .recap-home__line {
+    opacity: 0.9;
+    font-size: 0.9375rem;
+  }
+
+  .recap-home__cta {
+    flex: none;
+    margin-left: auto;
+    padding: 0.5625rem 1rem;
+    border-radius: 999px;
+    background: #ffffffe6;
+    color: #14101c;
+    font-weight: 700;
+    font-size: 0.9375rem;
+    white-space: nowrap;
+    transition: background-color 0.15s ease;
+  }
+
+  @media (max-width: 720px) {
+    .recap-home {
+      flex-wrap: wrap;
+      padding: 1rem 1.125rem;
+    }
+
+    .recap-home__text {
+      flex: 1 1 100%;
+      order: 2;
+    }
+
+    .recap-home__cta {
+      order: 3;
+      width: 100%;
+      margin-left: 0;
+      text-align: center;
+    }
+  }
+</style>
