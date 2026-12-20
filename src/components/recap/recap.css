@@ -22,7 +22,9 @@
   width: min(420px, 100%);
   aspect-ratio: 9 / 16;
   max-height: 82dvh;
-  min-height: 560px;
+  min-height: min(560px, 82dvh);
+  /* Short phones get a smaller stage, the queries at the end shrink the type to fit. */
+  container-type: size;
   border-radius: 22px;
   overflow: hidden;
   background: #14101c;
@@ -505,4 +507,95 @@
   font-weight: 700;
   white-space: nowrap;
   pointer-events: none;
+}
+
+/* Stays in the page while empty, so the status region is never re-created. */
+.recap-toast:empty {
+  padding: 0;
+  opacity: 0;
+}
+
+.recap-stage:focus {
+  outline: none;
+}
+
+.recap-stage:focus-visible {
+  outline: 3px solid #c4b5fd;
+  outline-offset: 3px;
+}
+
+@container (max-height: 540px) {
+  .recap-card {
+    padding: 52px 22px 18px;
+  }
+  .recap-stack {
+    gap: 10px;
+  }
+  .recap-big {
+    font-size: clamp(52px, 17vw, 80px);
+  }
+  .recap-mid {
+    font-size: clamp(28px, 8.5vw, 38px);
+  }
+  .recap-title--type {
+    font-size: 36px;
+  }
+  .recap-stack > * > p {
+    font-size: 15px;
+  }
+  .recap-avatar--lg {
+    width: 88px;
+    height: 88px;
+  }
+  .recap-shape {
+    width: 112px;
+    height: 112px;
+  }
+  .recap-stats {
+    gap: 8px;
+  }
+  .recap-stats > div {
+    padding: 8px 10px;
+  }
+  .recap-stats b {
+    font-size: 20px;
+  }
+  .recap-btn {
+    min-height: 40px;
+  }
+  .recap-delegate > .btn {
+    min-height: 44px;
+  }
+  .recap-rows {
+    gap: 6px;
+  }
+}
+
+@container (max-height: 460px) {
+  .recap-card {
+    padding: 46px 20px 14px;
+  }
+  .recap-stack {
+    gap: 8px;
+  }
+  .recap-big {
+    font-size: 52px;
+  }
+  .recap-mid {
+    font-size: 28px;
+  }
+  .recap-stack > * > p {
+    font-size: 14px;
+  }
+  .recap-shape {
+    width: 90px;
+    height: 90px;
+  }
+  .recap-spark {
+    max-height: 100px;
+  }
+  .recap-row__title {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
 }

@@ -7,7 +7,7 @@ import { getBadge } from '../../../config/badges.js';
 import { ARCHETYPE_COPY } from '@/lib/recap/archetype.js';
 import { RECAP_YEAR } from '@/lib/recap/year.js';
 import type { RecapPayload } from '@/lib/recap/types.js';
-import { adaShort, clip, duration, durationText, lovelaceToAda, sparkPoints } from './format.js';
+import { adaShort, clip, duration, durationText, keepUnits, lovelaceToAda, NBSP, pct, sparkPoints } from './format.js';
 import { Avatar, Blob, CountUp, Grow, ReduceMotion, Rise, Stack } from './motionParts.js';
 import { ARCHETYPE_SHAPES } from './shapes.js';
 
@@ -134,10 +134,11 @@ export function ParticipationCard({ p }: { p: RecapPayload }) {
           <p>A larger share than</p>
         </Rise>
         <Rise className="recap-big">
-          <CountUp to={part.shareBelow} /> %
+          <CountUp to={part.shareBelow} />
+          {NBSP}%
         </Rise>
         <Rise>
-          <p>of DReps with 10 or more votes in {RECAP_YEAR}.</p>
+          <p>of DReps with 10 or more votes and 5 or more decided actions in {RECAP_YEAR}.</p>
         </Rise>
       </Stack>
     </>
@@ -151,7 +152,7 @@ export function RationaleCard({ p }: { p: RecapPayload }) {
     r.pct === 100
       ? 'Not a single vote without a reason.'
       : r.shareBelow !== null
-        ? `More often than ${r.shareBelow} % of DReps.`
+        ? `More often than ${pct(r.shareBelow)} of DReps.`
         : null;
   return (
     <Stack>
@@ -159,7 +160,8 @@ export function RationaleCard({ p }: { p: RecapPayload }) {
         <p>Rationale published with</p>
       </Rise>
       <Rise className="recap-big">
-        <CountUp to={r.pct} /> %
+        <CountUp to={r.pct} />
+        {NBSP}%
       </Rise>
       <Rise>
         <p>of {p.votes.total} votes.</p>
@@ -181,7 +183,10 @@ export function SpeedCard({ p }: { p: RecapPayload }) {
       </Rise>
       <Rise className="recap-big">
         <CountUp to={own.value} decimals={own.decimals} />
-        <span className="recap-unit"> {own.unit}</span>
+        <span className="recap-unit">
+          {NBSP}
+          {own.unit}
+        </span>
       </Rise>
       <Rise className="recap-cmp">
         <div>
@@ -240,7 +245,7 @@ export function GrowthCard({ p }: { p: RecapPayload }) {
   const to = lovelaceToAda(g.toLovelace);
   const since = g.sinceMonth ?? 'January';
   const headline =
-    g.growthPct === null ? `+${adaShort(to - from)}` : g.growthPct >= 100 ? `${(to / from).toFixed(1)}x` : `+${g.growthPct} %`;
+    g.growthPct === null ? `+${adaShort(to - from)}` : g.growthPct >= 100 ? `${(to / from).toFixed(1)}x` : `+${pct(g.growthPct)}`;
   const delta = g.delegatorDelta;
   const delegators =
     delta === null || delta === 0
@@ -346,7 +351,7 @@ export function TypeCard({ p }: { p: RecapPayload }) {
         <p>{copy.line}</p>
       </Rise>
       <Rise>
-        <p className="recap-small">{copy.why(p.archetype.shareBelow, p.archetype.group)}</p>
+        <p className="recap-small">{keepUnits(copy.why(p.archetype.shareBelow, p.archetype.group))}</p>
       </Rise>
     </Stack>
   );
@@ -370,7 +375,7 @@ export function SummaryCard({ p, avatarUrl, cta }: { p: RecapPayload; avatarUrl:
         <Rise className={`recap-stats recap-stats--${p.summary.length}`}>
           {p.summary.map((s) => (
             <div key={s.key}>
-              <b>{s.value}</b>
+              <b>{keepUnits(s.value)}</b>
               <span>{s.label}</span>
             </div>
           ))}

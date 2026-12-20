@@ -1,5 +1,17 @@
 // Number and text formatting for the recap cards. Pure, no React.
 
+/** Joins a number to its unit, so a line never breaks between "69" and "%". */
+export const NBSP = '\u00a0';
+
+export function pct(n: number): string {
+  return `${n}${NBSP}%`;
+}
+
+/** Replaces the space between a number and its unit in copy built elsewhere (stored summary, archetype lines). */
+export function keepUnits(text: string): string {
+  return text.replace(/(\d[\d.,]*[kKMB]?) (%|ada\b|days?\b|hours?\b|minutes?\b|h\b|min\b)/g, `$1${NBSP}$2`);
+}
+
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 
 /** Whole ada from a lovelace decimal string. */
@@ -9,7 +21,7 @@ export function lovelaceToAda(lovelace: string): number {
 
 /** "120M ada", "500 ada". */
 export function adaShort(ada: number): string {
-  return `${compact.format(ada)} ada`;
+  return `${compact.format(ada)}${NBSP}ada`;
 }
 
 /** A duration in the unit that reads best: minutes below an hour, hours below two days, else days. */
@@ -27,7 +39,7 @@ export function duration(hours: number): { value: number; decimals: number; unit
 
 export function durationText(hours: number): string {
   const d = duration(hours);
-  return `${d.value.toFixed(d.decimals)} ${d.unit}`;
+  return `${d.value.toFixed(d.decimals)}${NBSP}${d.unit}`;
 }
 
 /** Shortens a title to `max` characters at a word boundary where possible. */

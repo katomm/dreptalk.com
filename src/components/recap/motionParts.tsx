@@ -2,7 +2,7 @@
 // growing bars and background blobs. Each one renders its final state when the
 // story runs with reduced motion.
 import { animate, motion, type Variants } from 'motion/react';
-import { createContext, type CSSProperties, type ReactNode, useContext, useEffect, useRef } from 'react';
+import { createContext, type CSSProperties, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { initial } from './format.js';
 
 /** Set by the story: with reduced motion every card renders its final state. */
@@ -93,9 +93,11 @@ export function Blob({ style, delay = 0 }: { style: CSSProperties; delay?: numbe
   );
 }
 
+/** The DRep's picture, or the initial when there is none or it fails to load. */
 export function Avatar({ name, url, size }: { name: string; url: string | null; size: 'lg' | 'sm' }) {
-  return url ? (
-    <img className={`recap-avatar recap-avatar--${size}`} src={url} alt="" />
+  const [failed, setFailed] = useState(false);
+  return url && !failed ? (
+    <img className={`recap-avatar recap-avatar--${size}`} src={url} alt="" onError={() => setFailed(true)} />
   ) : (
     <div className={`recap-avatar recap-avatar--${size} recap-avatar--initial`} aria-hidden="true">
       {initial(name)}

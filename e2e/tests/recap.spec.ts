@@ -42,6 +42,39 @@ test('the story moves on by itself and on a tap of the right side', async ({ pag
   await expect(page.locator('.recap-card[data-card="votes"]')).toBeVisible();
 });
 
+test('space pauses the story and resumes it', async ({ page }) => {
+  await page.goto(FULL);
+  await waitForHydration(page);
+  await expect(page.locator('.recap-card[data-card="intro"]')).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(page.locator('.recap-stage [aria-live="polite"]')).toHaveText('Card 1 of 10, paused');
+  await page.waitForTimeout(8_000);
+  await expect(page.locator('.recap-card[data-card="intro"]')).toBeVisible();
+  await page.keyboard.press('k');
+  await expect(page.locator('.recap-card[data-card="votes"]')).toBeVisible({ timeout: 9_000 });
+  await expect(page.locator('.recap-stage [aria-live="polite"]')).toHaveText('Card 2 of 10');
+});
+
+test('the keyboard reaches the summary through the next zone, focus stays in the story', async ({ page }) => {
+  await page.goto(FULL);
+  await waitForHydration(page);
+  await page.getByRole('button', { name: 'Next card' }).focus();
+  for (let i = 0; i < 9; i++) await page.keyboard.press('Enter');
+  await expect(page.locator('.recap-card[data-card="summary"]')).toBeVisible();
+  await expect(page.locator('.recap-stage')).toBeFocused();
+});
+
+test('on a short phone the summary buttons stay inside the story', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 600 });
+  await page.goto(FULL);
+  await waitForHydration(page);
+  await toSummary(page, 9);
+  await page.waitForTimeout(1_500);
+  const stage = await page.locator('.recap-stage').boundingBox();
+  const download = await card(page).getByRole('link', { name: 'Download image' }).boundingBox();
+  expect(stage && download && download.y + download.height <= stage.y + stage.height).toBe(true);
+});
+
 test('with reduced motion the story does not advance on its own', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(FULL);

@@ -37,6 +37,11 @@ const CARD_SECONDS = 6.5;
 /** A press longer than this pauses only, its release does not also move on. */
 const HOLD_MS = 250;
 
+/** Keys typed into a field belong to the field, not to the story. */
+function isEditable(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && (target.isContentEditable || target.matches('input, textarea, select'));
+}
+
 interface Props {
   payload: RecapPayload;
   avatarUrl: string | null;
@@ -57,6 +62,10 @@ export default function RecapStory({ payload, avatarUrl, target, network, viewer
   const [idx, setIdx] = useState(0);
   const [dir, setDir] = useState(1);
   const [toast, setToast] = useState<{ text: string; n: number } | null>(null);
+  const [paused, setPaused] = useState(false);
+  const stage = useRef<HTMLElement>(null);
+  // Space or K pauses until pressed again, across cards.
+  const keyPaused = useRef(false);
   const fills = useRef<(HTMLElement | null)[]>([]);
   const clock = useRef<AnimationPlaybackControls | null>(null);
   const held = useRef(false);
@@ -103,7 +112,7 @@ export default function RecapStory({ payload, avatarUrl, target, network, viewer
         if (live) go(idx + 1);
       },
     });
-    if (held.current) controls.pause();
+    if (held.current || keyPaused.current) controls.pause();
     clock.current = controls;
     return () => {
       live = false;
@@ -114,11 +123,19 @@ export default function RecapStory({ payload, avatarUrl, target, network, viewer
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || isEditable(e.target)) return;
       // An open delegate dialog owns the keyboard, the story must not move under it.
       if (document.querySelector('.drep-dialog')) return;
       if (e.key === 'ArrowRight') go(at.current + 1);
       else if (e.key === 'ArrowLeft') go(at.current - 1);
+      else if (e.key === 'k' || e.key === 'K' || (e.key === ' ' && !(e.target instanceof HTMLElement && e.target.closest('button, a')))) {
+        // Space on a focused button or link keeps its own meaning.
+        e.preventDefault();
+        keyPaused.current = !keyPaused.current;
+        setPaused(keyPaused.current);
+        if (keyPaused.current) clock.current?.pause();
+        else if (!held.current) clock.current?.play();
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -138,13 +155,22 @@ export default function RecapStory({ payload, avatarUrl, target, network, viewer
   const release = () => {
     if (!held.current) return;
     held.current = false;
-    clock.current?.play();
+    if (!keyPaused.current) clock.current?.play();
   };
   const tap = (to: number) => {
+    // The zone unmounts on the first and last card. Its focus goes to the stage, not to the page body.
+    const hadFocus = document.activeElement instanceof HTMLElement && document.activeElement.classList.contains('recap-tap');
     // A long press already paused and resumed, it is not also a tap.
     const long = pressedAt.current > 0 && Date.now() - pressedAt.current > HOLD_MS;
     pressedAt.current = 0;
-    if (!long) go(to);
+    if (long) return;
+    go(to);
+    if (hadFocus) {
+      requestAnimationFrame(() => {
+        const active = document.activeElement;
+        if (!active || active === document.body) stage.current?.focus();
+      });
+    }
   };
 
   const id = cards[idx];
@@ -219,10 +245,20 @@ export default function RecapStory({ payload, avatarUrl, target, network, viewer
 
   return (
     <section
+      ref={stage}
       className="recap-stage"
       style={{ '--recap-chrome': colors.ink } as CSSProperties}
       aria-label={`${payload.name}'s ${RECAP_YEAR} recap`}
+      tabIndex={-1}
+      data-paused={paused || undefined}
     >
+      <p className="sr-only" aria-live="polite">
+        {reduce === null ? '' : `Card ${idx + 1} of ${cards.length}${paused ? ', paused' : ''}`}
+      </p>
+      {/* One persistent status element, so a screen reader hears each change. */}
+      <div className="recap-toast" role="status">
+        {toast?.text ?? ''}
+      </div>
       {reduce !== null && (
         <ReduceMotion.Provider value={reduce}>
           <div className="recap-bars" aria-hidden="true">
@@ -281,11 +317,6 @@ export default function RecapStory({ payload, avatarUrl, target, network, viewer
                 {section}
               </motion.div>
             </AnimatePresence>
-          )}
-          {toast && (
-            <div key={toast.n} className="recap-toast" role="status">
-              {toast.text}
-            </div>
           )}
         </ReduceMotion.Provider>
       )}
