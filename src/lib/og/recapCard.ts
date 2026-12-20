@@ -62,7 +62,8 @@ export function recapCardHtml(m: RecapCardModel): string {
 }
 
 /** Cache-busting token for the share image URL. Leaves asOf out on purpose: the
-    image only changes when what it shows changes, not on every recap run. */
-export function recapCardVersion(payload: RecapPayload, imageContentHash: string | null): string {
-  return ogCardVersion(['recap', payload.archetype.id, payload.name, imageContentHash]);
+    image only changes when what it shows changes, not on every recap run.
+    `name` is the displayed name, the live DRep name before the stored one. */
+export function recapCardVersion(payload: RecapPayload, name: string, imageContentHash: string | null): string {
+  return ogCardVersion(['recap', payload.archetype.id, name, imageContentHash]);
 }

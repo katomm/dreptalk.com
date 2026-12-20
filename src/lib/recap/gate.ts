@@ -6,6 +6,11 @@ import { SPECIAL_DREP_IDS } from '../dreps/special.js';
 
 const SPECIAL = new Set<string>(SPECIAL_DREP_IDS);
 
+/** The name a recap shows: the live DRep name, so a rename after the freeze still shows, else the stored one. */
+export function recapDisplayName(drep: Pick<Drep, 'name'>, recap: { name: string }): string {
+  return drep.name?.trim() || recap.name;
+}
+
 export function recapPageAllowed(drep: Pick<Drep, 'drepId' | 'status' | 'doNotList'> | null): boolean {
   return !!drep && drep.status === 'registered' && !SPECIAL.has(drep.drepId) && !drep.doNotList;
 }

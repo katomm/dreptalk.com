@@ -13,7 +13,7 @@ import { loadAvatar } from '@/lib/og/assets.js';
 import { recapCardHtml } from '@/lib/og/recapCard.js';
 import { renderOgCard } from '@/lib/og/render.js';
 import { ARCHETYPE_COPY } from '@/lib/recap/archetype.js';
-import { recapPageAllowed } from '@/lib/recap/gate.js';
+import { recapDisplayName, recapPageAllowed } from '@/lib/recap/gate.js';
 import { RECAP_YEAR } from '@/lib/recap/year.js';
 
 export const prerender = false;
@@ -45,7 +45,7 @@ export const GET: APIRoute = async ({ params, locals, request }) => {
         )
       : null;
     return recapCardHtml({
-      name: recap.name,
+      name: recapDisplayName(drep, recap),
       avatarDataUrl,
       archetypeName: ARCHETYPE_COPY[recap.archetype.id].name,
       year: RECAP_YEAR,

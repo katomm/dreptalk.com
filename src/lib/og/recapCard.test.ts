@@ -14,7 +14,7 @@ const PAYLOAD: RecapPayload = {
   treasury: null,
   growth: null,
   community: null,
-  archetype: { id: 'builder', shareBelow: 80, group: 'all DReps' },
+  archetype: { id: 'builder', shareBelow: 80 },
   summary: [],
   asOf: 1_700_000_000_000,
 };
@@ -46,13 +46,20 @@ describe('recap share card', () => {
   });
 
   it('version changes when the archetype or the avatar hash changes', () => {
-    const v = recapCardVersion(PAYLOAD, null);
-    expect(recapCardVersion({ ...PAYLOAD, archetype: { ...PAYLOAD.archetype, id: 'explainer' } }, null)).not.toBe(v);
-    expect(recapCardVersion(PAYLOAD, 'abc123')).not.toBe(v);
-    expect(recapCardVersion({ ...PAYLOAD, name: 'Other' }, null)).not.toBe(v);
+    const v = recapCardVersion(PAYLOAD, 'Lisa Cardano', null);
+    expect(recapCardVersion({ ...PAYLOAD, archetype: { ...PAYLOAD.archetype, id: 'explainer' } }, 'Lisa Cardano', null)).not.toBe(v);
+    expect(recapCardVersion(PAYLOAD, 'Lisa Cardano', 'abc123')).not.toBe(v);
+  });
+
+  it('version follows the displayed name, not the stored one', () => {
+    const v = recapCardVersion(PAYLOAD, 'Lisa Cardano', null);
+    expect(recapCardVersion(PAYLOAD, 'Lisa Renamed', null)).not.toBe(v);
+    expect(recapCardVersion({ ...PAYLOAD, name: 'Stored Other' }, 'Lisa Cardano', null)).toBe(v);
   });
 
   it('version stays when only asOf changes', () => {
-    expect(recapCardVersion({ ...PAYLOAD, asOf: PAYLOAD.asOf + 86_400_000 }, 'h')).toBe(recapCardVersion(PAYLOAD, 'h'));
+    expect(recapCardVersion({ ...PAYLOAD, asOf: PAYLOAD.asOf + 86_400_000 }, 'Lisa Cardano', 'h')).toBe(
+      recapCardVersion(PAYLOAD, 'Lisa Cardano', 'h'),
+    );
   });
 });

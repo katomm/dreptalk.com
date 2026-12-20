@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { recapPageAllowed } from './gate.js';
+import { recapDisplayName, recapPageAllowed } from './gate.js';
 
 const D = { drepId: 'drep1abc', status: 'registered', doNotList: false };
+
+describe('recapDisplayName', () => {
+  it('prefers the live DRep name and falls back to the stored one', () => {
+    expect(recapDisplayName({ name: 'Renamed' }, { name: 'Old' })).toBe('Renamed');
+    expect(recapDisplayName({ name: null }, { name: 'Old' })).toBe('Old');
+    expect(recapDisplayName({ name: '  ' }, { name: 'Old' })).toBe('Old');
+  });
+});
 
 describe('recapPageAllowed', () => {
   it('allows a registered, listed, regular DRep', () => {
