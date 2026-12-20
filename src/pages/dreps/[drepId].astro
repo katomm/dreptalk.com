@@ -47,6 +47,10 @@ import Avatar from '@/components/Avatar.astro';
 import CopyButton from '@/components/CopyButton.astro';
 import ShareButton from '@/components/ShareButton.astro';
 import DelegateButton from '@/components/DelegateButton.tsx';
+import RecapTeaser from '@/components/recap/RecapTeaser.astro';
+import { getRecapArchetype } from '@/lib/db/recap.js';
+import { recapTeaser } from '@/lib/recap/gate.js';
+import { RECAP_YEAR } from '@/lib/recap/year.js';
 import { loadTrackingViewer } from '@/lib/delegation/viewer';
 import { defaultOptionByDrepId, defaultOptionHref } from '@/lib/dreps/defaultOptions.js';
 import {
@@ -111,7 +115,7 @@ const isOwner =
 const drepUserP = drep && db ? getUserByDrepId(db, drep.drepId) : Promise.resolve(null);
 // The group store is loaded only where groups exist, both group reads share the import.
 const groupStore = drep && db && drepGroupsAvailable(currentNetwork().network) ? import('@/lib/db/drepGroups.js') : null;
-const [trackingViewer, posts, activeStake, votingHistory, votesCast, voteBreakdown, rationaleStats, participation, earnedBadges, holderCounts, powerSeries, voteHistoryMap, reportCard, timingRows, drepLinkHandle, groups, groupActions] =
+const [trackingViewer, posts, activeStake, votingHistory, votesCast, voteBreakdown, rationaleStats, participation, earnedBadges, holderCounts, powerSeries, voteHistoryMap, reportCard, timingRows, drepLinkHandle, groups, groupActions, recapArchetype] =
   await Promise.all([
     // The dialog offers delegation tracking after a successful delegation,
     // which needs to know whether this account has a stake wallet linked.
@@ -151,7 +155,10 @@ const [trackingViewer, posts, activeStake, votingHistory, votesCast, voteBreakdo
             return [];
           })
       : Promise.resolve([]),
+    // The yearly recap teaser shows once the recap is computed, a failed read just hides it.
+    drep && db ? getRecapArchetype(db, RECAP_YEAR, drep.drepId).catch(() => null) : Promise.resolve(null),
   ]);
+const teaser = recapTeaser(drep, recapArchetype);
 // The DRep's short link, shown under its id. Absent until the drep.link seed ran.
 const drepLinkUrl = drepLinkHandle ? `${DREP_LINK_ORIGIN}/${drepLinkHandle}` : null;
 
@@ -461,6 +468,12 @@ const profileSummary = drep
                 <summary><span class="about__more-show">Read more</span><span class="about__more-hide">Show less</span></summary>
               </details>
             )}
+          </div>
+        )}
+        {teaser && (
+          <div class="about__block">
+            <h3 class="about__field">{RECAP_YEAR} recap</h3>
+            <RecapTeaser href={teaser.href} name={displayName} archetype={teaser.archetype} avatarSeed={drep.hex ?? drep.drepId} avatarHash={drep.imageContentHash} variant={isOwner ? 'own' : 'public'} />
           </div>
         )}
       </div>

@@ -106,6 +106,17 @@ export async function getReportCard(db: D1Database, drepId: string): Promise<Rep
 }
 
 /**
+ * SQL predicate for a qualifying decided action, for the given
+ * governance_actions alias: decided, concluded (so never dropped), with at
+ * least one live DRep vote. Shared by the report card and the yearly recap so
+ * both count the same actions.
+ */
+export function qualifyingActionSql(alias: string): string {
+  return `${alias}.decided_epoch IS NOT NULL AND ${concludedStatusSql(alias)}
+     AND EXISTS (SELECT 1 FROM drep_votes dv WHERE dv.ga_id = ${alias}.id AND dv.voter_role = 'DRep' AND ${liveVoteSql('dv')})`;
+}
+
+/**
  * Decided epochs of qualifying actions (decided_epoch not null, at least one
  * live DRep vote), one entry PER ACTION and ascending, so two actions decided
  * in the same epoch produce two entries. Mirrors getDrepParticipation's
@@ -118,8 +129,7 @@ export async function listQualifyingDecidedEpochs(db: D1Database): Promise<numbe
       .prepare(
         `SELECT g.decided_epoch AS decided_epoch
            FROM governance_actions g
-          WHERE g.decided_epoch IS NOT NULL AND ${concludedStatusSql('g')}
-            AND EXISTS (SELECT 1 FROM drep_votes dv WHERE dv.ga_id = g.id AND dv.voter_role = 'DRep' AND ${liveVoteSql('dv')})
+          WHERE ${qualifyingActionSql('g')}
           ORDER BY g.decided_epoch ASC`,
       )
       .all<{ decided_epoch: number }>()

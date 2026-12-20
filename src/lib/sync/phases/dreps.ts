@@ -38,6 +38,10 @@ import {
 } from '../../db/pools.js';
 
 import { syncConstitutions } from '../../constitution/sync.js';
+import { runRecapSyncPhase } from '../../recap/phase.js';
+import { notifyRecapsReady } from '../../recap/notify.js';
+import { confirmRecapDelegations } from '../../recap/delegations.js';
+import type { SyncPhaseOutcome } from '../../db/syncRuns.js';
 import type { CoreSyncContext } from './context.js';
 import type { SyncPhaseDef } from './registry.js';
 import { poolsPhase, mirrorPoolAvatars } from './shared.js';
@@ -77,6 +81,12 @@ export interface DrepSyncContext extends CoreSyncContext {
   /** Downscaler from the Images binding, undefined when the binding is absent. */
   downscale: ImageDownscaler | undefined;
   state: DrepSyncState;
+  /**
+   * Outcomes of this run's phases so far, filled by the run recorder as each
+   * phase finishes. The recap phase reads it to know whether the sources it
+   * builds on succeeded in this run.
+   */
+  outcomes: readonly SyncPhaseOutcome[];
 }
 
 // Per-run anchor-fetch budget for the DRep sync. The first sync from an empty
@@ -223,7 +233,8 @@ export const drepPhases: readonly SyncPhaseDef<DrepSyncContext>[] = [
           `[vote-history-sweep] pending=${sweep.pending} swept=${sweep.swept} inserted=${sweep.inserted} failed=${sweep.failed}`,
         );
       }
-      return { items: sweep.inserted };
+      // Failed actions count as failed items, so the recap does not freeze on an incomplete sweep.
+      return { items: sweep.inserted, failed: sweep.failed };
     },
   },
   {
@@ -376,6 +387,41 @@ export const drepPhases: readonly SyncPhaseDef<DrepSyncContext>[] = [
       const deleted = await pruneResolvedGroupActions(ctx.db, Date.now());
       if (deleted > 0) console.log(`[group-action-retention] deleted=${deleted}`);
       return { items: deleted };
+    },
+  },
+  {
+    // The yearly DRep recap, recomputed from persisted votes and history and
+    // swapped atomically. Last, so it runs after voting-power-history and
+    // vote-history-sweep of the same run. The snapshot freezes on the first
+    // run at or after FINALIZE_AT_MS whose recap sources are clean (see
+    // runRecapSyncPhase, with a backstop a week later). A finalized year
+    // costs one meta read per run. After it, every linked account of a DRep
+    // with a recap gets its one recap_ready notification (from the launch
+    // instant on). A notify failure only logs, the recap itself is written.
+    name: 'drep-recap',
+    run: async (ctx) => {
+      const r = await runRecapSyncPhase(ctx.db, ctx.cfg, ctx.now, ctx.outcomes);
+      try {
+        const { notified } = await notifyRecapsReady(ctx.db, ctx.now);
+        if (notified > 0) console.log(`[drep-recap] notified=${notified}`);
+      } catch (err) {
+        console.warn('[drep-recap] recap_ready notifications failed', err);
+      }
+      return { items: r.written };
+    },
+  },
+  {
+    // Delegations reported from a recap page, confirmed against their chain
+    // certificate. At most one Koios batch per run, none while nothing is
+    // pending. Reports the chain rules out are dropped at once, reports
+    // without a verdict expire after 48 hours.
+    name: 'recap-delegation-confirm',
+    run: async (ctx) => {
+      const r = await confirmRecapDelegations(ctx.db, ctx.koios, ctx.now);
+      if (r.confirmed || r.rejected || r.expired) {
+        console.log(`[recap-delegation-confirm] confirmed=${r.confirmed} rejected=${r.rejected} expired=${r.expired}`);
+      }
+      return { items: r.confirmed };
     },
   },
 ];

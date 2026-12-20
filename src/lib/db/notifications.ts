@@ -27,6 +27,9 @@ export interface NotificationInsert {
     // review_published rows are written by reviewAnnouncements.ts, one per
     // account, when a new Governance Review edition goes live.
     | 'review_published'
+    // recap_ready rows are written by recap/notify.ts, one per DRep-linked
+    // account once the year's recap exists, gated by the drep_stats pref.
+    | 'recap_ready'
     // delegation_digest rows are written by delegationDigest.ts, one per
     // follower and completed epoch, with payload + event_key.
     | 'delegation_digest'

@@ -19,6 +19,25 @@ describe('recordSyncRun', () => {
     expect(run.phases.map((p) => p.phase)).toEqual(['votes', 'badges']);
   });
 
+  it('shows a later phase the outcomes of the earlier phases of the same run', async () => {
+    let seen: { phase: string; ok: boolean }[] = [];
+    await recordSyncRun(env.DB, 'dreps', async (phase, outcomes) => {
+      await phase('voting-power-history', async () => ({ items: 1 }));
+      await phase('vote-history-sweep', async () => {
+        throw new Error('koios down');
+      });
+      await phase('drep-recap', async () => {
+        seen = outcomes.map((o) => ({ phase: o.phase, ok: o.ok }));
+        return {};
+      });
+    });
+
+    expect(seen).toEqual([
+      { phase: 'voting-power-history', ok: true },
+      { phase: 'vote-history-sweep', ok: false },
+    ]);
+  });
+
   it('isolates a failing phase, keeps running, and reports partial', async () => {
     let laterPhaseRan = false;
     const summary = await recordSyncRun(env.DB, 'dreps', async (phase) => {

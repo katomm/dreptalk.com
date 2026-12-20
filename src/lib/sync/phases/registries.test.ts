@@ -72,6 +72,7 @@ function drepCtx(opts: { avatars?: boolean; network?: CardanoNetwork } = {}): Dr
     avatars: opts.avatars === false ? null : R2_STUB,
     downscale: undefined,
     state: initialDrepSyncState(),
+    outcomes: [],
   };
 }
 

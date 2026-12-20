@@ -46,13 +46,20 @@ interface Row {
   phases: string | null;
 }
 
-function fromRow(r: Row): SyncRun {
-  let phases: SyncPhaseOutcome[] = [];
+/** The stored phases blob, or no phases when it is missing or malformed (not JSON, not an array). */
+export function parseSyncPhases(raw: string | null): SyncPhaseOutcome[] {
+  if (!raw) return [];
   try {
-    phases = r.phases ? (JSON.parse(r.phases) as SyncPhaseOutcome[]) : [];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as SyncPhaseOutcome[]) : [];
   } catch {
-    // A malformed phases blob must not break the status page; show no phases.
+    return [];
   }
+}
+
+function fromRow(r: Row): SyncRun {
+  // A malformed phases blob must not break the status page, it shows no phases.
+  const phases = parseSyncPhases(r.phases);
   return {
     id: r.id,
     kind: r.kind,

@@ -28,6 +28,7 @@ import { createKoiosClient } from '../../../src/lib/koios/client.js';
 import { dedicatedGatewayFromEnv } from '../../../src/lib/governance/metadata.js';
 import { resolveCronKind } from '../../../src/lib/freshness.js';
 import { recordSyncRun, type PhaseFn } from '../../../src/lib/sync/runRecorder.js';
+import type { SyncPhaseOutcome } from '../../../src/lib/db/syncRuns.js';
 import { runPhases } from '../../../src/lib/sync/phases/registry.js';
 import type { CoreSyncContext } from '../../../src/lib/sync/phases/context.js';
 import { governancePhases, initialGovernanceSyncState } from '../../../src/lib/sync/phases/governance.js';
@@ -108,7 +109,8 @@ export default {
       const core = buildCore(env);
       // Built once per run; the Images binding is optional everywhere it is used.
       const downscale = env.IMAGES ? imagesDownscaler(env.IMAGES) : undefined;
-      const run = (phase: PhaseFn): Promise<void> => {
+      // outcomes is the recorder's live list of this run's finished phases.
+      const run = (phase: PhaseFn, outcomes: readonly SyncPhaseOutcome[]): Promise<void> => {
         switch (kind) {
           case 'dreps': {
             const ctx = {
@@ -116,6 +118,7 @@ export default {
               avatars: avatarsBinding(env),
               downscale,
               state: initialDrepSyncState(),
+              outcomes,
             };
             return runPhases(drepPhases, ctx, phase);
           }

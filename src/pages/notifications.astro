@@ -37,6 +37,7 @@ import { parseGroupNotificationPayload, formatGroupNotificationTitle, groupNotif
 import { parseDelegationDigestPayload, formatDelegationDigestInboxTitle } from '@/lib/notifications/delegationDigest.js';
 import { parseReviewPayload } from '@/lib/db/reviewAnnouncements.js';
 import { editionPath } from '@/lib/review/windows.js';
+import { recapReadyView } from '@/lib/recap/notify.js';
 import { threadPageUrl } from '@/lib/forum/paging.js';
 
 const user = Astro.locals.user;
@@ -244,6 +245,23 @@ if (db) {
           verb: null,
           title: `Edition ${p.edition}: ${p.title}`,
           href: editionPath(p.slug),
+          pill: null,
+        },
+      ];
+    }
+    if (n.type === 'recap_ready') {
+      const v = recapReadyView(n.payload);
+      if (!v) return [];
+      return [
+        {
+          kind: 'recap_ready' as const,
+          createdAt: n.created_at,
+          unread: n.read_at === null,
+          actorName: null,
+          actorHref: null,
+          verb: null,
+          title: v.title,
+          href: v.href,
           pill: null,
         },
       ];

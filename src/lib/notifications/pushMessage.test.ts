@@ -11,6 +11,7 @@ function counts(partial: Partial<PendingCounts>): PendingCounts {
     drepStatus: 0,
     myDelegation: 0,
     drepStats: 0,
+    recapReady: 0,
     delegationDigest: 0,
     rationaleReady: 0,
     reviews: 0,
@@ -82,6 +83,7 @@ describe('formatSummary', () => {
 
   it('summarizes shareable rationales', () => {
     expect(formatSummary(counts({ rationaleReady: 1 }))).toBe('1 rationale ready to share');
+    expect(formatSummary(counts({ recapReady: 1 }))).toBe('1 year recap ready');
     expect(formatSummary(counts({ rationaleReady: 2, replies: 1 }))).toBe('1 new reply, 2 rationales ready to share');
   });
   it('summarizes new Governance Review editions', () => {

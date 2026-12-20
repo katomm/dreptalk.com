@@ -20,13 +20,13 @@ import { ANALYTICS_CHART_HEIGHT, ANALYTICS_CHART_INSET, ANALYTICS_CHART_WIDTH } 
 // escaping &, " or ' would show the entity literally. We only neutralize the one
 // character that could start a tag; entity decoding happens upstream
 // (excerptFromHtml), so the text arrives as real glyphs.
-function esc(s: string): string {
+export function esc(s: string): string {
   return s.replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 // Collapse whitespace that sits purely between tags. Text content (which always
 // has non-space characters) is never matched, so labels keep their spaces.
-function compact(html: string): string {
+export function compact(html: string): string {
   return html.replace(/>\s+</g, '><').trim();
 }
 

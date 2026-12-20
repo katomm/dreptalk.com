@@ -120,6 +120,16 @@ export function chooseSelectedWallet(
   return pool[0]?.key ?? '';
 }
 
+function sameWallets(a: readonly CardanoWalletInfo[], b: readonly CardanoWalletInfo[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((w, i) => {
+      const o = b[i];
+      return w.key === o.key && w.raw === o.raw && w.name === o.name && w.icon === o.icon && w.supportsCip95 === o.supportsCip95;
+    })
+  );
+}
+
 /**
  * useCardanoWallets
  *
@@ -163,7 +173,8 @@ export function useCardanoWallets(opts?: { preferCip95?: boolean }): {
     const remembered = recallWallet();
     const scan = () => {
       const found = listCardanoWallets((window as unknown as { cardano?: unknown }).cardano);
-      setWallets(found);
+      // Same wallets as last scan: keep the old array so consumers do not re-render every 300 ms.
+      setWallets((prev) => (sameWallets(prev, found) ? prev : found));
       // Keep a valid selection: the user's pick, else the remembered wallet,
       // else the first one found.
       setSelected((cur) => chooseSelectedWallet(cur, remembered, found, userPickedRef.current, preferCip95));

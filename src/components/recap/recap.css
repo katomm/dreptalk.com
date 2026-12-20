@@ -1,0 +1,671 @@
+/* Yearly recap story. Every class carries the recap- prefix so nothing here
+   reaches the rest of the site. Sizes follow the approved prototype. */
+
+.recap-page {
+  position: relative;
+  overflow-x: clip;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0 2rem;
+}
+
+/* Soft halo behind the stage in the current card's colour. A radial gradient
+   that reaches full transparency at its own edges, so no width can clip it
+   into a visible border. The registered property lets the colour cross-fade. */
+@property --recap-glow {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: #6d28d9;
+}
+
+/* No z-index and no isolation on the page: a stacking context here would trap
+   the fixed delegate dialog under the site header. The glow comes first in the
+   DOM and every later sibling is positioned, so they paint above it. */
+.recap-page > :not(.recap-glow) {
+  position: relative;
+}
+
+.recap-glow {
+  position: absolute;
+  inset: 0 0 4%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--recap-glow) 42%, transparent),
+    color-mix(in srgb, var(--recap-glow) 14%, transparent) 55%,
+    transparent
+  );
+  pointer-events: none;
+  transition: --recap-glow 0.6s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recap-glow {
+    transition: none;
+  }
+}
+
+.recap-asof {
+  width: min(420px, 100%);
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.recap-stage {
+  position: relative;
+  width: min(420px, 100%);
+  aspect-ratio: 9 / 16;
+  max-height: 82dvh;
+  min-height: min(560px, 82dvh);
+  /* Short phones get a smaller stage, the height queries at the end shrink the
+     type to fit. No container query: size containment would make the stage the
+     containing block of the fixed delegate dialog. */
+  border-radius: 22px;
+  overflow: hidden;
+  background: #14101c;
+  box-shadow: 0 30px 80px #0006;
+  font-family: var(--font-display);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+
+/* The delegate dialog renders inside the summary card. Nothing of the story's
+   own styling may reach it, so every broad rule here leaves it out. */
+.recap-stage :where(*:not(.drep-dialog__backdrop, .drep-dialog__backdrop *)),
+.recap-stage :where(*:not(.drep-dialog__backdrop, .drep-dialog__backdrop *))::before,
+.recap-stage :where(*:not(.drep-dialog__backdrop, .drep-dialog__backdrop *))::after {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.recap-stage .drep-dialog__backdrop {
+  color: var(--fg);
+  font-family: var(--font-body);
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+  pointer-events: auto;
+}
+
+.recap-bars {
+  position: absolute;
+  inset: 10px 12px auto;
+  display: flex;
+  gap: 4px;
+  z-index: 5;
+}
+
+.recap-bars i {
+  flex: 1;
+  height: 3px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--recap-chrome, #fff) 25%, transparent);
+  overflow: hidden;
+}
+
+.recap-bars b {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--recap-chrome, #fff);
+}
+
+.recap-brand {
+  position: absolute;
+  top: 22px;
+  right: 14px;
+  z-index: 5;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  opacity: 0.85;
+  color: var(--recap-chrome, #fff);
+}
+
+.recap-card-wrap,
+.recap-card {
+  position: absolute;
+  inset: 0;
+}
+
+/* Taps go through the card to the tap zones below it, except on the buttons. */
+.recap-card-wrap,
+.recap-card {
+  pointer-events: none;
+}
+
+.recap-card {
+  padding: 64px 26px 30px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.recap-stack {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.recap-stack > * > p {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.35;
+  font-weight: 500;
+}
+
+.recap-title {
+  margin: 0;
+  font-size: clamp(26px, 7.5vw, 34px);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  font-weight: 800;
+  color: inherit;
+}
+
+.recap-title--type {
+  font-size: 44px;
+}
+
+.recap-big {
+  font-size: clamp(64px, 22vw, 104px);
+  font-weight: 800;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.recap-mid {
+  font-size: clamp(34px, 10vw, 46px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.recap-mid--line {
+  font-size: 28px;
+  line-height: 1.1;
+}
+
+.recap-accent {
+  color: #d9f99d;
+}
+
+.recap-unit {
+  font-size: 0.4em;
+  letter-spacing: -0.01em;
+}
+
+.recap-card p.recap-small {
+  font-size: 14px;
+  opacity: 0.8;
+}
+
+.recap-avatar {
+  display: block;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #fff;
+}
+
+.recap-avatar--lg {
+  width: 112px;
+  height: 112px;
+  border: 4px solid #d9f99d;
+}
+
+.recap-avatar--sm {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border: 3px solid #d9f99d;
+}
+
+.recap-avatar--initial {
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  color: #14101c;
+  background: #d9f99d;
+}
+
+.recap-avatar--lg.recap-avatar--initial {
+  font-size: 40px;
+}
+
+.recap-avatar--sm.recap-avatar--initial {
+  font-size: 22px;
+}
+
+.recap-blob {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.recap-split {
+  display: flex;
+  height: 64px;
+  border-radius: 14px;
+  overflow: hidden;
+  gap: 3px;
+}
+
+.recap-split > div {
+  display: flex;
+  align-items: flex-end;
+  padding: 6px 8px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #14101c;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.recap-legend {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.recap-legend b {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 6px;
+}
+
+.recap-cmp {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.recap-cmp > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.recap-cmp__bar {
+  height: 16px;
+  border-radius: 8px;
+}
+
+/* One grid for all rows, so amounts, titles and votes line up as columns. */
+.recap-rows {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) auto;
+  column-gap: 12px;
+  row-gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.recap-row {
+  display: contents;
+}
+
+.recap-row b {
+  justify-self: end;
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.recap-row__title {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.recap-vote {
+  justify-self: start;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 999px;
+  color: #14101c;
+}
+
+.recap-vote--yes {
+  background: #d9f99d;
+  box-shadow: inset 0 0 0 2px #14101c;
+}
+
+.recap-vote--no {
+  background: #ff6b5e;
+}
+
+.recap-vote--abstain {
+  background: #c4b5fd;
+}
+
+.recap-spark {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.recap-badges {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 76px));
+  gap: 12px 10px;
+  align-items: start;
+}
+
+.recap-badges figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.recap-badges figcaption {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.recap-badges img {
+  display: block;
+  width: 100%;
+  max-width: 64px;
+  height: auto;
+  filter: drop-shadow(0 3px 6px #14101c40);
+}
+
+.recap-badges__more {
+  grid-column: 1 / -1;
+  justify-self: start;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: #14101c18;
+  border: 2px solid currentColor;
+}
+
+.recap-shape {
+  display: block;
+  width: 150px;
+  height: 150px;
+}
+
+.recap-who {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.recap-who__name {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.recap-who__type {
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+.recap-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.recap-stats--1 {
+  grid-template-columns: 1fr;
+}
+
+.recap-stats > div {
+  background: #ffffff1f;
+  border-radius: 14px;
+  padding: 10px 12px;
+}
+
+/* Three stats: the last one spans the row, so the grid has no hole. */
+.recap-stats--3 > div:last-child {
+  grid-column: 1 / -1;
+}
+
+.recap-stats b {
+  display: block;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.recap-stats span {
+  display: block;
+  font-size: 12px;
+  line-height: 1.3;
+  opacity: 0.75;
+}
+
+/* The one part of a card that takes clicks. No z-index: a stacking context
+   here would hold the delegate dialog below the site header. */
+.recap-cta {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.recap-cta__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.recap-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 14px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.recap-btn--ghost {
+  background: #ffffff26;
+  color: #fff;
+}
+
+.recap-btn--ghost:hover {
+  background: #ffffff3d;
+  color: #fff;
+}
+
+/* The shared DelegateButton, restyled as the summary card's main action. */
+.recap-delegate > .btn {
+  width: 100%;
+  min-height: 50px;
+  border-radius: 14px;
+  font-size: 16px;
+  font-weight: 800;
+  background: #d9f99d;
+  color: #14101c;
+}
+
+.recap-delegate > .btn:hover {
+  background: #ecfccb;
+}
+
+.recap-nowallet {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.recap-card p.recap-note {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.recap-tap {
+  position: absolute;
+  top: 40px;
+  bottom: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.recap-tap--back {
+  left: 0;
+  width: 35%;
+}
+
+.recap-tap--next {
+  right: 0;
+  width: 65%;
+}
+
+.recap-tap:focus-visible,
+.recap-btn:focus-visible {
+  outline: 3px solid #c4b5fd;
+  outline-offset: -3px;
+}
+
+.recap-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 90px;
+  z-index: 9;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: #fff;
+  color: #14101c;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Stays in the page while empty, so the status region is never re-created. */
+.recap-toast:empty {
+  padding: 0;
+  opacity: 0;
+}
+
+.recap-stage:focus {
+  outline: none;
+}
+
+.recap-stage:focus-visible {
+  outline: 3px solid #c4b5fd;
+  outline-offset: 3px;
+}
+
+/* The stage is 82dvh tall here, about 540px and below. */
+@media (max-height: 660px) {
+  .recap-card {
+    padding: 52px 22px 18px;
+  }
+  .recap-stack {
+    gap: 10px;
+  }
+  .recap-big {
+    font-size: clamp(52px, 17vw, 80px);
+  }
+  .recap-mid {
+    font-size: clamp(28px, 8.5vw, 38px);
+  }
+  .recap-title--type {
+    font-size: 36px;
+  }
+  .recap-stack > * > p {
+    font-size: 15px;
+  }
+  .recap-avatar--lg {
+    width: 88px;
+    height: 88px;
+  }
+  .recap-shape {
+    width: 112px;
+    height: 112px;
+  }
+  .recap-stats {
+    gap: 8px;
+  }
+  .recap-stats > div {
+    padding: 8px 10px;
+  }
+  .recap-stats b {
+    font-size: 20px;
+  }
+  .recap-btn {
+    min-height: 40px;
+  }
+  .recap-delegate > .btn {
+    min-height: 44px;
+  }
+  .recap-rows {
+    gap: 6px;
+  }
+}
+
+/* About 460px of stage and below. */
+@media (max-height: 560px) {
+  .recap-card {
+    padding: 46px 20px 14px;
+  }
+  .recap-stack {
+    gap: 8px;
+  }
+  .recap-big {
+    font-size: 52px;
+  }
+  .recap-mid {
+    font-size: 28px;
+  }
+  .recap-stack > * > p {
+    font-size: 14px;
+  }
+  .recap-shape {
+    width: 90px;
+    height: 90px;
+  }
+  .recap-spark {
+    max-height: 100px;
+  }
+  .recap-row__title {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+}
