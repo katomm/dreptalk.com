@@ -64,6 +64,6 @@ export function recapReadyView(payload: string | null): { title: string; body: s
   return {
     title: `Your ${p.year} recap is ready`,
     body: 'See your year in Cardano governance and share it',
-    href: recapPath(p.drepId),
+    href: recapPath({ drepId: p.drepId }),
   };
 }

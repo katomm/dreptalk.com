@@ -8,3 +8,8 @@ export const FINALIZE_AT_MS = Date.UTC(2027, 0, 3);
 export const RECAP_NOTIFY_FROM_MS = Date.UTC(2026, 11, 23, 8);
 // The home page card points to the recap overview until this instant.
 export const RECAP_HOME_UNTIL_MS = Date.UTC(2027, 0, 18);
+
+/** The home card shows from the launch instant (the notification start) until RECAP_HOME_UNTIL_MS. */
+export function recapHomeCardVisible(now: number): boolean {
+  return now >= RECAP_NOTIFY_FROM_MS && now < RECAP_HOME_UNTIL_MS;
+}

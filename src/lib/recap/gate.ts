@@ -18,19 +18,22 @@ export function recapPageAllowed(drep: Pick<Drep, 'drepId' | 'status' | 'doNotLi
   return !!drep && drep.status === 'registered' && !SPECIAL.has(drep.drepId) && !drep.doNotList;
 }
 
-/** The path of a DRep's recap page. */
-export function recapPath(drepId: string): string {
-  return `/recap/${RECAP_YEAR}/${drepId}/`;
+/** The path of a DRep's recap page, by slug when the DRep has one (like drepPath). */
+export function recapPath(d: { drepId: string; slug?: string | null }): string {
+  return `/recap/${RECAP_YEAR}/${d.slug ?? d.drepId}/`;
 }
+
+/** The overview of the year's recaps. */
+export const RECAP_OVERVIEW_PATH = `/recap/${RECAP_YEAR}/`;
 
 /**
  * What the profile and My DRep teasers link to: the recap page and the type's
  * name, or null when there is no recap yet or the page is not allowed.
  */
 export function recapTeaser(
-  drep: Pick<Drep, 'drepId' | 'status' | 'doNotList'> | null,
+  drep: Pick<Drep, 'drepId' | 'slug' | 'status' | 'doNotList'> | null,
   archetype: ArchetypeId | null,
 ): { href: string; archetype: string } | null {
   if (!drep || !archetype || !recapPageAllowed(drep)) return null;
-  return { href: recapPath(drep.drepId), archetype: ARCHETYPE_COPY[archetype].name };
+  return { href: recapPath(drep), archetype: ARCHETYPE_COPY[archetype].name };
 }

@@ -55,7 +55,7 @@ import { loadEditions } from '@/lib/review/editions.js';
 import { resolveNetwork } from '@/lib/config/network';
 import RecapHomeCard from '@/components/recap/RecapHomeCard.astro';
 import { getRecapHomeCard } from '@/lib/db/recap.js';
-import { RECAP_HOME_UNTIL_MS, RECAP_YEAR } from '@/lib/recap/year.js';
+import { recapHomeCardVisible, RECAP_YEAR } from '@/lib/recap/year.js';
 
 const db = requestDb();
 const now = Date.now();
@@ -94,7 +94,7 @@ const cutoff = now - ACTIVE_WINDOW_MS;
 // The year recap card, only in the weeks around the turn of the year and only
 // once recaps exist. Started here so it overlaps the Promise.all below.
 const recapCardP =
-  db && now < RECAP_HOME_UNTIL_MS
+  db && recapHomeCardVisible(now)
     ? getRecapHomeCard(db, RECAP_YEAR, 5).catch(() => null)
     : Promise.resolve(null);
 const votedHeroP = db ? getLatestActionWithVotes(db, { minVoters: HERO_MIN_ACTIVE }) : Promise.resolve(null);

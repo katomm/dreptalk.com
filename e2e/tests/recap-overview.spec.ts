@@ -3,7 +3,8 @@ import { expect, test } from '@playwright/test';
 // Recap fixtures from e2e/seed.sql: the E2E Test DRep and the E2E Inactive DRep,
 // each with a 2026 recap of a different governance type.
 
-// RECAP_HOME_UNTIL_MS in src/lib/recap/year.ts.
+// recapHomeCardVisible in src/lib/recap/year.ts: from the launch instant until mid January.
+const HOME_CARD_FROM = Date.UTC(2026, 11, 23, 8);
 const HOME_CARD_UNTIL = Date.UTC(2027, 0, 18);
 
 test('the overview lists the recaps and filters them by name and by type', async ({ page }) => {
@@ -32,7 +33,7 @@ test('the overview lists the recaps and filters them by name and by type', async
 });
 
 test('the home page links to the recap overview', async ({ page }) => {
-  test.skip(Date.now() >= HOME_CARD_UNTIL, 'The home card is only shown around the turn of the year.');
+  test.skip(Date.now() < HOME_CARD_FROM || Date.now() >= HOME_CARD_UNTIL, 'The home card is only shown around the turn of the year.');
   await page.goto('/');
   const card = page.getByRole('link', { name: /The DRep recaps 2026 are here/ });
   await expect(card).toHaveAttribute('href', '/recap/2026/');

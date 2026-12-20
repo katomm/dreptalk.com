@@ -2,23 +2,26 @@
 // Home page card for the yearly recaps, shown in the weeks around the turn of
 // the year: a few faces of DReps with a recap and the way to the overview.
 import Avatar from '@/components/Avatar.astro';
+import type { RecapFace } from '@/lib/db/recap.js';
+import { AVATAR_SIZE } from '@/lib/forum/avatarSizes.js';
+import { RECAP_OVERVIEW_PATH } from '@/lib/recap/gate.js';
 import { RECAP_YEAR } from '@/lib/recap/year.js';
 
 interface Props {
   count: number;
-  faces: { drepId: string; hex: string | null; imageContentHash: string | null }[];
+  faces: RecapFace[];
 }
 
 const { count, faces } = Astro.props;
 ---
 
-<a class="recap-home" href={`/recap/${RECAP_YEAR}/`}>
+<a class="recap-home" href={RECAP_OVERVIEW_PATH}>
   <span class="recap-home__faces" aria-hidden="true">
-    {faces.map((f) => <Avatar seed={f.hex ?? f.drepId} imageHash={f.imageContentHash} size={40} ring />)}
+    {faces.map((f) => <Avatar seed={f.hex ?? f.drepId} imageHash={f.imageContentHash} size={AVATAR_SIZE.rowLead} ring />)}
   </span>
   <span class="recap-home__text">
     <strong>The DRep recaps {RECAP_YEAR} are here</strong>
-    <span>See what {count} DReps did this year: votes, rationales and the governance type that fits each of them.</span>
+    <span class="recap-home__line">See what {count} DReps did this year: votes, rationales and the governance type that fits each of them.</span>
   </span>
   <span class="recap-home__cta">Find your DRep's recap</span>
 </a>
@@ -69,7 +72,7 @@ const { count, faces } = Astro.props;
     font-size: 1.125rem;
   }
 
-  .recap-home__text span {
+  .recap-home__line {
     opacity: 0.9;
     font-size: 0.9375rem;
   }

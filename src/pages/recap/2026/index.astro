@@ -9,27 +9,32 @@ import { getRecapMeta, listRecapOverview } from '@/lib/db/recap.js';
 import { requestDb } from '@/lib/db/requestDb.js';
 import { cacheControlForSynced } from '@/lib/forum/view.js';
 import { AVATAR_SIZE } from '@/lib/forum/avatarSizes.js';
+import { avatarUrl } from '@/lib/identity/avatarUrl';
 import { ARCHETYPE_COPY, ARCHETYPE_IDS } from '@/lib/recap/archetype.js';
+import { recapPath } from '@/lib/recap/gate.js';
+import { initial } from '@/lib/recap/initial.js';
 import { MIN_YEAR_VOTES } from '@/lib/recap/thresholds.js';
 import { RECAP_YEAR } from '@/lib/recap/year.js';
+
+const AS_OF = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 const db = requestDb();
 const [rows, meta] = db ? await Promise.all([listRecapOverview(db, RECAP_YEAR), getRecapMeta(db, RECAP_YEAR)]) : [[], null];
 
-const counts = new Map(ARCHETYPE_IDS.map((id) => [id, 0]));
+const counts = new Map<string, number>();
 for (const r of rows) counts.set(r.archetype, (counts.get(r.archetype) ?? 0) + 1);
 // Most common type first, the fixed archetype order breaks ties.
-const types = ARCHETYPE_IDS.map((id) => ({ id, count: counts.get(id) ?? 0, ...ARCHETYPE_COPY[id] }))
-  .filter((t) => t.count > 0)
+const types = ARCHETYPE_IDS.filter((id) => counts.has(id))
+  .map((id) => ({ id, count: counts.get(id) ?? 0, ...ARCHETYPE_COPY[id] }))
   .sort((a, b) => b.count - a.count);
 const maxCount = types[0]?.count ?? 1;
 // The largest DReps show up front, the rest after "Show all" or a search.
+// Only those get the full identicon avatar (about 3.5 KB of SVG each), the rest
+// a lazy image or their initial, so a few hundred rows stay light.
 const FIRST_SHOWN = 24;
 
 // Until the snapshot is final the numbers can still move.
-const asOf = meta && !meta.finalizedAt
-  ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(meta.computedAt)
-  : null;
+const asOf = meta && !meta.finalizedAt ? AS_OF.format(meta.computedAt) : null;
 
 const title = `DRep recaps ${RECAP_YEAR}`;
 const description = `Every Cardano DRep's ${RECAP_YEAR} in governance: votes, rationales and their governance type. Find your DRep's recap.`;
@@ -59,7 +64,7 @@ Astro.response.headers.set('Cache-Control', cacheControlForSynced(Astro.locals.u
             <ul class="rov__bars">
               {types.map((t) => (
                 <li>
-                  <button type="button" class="rov__bar" data-type={t.id} aria-pressed="false">
+                  <button type="button" class="rov__bar" data-type={t.id} data-name={t.name} aria-pressed="false">
                     <span class="rov__bar-head">
                       <span class="rov__bar-name">{t.name}</span>
                       <span class="rov__bar-count">{t.count}</span>
@@ -81,11 +86,21 @@ Astro.response.headers.set('Cache-Control', cacheControlForSynced(Astro.locals.u
               <input type="search" placeholder="Search by DRep name" autocomplete="off" spellcheck="false" data-recap-search />
             </label>
             <p class="rov__status" role="status" data-recap-status></p>
-            <ul class="rov__list" data-recap-list>
+            <ul class="rov__list" data-recap-list data-collapsed={rows.length > FIRST_SHOWN ? '' : undefined}>
               {rows.map((r, i) => (
-                <li hidden={i >= FIRST_SHOWN} data-extra={i >= FIRST_SHOWN ? '' : undefined} data-name={r.name.toLowerCase()} data-id={r.drepId} data-type={r.archetype}>
-                  <a class="rov__item" href={`/recap/${RECAP_YEAR}/${r.slug ?? r.drepId}/`}>
-                    <Avatar seed={r.hex ?? r.drepId} imageHash={r.imageContentHash} size={AVATAR_SIZE.rowLead} />
+                <li data-name={r.name.toLowerCase()} data-id={r.drepId} data-type={r.archetype}>
+                  <a class="rov__item" href={recapPath(r)}>
+                    {i < FIRST_SHOWN ? (
+                      <Avatar seed={r.hex ?? r.drepId} imageHash={r.imageContentHash} size={AVATAR_SIZE.rowLead} />
+                    ) : (
+                      <span class="rov__face" aria-hidden="true">
+                        {r.imageContentHash ? (
+                          <img src={avatarUrl(r.imageContentHash, AVATAR_SIZE.rowLead)} alt="" loading="lazy" decoding="async" width={AVATAR_SIZE.rowLead} height={AVATAR_SIZE.rowLead} />
+                        ) : (
+                          initial(r.name)
+                        )}
+                      </span>
+                    )}
                     <span class="rov__item-text">
                       <span class="rov__item-name">{r.name}</span>
                       <span class="rov__item-type">{ARCHETYPE_COPY[r.archetype].name}</span>
@@ -114,37 +129,36 @@ Astro.response.headers.set('Cache-Control', cacheControlForSynced(Astro.locals.u
   const bars = [...document.querySelectorAll<HTMLButtonElement>('.rov__bar')];
   const more = document.querySelector<HTMLButtonElement>('[data-recap-more]');
   let type: string | null = null;
-  let expanded = false;
+
+  // A search or a type shows every match, so the list stops being collapsed for good.
+  function expand() {
+    list?.removeAttribute('data-collapsed');
+    if (more) more.hidden = true;
+  }
+
+  function describe(shown: number): string {
+    if (shown === 0) return 'No DRep matches.';
+    const picked = bars.find((b) => b.dataset.type === type)?.dataset.name;
+    return `${shown} ${shown === 1 ? 'DRep' : 'DReps'}${picked ? ` with the type ${picked}` : ''}.`;
+  }
 
   function apply() {
     if (!list) return;
     const q = (input?.value ?? '').trim().toLowerCase();
-    const filtering = !!q || !!type;
+    if (q || type) expand();
     let shown = 0;
     for (const li of list.querySelectorAll<HTMLElement>('li')) {
       const match =
         (!q || (li.dataset.name ?? '').includes(q) || (li.dataset.id ?? '').startsWith(q)) &&
         (!type || li.dataset.type === type);
-      li.hidden = !match || (!filtering && !expanded && li.dataset.extra !== undefined);
+      li.hidden = !match;
       if (match) shown++;
     }
-    if (more) more.hidden = filtering || expanded;
-    if (status) {
-      const picked = bars.find((b) => b.dataset.type === type)?.querySelector('.rov__bar-name')?.textContent;
-      status.textContent =
-        q || type
-          ? shown === 0
-            ? 'No DRep matches.'
-            : `${shown} ${shown === 1 ? 'DRep' : 'DReps'}${picked ? ` with the type ${picked}` : ''}.`
-          : '';
-    }
+    if (status) status.textContent = q || type ? describe(shown) : '';
   }
 
   input?.addEventListener('input', apply);
-  more?.addEventListener('click', () => {
-    expanded = true;
-    apply();
-  });
+  more?.addEventListener('click', expand);
   for (const bar of bars) {
     bar.addEventListener('click', () => {
       type = type === bar.dataset.type ? null : (bar.dataset.type ?? null);
@@ -322,8 +336,29 @@ Astro.response.headers.set('Cache-Control', cacheControlForSynced(Astro.locals.u
     border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
   }
 
-  .rov__more[hidden] {
+  /* 25 is FIRST_SHOWN + 1. */
+  .rov__list[data-collapsed] > li:nth-child(n + 25) {
     display: none;
+  }
+
+  .rov__face {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--avatar-ground);
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  .rov__face img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
 
   /* Nine types stacked would push the search far down on a phone. */
