@@ -39,6 +39,7 @@ import {
 
 import { syncConstitutions } from '../../constitution/sync.js';
 import { runRecapSyncPhase } from '../../recap/phase.js';
+import { confirmRecapDelegations } from '../../recap/delegations.js';
 import type { SyncPhaseOutcome } from '../../db/syncRuns.js';
 import type { CoreSyncContext } from './context.js';
 import type { SyncPhaseDef } from './registry.js';
@@ -397,6 +398,17 @@ export const drepPhases: readonly SyncPhaseDef<DrepSyncContext>[] = [
     run: async (ctx) => {
       const r = await runRecapSyncPhase(ctx.db, ctx.cfg, ctx.now, ctx.outcomes);
       return { items: r.written };
+    },
+  },
+  {
+    // Delegations reported from a recap page, confirmed against their chain
+    // certificate. At most one Koios batch per run, none while nothing is
+    // pending. Unconfirmed reports expire after 48 hours.
+    name: 'recap-delegation-confirm',
+    run: async (ctx) => {
+      const r = await confirmRecapDelegations(ctx.db, ctx.koios, ctx.now);
+      if (r.confirmed || r.expired) console.log(`[recap-delegation-confirm] confirmed=${r.confirmed} expired=${r.expired}`);
+      return { items: r.confirmed };
     },
   },
 ];

@@ -4,7 +4,7 @@
 // creation and never updated, see users.signup_ref.
 import { isRoutableHandle, HANDLE_MAX } from '../drepLink/handle.js';
 
-const FIXED = new Set(['delegate-dialog', 'match']);
+const FIXED = new Set(['delegate-dialog', 'match', 'recap']);
 const LINK_PREFIX = 'drep-link:';
 const MAX_LEN = LINK_PREFIX.length + HANDLE_MAX;
 

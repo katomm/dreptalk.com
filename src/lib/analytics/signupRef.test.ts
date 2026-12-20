@@ -9,6 +9,11 @@ describe('parseSignupRef', () => {
     expect(parseSignupRef(`drep-link:${'a'.repeat(40)}`)).toBe(`drep-link:${'a'.repeat(40)}`);
   });
 
+  it('parseSignupRef accepts recap', () => {
+    expect(parseSignupRef('recap')).toBe('recap');
+    expect(refFromUrl('?ref=recap')).toBe('recap');
+  });
+
   it('rejects everything else', () => {
     expect(parseSignupRef('javascript:alert(1)')).toBeNull();
     expect(parseSignupRef('DELEGATE-DIALOG')).toBeNull();

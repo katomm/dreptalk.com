@@ -468,6 +468,8 @@ export type TxCert = z.infer<typeof txCertSchema>;
 const txInfoCertsRowSchema = z.object({
   tx_hash: z.string(),
   certificates: z.array(txCertSchema).nullable(),
+  // Unix seconds of the block, part of every tx_info answer.
+  tx_timestamp: z.number().nullable().optional(),
 }).passthrough();
 export type TxInfoCertsRow = z.infer<typeof txInfoCertsRowSchema>;
 

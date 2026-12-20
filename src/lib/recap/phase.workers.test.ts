@@ -529,8 +529,8 @@ describe('drep-recap phase', () => {
     return def;
   }
 
-  it('is the last DRep phase', () => {
-    expect(drepPhases[drepPhases.length - 1].name).toBe('drep-recap');
+  it('runs after every other DRep phase except the recap delegation check', () => {
+    expect(drepPhases.map((d) => d.name).slice(-2)).toEqual(['drep-recap', 'recap-delegation-confirm']);
   });
 
   it('finalizes only when this run and the latest finished runs are ready', async () => {

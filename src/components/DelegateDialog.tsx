@@ -104,7 +104,7 @@ type DelegatePhase =
 
 /** Where this dialog was opened from, used as the origin token when the page
  *  URL carries no ref of its own. */
-export type DelegateSource = 'delegate-dialog' | 'match';
+export type DelegateSource = 'delegate-dialog' | 'match' | 'recap';
 
 export default function DelegateDialog({
   target,
@@ -112,12 +112,15 @@ export default function DelegateDialog({
   viewer,
   source = 'delegate-dialog',
   onClose,
+  onSubmitted,
 }: {
   target: Target;
   network: CardanoNetwork;
   viewer: TrackingViewer;
   source?: DelegateSource;
   onClose: () => void;
+  /** Called once with the hash of a submitted delegation tx. */
+  onSubmitted?: (txHash: string) => void;
 }) {
   const { wallets, selected, setSelected } = useCardanoWallets();
   const [phase, setPhase] = useState<DelegatePhase>({ status: 'idle' });
@@ -229,6 +232,13 @@ export default function DelegateDialog({
         origin: window.location.origin,
       });
       setPhase({ status: 'success', txHash });
+      // The tx is already submitted, so a failing callback must not turn the
+      // success screen into an error.
+      try {
+        onSubmitted?.(txHash);
+      } catch {
+        // ignored on purpose
+      }
       // A signed-in account with a linked stake wallet can be told right away.
       // The server checks whether this wallet is that account's own and answers
       // 'wallet_mismatch' when it is not, which turns into the sign-in offer.
@@ -279,13 +289,14 @@ export default function DelegateDialog({
       return;
     }
     // On /match/ the quiz answers live in component state, so a reload would
-    // discard them at exactly the moment someone acted on the result. Known
+    // discard them at exactly the moment someone acted on the result. The
+    // recap story would restart from its first card, so it skips it too. Known
     // limitation of skipping it: the page's header and the `viewer` prop of the
     // OTHER result rows still describe an anonymous visitor, so delegating to a
     // second DRep in the same quiz session offers the sign-in once more. It
     // signs the same wallet into the same account, so the cost is one extra
     // click, not a wrong account.
-    if (source === 'match') setSignedInNow(true);
+    if (source === 'match' || source === 'recap') setSignedInNow(true);
     else window.location.reload();
   }
 
