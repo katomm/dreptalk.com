@@ -6,7 +6,7 @@
 import type { NetworkConfig } from '../config/network.js';
 import { getRecapMeta, replaceRecaps } from '../db/recap.js';
 import { loadRecapInput } from '../db/recapInputs.js';
-import type { SyncPhaseOutcome } from '../db/syncRuns.js';
+import { parseSyncPhases, type SyncPhaseOutcome } from '../db/syncRuns.js';
 import { computeRecaps } from './compute.js';
 import { FINALIZE_AT_MS, RECAP_YEAR } from './year.js';
 
@@ -38,16 +38,6 @@ function phasesOk(outcomes: readonly SyncPhaseOutcome[], names: readonly string[
   return names.every((name) => outcomes.some((o) => o.phase === name && o.ok === true && (o.failed ?? 0) === 0));
 }
 
-function parsePhases(phases: string | null): SyncPhaseOutcome[] {
-  if (!phases) return [];
-  try {
-    const parsed: unknown = JSON.parse(phases);
-    return Array.isArray(parsed) ? (parsed as SyncPhaseOutcome[]) : [];
-  } catch {
-    return [];
-  }
-}
-
 /**
  * True when the latest finished run of each source kind started at or after
  * FINALIZE_AT_MS and its recap source phases succeeded. A killed run (reaped,
@@ -64,7 +54,7 @@ export async function recapSourcesReady(db: D1Database, now: number): Promise<bo
       .bind(kind, now)
       .first<{ started_at: number; phases: string | null }>();
     if (!row || row.started_at < FINALIZE_AT_MS) return false;
-    if (!phasesOk(parsePhases(row.phases), names)) return false;
+    if (!phasesOk(parseSyncPhases(row.phases), names)) return false;
   }
   return true;
 }
@@ -87,17 +77,6 @@ async function writeRecaps(
   const rows = [...payloads.values()].map((payload) => ({ drepId: payload.drepId, payload }));
   const r = await replaceRecaps(db, RECAP_YEAR, rows, now, finalize);
   return { written: r.written ? rows.length : 0, finalized: r.finalized, skipped: !r.written };
-}
-
-export async function runRecapPhase(
-  db: D1Database,
-  cfg: NetworkConfig,
-  now: number,
-  sourcesReady: boolean,
-): Promise<{ written: number; finalized: boolean; skipped: boolean }> {
-  const meta = await getRecapMeta(db, RECAP_YEAR);
-  if (meta?.finalizedAt != null) return { written: 0, finalized: false, skipped: true };
-  return writeRecaps(db, cfg, now, now >= FINALIZE_AT_MS && sourcesReady);
 }
 
 /**

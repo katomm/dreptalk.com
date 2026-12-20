@@ -6,11 +6,11 @@
 // before another run froze the year changes nothing.
 
 import type { RecapPayload } from '../recap/types.js';
+import { chunked, D1_MAX_BINDS } from './sql.js';
 
-// D1 caps bound params at 100 per statement. Each row binds 3 values
-// (year, drep_id, payload) plus one for the finalized guard, so 30 rows per
-// INSERT keeps binds at 91.
-const REPLACE_CHUNK = 30;
+// Each row binds 3 values (year, drep_id, payload), plus one bind per INSERT
+// for the finalized guard.
+const REPLACE_CHUNK = Math.floor((D1_MAX_BINDS - 1) / 3);
 
 const NOT_FINALIZED = 'NOT EXISTS (SELECT 1 FROM drep_recap_meta WHERE year = ? AND finalized_at IS NOT NULL)';
 
@@ -29,8 +29,7 @@ export async function replaceRecaps(
   const stmts: D1PreparedStatement[] = [
     db.prepare(`DELETE FROM drep_recap WHERE year = ? AND ${NOT_FINALIZED}`).bind(year, year),
   ];
-  for (let i = 0; i < rows.length; i += REPLACE_CHUNK) {
-    const chunk = rows.slice(i, i + REPLACE_CHUNK);
+  for (const chunk of chunked(rows, REPLACE_CHUNK)) {
     const values = chunk.map(() => '(?, ?, ?)').join(', ');
     const binds = chunk.flatMap((r) => [year, r.drepId, JSON.stringify(r.payload)]);
     stmts.push(

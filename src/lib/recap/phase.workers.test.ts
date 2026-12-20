@@ -10,7 +10,6 @@ import {
   RECAP_SOURCE_PHASES,
   earlierPhasesReady,
   recapSourcesReady,
-  runRecapPhase,
   runRecapSyncPhase,
 } from './phase.js';
 import { FINALIZE_AT_MS, RECAP_YEAR, YEAR_END_MS, YEAR_START_MS } from './year.js';
@@ -108,14 +107,27 @@ async function markFinalized(at: number) {
     .run();
 }
 
-describe('runRecapPhase', () => {
+const votesSources = () => RECAP_SOURCE_PHASES.votes.map(okPhase);
+const drepsSources = () => RECAP_SOURCE_PHASES.dreps.map(okPhase);
+
+describe('runRecapSyncPhase with fixed readiness', () => {
+  const quiet = { log: () => {}, warn: () => {} };
+  // Clean source runs at the finalize instant, so from then on readiness only
+  // depends on the outcomes of the current run.
+  beforeEach(async () => {
+    await seedRun('votes', FINALIZE_AT_MS, 'ok', votesSources());
+    await seedRun('dreps', FINALIZE_AT_MS, 'ok', drepsSources());
+  });
+  const runWithReadiness = (now: number, sourcesReady: boolean) =>
+    runRecapSyncPhase(env.DB, cfg, now, sourcesReady ? drepsSources() : [], quiet);
+
   it('writes a payload for a DRep with 10 confirmed 2026 votes', async () => {
     await seedDrep('drep_ten');
     await seedYearVotes('drep_ten', 10, YEAR_START_MS + 10 * DAY_MS);
     await seedDrep('drep_nine');
     await seedYearVotes('drep_nine', 9, YEAR_START_MS + 10 * DAY_MS);
 
-    const r = await runRecapPhase(env.DB, cfg, MID_YEAR, true);
+    const r = await runWithReadiness(MID_YEAR, true);
     expect(r).toEqual({ written: 1, finalized: false, skipped: false });
     const payload = await getRecap(env.DB, RECAP_YEAR, 'drep_ten');
     expect(payload?.votes).toEqual({ total: 10, yes: 10, no: 0, abstain: 0 });
@@ -127,13 +139,13 @@ describe('runRecapPhase', () => {
   it('skips everything after finalized_at is set', async () => {
     await seedDrep('drep_a');
     await seedYearVotes('drep_a', 10, YEAR_START_MS + DAY_MS);
-    const first = await runRecapPhase(env.DB, cfg, FINALIZE_AT_MS, true);
+    const first = await runWithReadiness(FINALIZE_AT_MS, true);
     expect(first).toEqual({ written: 1, finalized: true, skipped: false });
 
     await seedDrep('drep_b');
     await seedYearVotes('drep_b', 10, YEAR_START_MS + DAY_MS);
     const later = FINALIZE_AT_MS + DAY_MS;
-    const second = await runRecapPhase(env.DB, cfg, later, true);
+    const second = await runWithReadiness(later, true);
     expect(second).toEqual({ written: 0, finalized: false, skipped: true });
     expect(await getRecap(env.DB, RECAP_YEAR, 'drep_b')).toBeNull();
     expect(await getRecapMeta(env.DB, RECAP_YEAR)).toEqual({ computedAt: FINALIZE_AT_MS, finalizedAt: FINALIZE_AT_MS });
@@ -142,14 +154,14 @@ describe('runRecapPhase', () => {
   it('finalizes on a run at 2027-01-03 and includes a 2026-12-31T23:59Z vote seeded just before', async () => {
     await seedDrep('drep_nye');
     await seedYearVotes('drep_nye', 9, YEAR_START_MS + 30 * DAY_MS);
-    const mid = await runRecapPhase(env.DB, cfg, MID_YEAR, true);
+    const mid = await runWithReadiness(MID_YEAR, true);
     expect(mid.written).toBe(0);
 
     // Cast on New Year's Eve, synced on 2 January.
     await seedAction('ga_nye');
     await seedVote('ga_nye', 'drep_nye', 'No', YEAR_END_MS - 60_000);
 
-    const r = await runRecapPhase(env.DB, cfg, FINALIZE_AT_MS, true);
+    const r = await runWithReadiness(FINALIZE_AT_MS, true);
     expect(r).toEqual({ written: 1, finalized: true, skipped: false });
     expect((await getRecap(env.DB, RECAP_YEAR, 'drep_nye'))?.votes).toEqual({ total: 10, yes: 9, no: 1, abstain: 0 });
     expect((await getRecapMeta(env.DB, RECAP_YEAR))?.finalizedAt).toBe(FINALIZE_AT_MS);
@@ -159,18 +171,18 @@ describe('runRecapPhase', () => {
     await seedDrep('drep_wait');
     await seedYearVotes('drep_wait', 10, YEAR_START_MS + DAY_MS);
 
-    const notReady = await runRecapPhase(env.DB, cfg, FINALIZE_AT_MS, false);
+    const notReady = await runWithReadiness(FINALIZE_AT_MS, false);
     expect(notReady).toEqual({ written: 1, finalized: false, skipped: false });
     expect((await getRecapMeta(env.DB, RECAP_YEAR))?.finalizedAt).toBeNull();
 
     const next = FINALIZE_AT_MS + 6 * 3_600_000;
-    const ready = await runRecapPhase(env.DB, cfg, next, true);
+    const ready = await runWithReadiness(next, true);
     expect(ready).toEqual({ written: 1, finalized: true, skipped: false });
     expect(await getRecapMeta(env.DB, RECAP_YEAR)).toEqual({ computedAt: next, finalizedAt: next });
   });
 
   it('never finalizes an empty cohort', async () => {
-    const r = await runRecapPhase(env.DB, cfg, FINALIZE_AT_MS, true);
+    const r = await runWithReadiness(FINALIZE_AT_MS, true);
     expect(r).toEqual({ written: 0, finalized: false, skipped: false });
     expect((await getRecapMeta(env.DB, RECAP_YEAR))?.finalizedAt).toBeNull();
   });
@@ -178,7 +190,7 @@ describe('runRecapPhase', () => {
   it('never finalizes before the finalize instant even when sources are ready', async () => {
     await seedDrep('drep_early');
     await seedYearVotes('drep_early', 10, YEAR_START_MS + DAY_MS);
-    const r = await runRecapPhase(env.DB, cfg, FINALIZE_AT_MS - 1, true);
+    const r = await runWithReadiness(FINALIZE_AT_MS - 1, true);
     expect(r.finalized).toBe(false);
   });
 });
@@ -386,9 +398,6 @@ describe('loadRecapInput', () => {
     expect(input.posts.size).toBe(1);
   });
 });
-
-const votesSources = () => RECAP_SOURCE_PHASES.votes.map(okPhase);
-const drepsSources = () => RECAP_SOURCE_PHASES.dreps.map(okPhase);
 
 describe('recapSourcesReady', () => {
   const after = FINALIZE_AT_MS + 3_600_000;
