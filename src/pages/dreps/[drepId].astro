@@ -473,7 +473,7 @@ const profileSummary = drep
         {teaser && (
           <div class="about__block">
             <h3 class="about__field">{RECAP_YEAR} recap</h3>
-            <RecapTeaser class="about__recap" href={teaser.href} name={displayName} archetype={teaser.archetype} avatarSeed={drep.hex ?? drep.drepId} avatarHash={drep.imageContentHash} variant={isOwner ? 'own' : 'public'} />
+            <RecapTeaser href={teaser.href} name={displayName} archetype={teaser.archetype} avatarSeed={drep.hex ?? drep.drepId} avatarHash={drep.imageContentHash} variant={isOwner ? 'own' : 'public'} />
           </div>
         )}
       </div>
@@ -717,7 +717,6 @@ const profileSummary = drep
   .about__more-hide { display: none; }
   .about__more[open] .about__more-show { display: none; }
   .about__more[open] .about__more-hide { display: inline; }
-  .about__block .about__recap { margin: 0; }
   .about__links { list-style: none; padding: 0; margin: 0.85rem 0 0; display: flex; gap: 1rem; flex-wrap: wrap; }
 
   /* Activity tab bar: link-based like the governance-action page, the active

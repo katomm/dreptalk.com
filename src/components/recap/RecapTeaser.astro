@@ -14,11 +14,9 @@ interface Props {
   avatarSeed: string;
   avatarHash: string | null;
   variant: 'own' | 'delegator' | 'public';
-  /** Extra class for placement by the host page (spacing). */
-  class?: string;
 }
 
-const { href, name, archetype, avatarSeed, avatarHash, variant, class: className } = Astro.props;
+const { href, name, archetype, avatarSeed, avatarHash, variant } = Astro.props;
 const COPY = {
   own: { title: `Your ${RECAP_YEAR} recap is ready`, line: 'See your year and share it with your delegators.', cta: 'Open and share' },
   delegator: { title: `What ${name} did in ${RECAP_YEAR}`, line: 'Your DRep\'s year in votes, rationales and decisions.', cta: 'See the recap' },
@@ -26,7 +24,7 @@ const COPY = {
 }[variant];
 ---
 
-<div class:list={['recap-teaser-wrap', className]}>
+<div class="recap-teaser-wrap">
 <a class="recap-teaser" href={href}>
   <span class="recap-teaser__avatar" aria-hidden="true"><Avatar seed={avatarSeed} imageHash={avatarHash} size={48} ring /></span>
   <span class="recap-teaser__text">
@@ -39,10 +37,9 @@ const COPY = {
 
 <style>
   /* Sized by its own slot, so it wraps in a narrow column (the profile About
-     grid) as well as on a phone. */
+     grid) as well as on a phone. Spacing around it belongs to the host page. */
   .recap-teaser-wrap {
     container-type: inline-size;
-    margin: 0 0 1rem;
   }
 
   .recap-teaser {

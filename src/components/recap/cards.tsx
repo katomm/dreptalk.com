@@ -305,27 +305,25 @@ export function GrowthCard({ p }: { p: RecapPayload }) {
 /** Badge artworks shown at most (two rows of four), the rest collapse into "+N more". */
 export const MAX_BADGES = 8;
 
-/** "Active Voice (gold)" for a tiered award, the plain name otherwise. */
-function badgeLabel(id: string, tier: number): string {
-  const name = getBadge(id)?.name ?? id;
-  const slug = TIER_SLUGS[tier];
-  return slug ? `${name} (${slug})` : name;
-}
 
 export function CommunityCard({ p }: { p: RecapPayload }) {
   const c = p.community;
   if (!c) return null;
   // The payload lists the best badges first (highest tier, then rarest).
   const more = c.badges.length - MAX_BADGES;
-  const chips = c.badges.length > 0 && (
+  const badges = c.badges.length > 0 && (
     <Rise className="recap-badges">
-      {c.badges.slice(0, MAX_BADGES).map((b) => (
+      {c.badges.slice(0, MAX_BADGES).map((b) => {
+        const name = getBadge(b.id)?.name ?? b.id;
+        const tier = TIER_SLUGS[b.tier];
         // The artwork colour shows the tier, the tooltip spells it out.
-        <figure key={b.id} title={badgeLabel(b.id, b.tier)}>
-          <img src={badgeImagePath(b.id, b.tier)} alt="" width={68} height={68} decoding="async" />
-          <figcaption>{getBadge(b.id)?.name ?? b.id}</figcaption>
-        </figure>
-      ))}
+        return (
+          <figure key={b.id} title={tier ? `${name} (${tier})` : name}>
+            <img src={badgeImagePath(b.id, b.tier)} alt="" width={64} height={64} decoding="async" />
+            <figcaption>{name}</figcaption>
+          </figure>
+        );
+      })}
       {more > 0 && <span className="recap-badges__more">+{more} more</span>}
     </Rise>
   );
@@ -343,7 +341,7 @@ export function CommunityCard({ p }: { p: RecapPayload }) {
             posts{c.upvotes > 0 ? `, ${c.upvotes} ${c.upvotes === 1 ? 'upvote' : 'upvotes'} from the community` : ''}
           </p>
         </Rise>
-        {chips}
+        {badges}
       </Stack>
     );
   }
@@ -355,7 +353,7 @@ export function CommunityCard({ p }: { p: RecapPayload }) {
       <Rise className="recap-big">
         <CountUp to={c.badges.length} />
       </Rise>
-      {chips}
+      {badges}
     </Stack>
   );
 }

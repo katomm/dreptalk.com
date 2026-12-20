@@ -241,7 +241,7 @@ const NO_CHANGE = 'Needs a figure for both epochs';
       )}
     </div>
 
-    {teaser && drep && <RecapTeaser href={teaser.href} name={drepLabel} archetype={teaser.archetype} avatarSeed={drep.hex ?? drep.drepId} avatarHash={drep.imageContentHash} variant="delegator" />}
+    {teaser && drep && <div class="my-drep__recap"><RecapTeaser href={teaser.href} name={drepLabel} archetype={teaser.archetype} avatarSeed={drep.hex ?? drep.drepId} avatarHash={drep.imageContentHash} variant="delegator" /></div>}
 
     {awaiting && (
       <div class="callout callout--info" role="status">
@@ -560,6 +560,7 @@ const NO_CHANGE = 'Needs a figure for both epochs';
 </script>
 
 <style>
+  .my-drep__recap { margin: 0 0 1rem; }
   .mdr {
     display: flex;
     flex-direction: column;
