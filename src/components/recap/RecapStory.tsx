@@ -90,10 +90,23 @@ export default function RecapStory({ payload, avatarUrl, target, network, viewer
     });
     const el = fills.current[idx];
     if (reduce || idx === last || !el) return;
-    const controls = animate(el, { width: ['0%', '100%'] }, { duration: CARD_SECONDS, ease: 'linear', onComplete: () => go(idx + 1) });
+    // A plain value with its own writes, so a frame still queued after a quick
+    // move on can never paint over the widths set above.
+    let live = true;
+    const controls = animate(0, 100, {
+      duration: CARD_SECONDS,
+      ease: 'linear',
+      onUpdate: (v) => {
+        if (live) el.style.width = `${v}%`;
+      },
+      onComplete: () => {
+        if (live) go(idx + 1);
+      },
+    });
     if (held.current) controls.pause();
     clock.current = controls;
     return () => {
+      live = false;
       controls.stop();
       clock.current = null;
     };

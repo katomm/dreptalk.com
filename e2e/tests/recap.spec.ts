@@ -22,6 +22,10 @@ test('the recap opens on the intro and the arrow keys reach the summary', async 
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /\/og\/recap\/2026\/e2e-test-drep\.png\?v=/);
   await toSummary(page, 9);
+  // Quick key presses still leave every bar full on the last card.
+  await page.waitForTimeout(500);
+  const fills = await page.locator('.recap-bars b').evaluateAll((bs) => bs.map((b) => b.clientWidth === b.parentElement?.clientWidth));
+  expect(fills).toEqual(Array(10).fill(true));
   await expect(card(page).getByRole('link', { name: 'Share on X' })).toHaveAttribute('href', /^https:\/\/x\.com\/intent\/post\?text=/);
   await expect(card(page).getByRole('link', { name: 'Download image' })).toHaveAttribute('href', /\.png\?v=.+&download=1$/);
 });
