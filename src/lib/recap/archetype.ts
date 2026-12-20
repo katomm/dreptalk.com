@@ -54,7 +54,7 @@ export const ARCHETYPE_GROUPS: Record<ArchetypeId, string> = {
   'early-bird': `DReps with ${MIN_SPEED_VOTES} or more timed votes`,
   'in-sync': `DReps with ${MIN_IN_SYNC_VOTES} or more votes on passed or expired actions`,
   'ever-present': PARTICIPATION_GROUP,
-  independent: COHORT_GROUP,
+  independent: `DReps with ${MIN_INDEPENDENT_VOTES} or more Yes or No votes on contested actions in ${RECAP_YEAR}`,
   explainer: COHORT_GROUP,
   'treasury-guardian': `DReps with ${MIN_WITHDRAWAL_VOTES} or more withdrawal votes`,
   rethinker: `DReps with ${MIN_CHANGES} or more vote changes`,

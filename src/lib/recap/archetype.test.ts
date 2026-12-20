@@ -177,7 +177,7 @@ describe('assignArchetypes', () => {
   it('the group names the cohort, the participation group or the qualifying subset', () => {
     expect(ARCHETYPE_GROUPS.builder).toBe('DReps with 10 or more votes in 2026');
     expect(ARCHETYPE_GROUPS.explainer).toBe('DReps with 10 or more votes in 2026');
-    expect(ARCHETYPE_GROUPS.independent).toBe('DReps with 10 or more votes in 2026');
+    expect(ARCHETYPE_GROUPS.independent).toBe('DReps with 10 or more Yes or No votes on contested actions in 2026');
     expect(ARCHETYPE_GROUPS['ever-present']).toBe('DReps with 10 or more votes and 5 or more decided actions in 2026');
     expect(ARCHETYPE_GROUPS['treasury-guardian']).toBe('DReps with 5 or more withdrawal votes');
     expect(ARCHETYPE_GROUPS.deliberator).toBe('DReps with 5 or more rationales on DRepTalk');
