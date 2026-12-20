@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARCHETYPE_COPY, ARCHETYPE_WEIGHTS, assignArchetypes, dimensionValues } from './archetype.js';
+import { ARCHETYPE_COPY, ARCHETYPE_GROUPS, ARCHETYPE_WEIGHTS, assignArchetypes, dimensionValues } from './archetype.js';
 import { computeRecaps } from './compute.js';
 import type { ArchetypeId, RecapAction, RecapInput, RecapVoteEvent } from './types.js';
 import { YEAR_START_MS } from './year.js';
@@ -153,8 +153,8 @@ describe('assignArchetypes', () => {
   it('breaks an exact tie towards the archetype with fewer DReps', () => {
     // d1 ties at mid-rank 0.75 in In Sync and Explainer. Untied, d2 and d3 go to In Sync
     // and d4 to Explainer, so Explainer has fewer DReps and takes d1.
-    const sync = dim([['d1', 2], ['d2', 2], ['d3', 1], ['d4', 0]]);
-    const explainer = dim([['d1', 1], ['d4', 0]]);
+    const sync = dim([['d1', 2], ['d2', 2], ['d3', 1], ['d4', 0.5]]);
+    const explainer = dim([['d1', 1], ['d4', 0.5]]);
     const result = assignArchetypes(new Map<ArchetypeId, Map<string, number>>([['in-sync', sync], ['explainer', explainer]]));
     expect(result.get('d2')?.id).toBe('in-sync');
     expect(result.get('d3')?.id).toBe('in-sync');
@@ -164,25 +164,36 @@ describe('assignArchetypes', () => {
 
   it('shareBelow is null under 50 and the why line has no number', () => {
     // d1 has the lowest of 4 builder values and is alone elsewhere: no dimension puts it ahead.
-    const builder = dim([['d1', 0], ['d2', 1], ['d3', 2], ['d4', 3]]);
+    const builder = dim([['d1', 0.5], ['d2', 1], ['d3', 2], ['d4', 3]]);
     const result = assignArchetypes(new Map<ArchetypeId, Map<string, number>>([['builder', builder]]));
     const a = result.get('d1');
     expect(a?.shareBelow).toBeNull();
-    const why = ARCHETYPE_COPY.builder.why(a?.shareBelow ?? null, a?.group ?? '');
+    const why = ARCHETYPE_COPY.builder.why(a?.shareBelow ?? null, ARCHETYPE_GROUPS.builder);
     expect(why).not.toMatch(/\d/);
     expect(result.get('d3')?.shareBelow).toBe(50);
     expect(ARCHETYPE_COPY.builder.why(50, 'DReps')).toBe('Voted Yes more often than 50 % of DReps.');
   });
 
-  it('the group names the qualifying subset for minimum-data dimensions', () => {
-    const one = (id: ArchetypeId) =>
-      assignArchetypes(new Map<ArchetypeId, Map<string, number>>([[id, dim([['d1', 1]])]])).get('d1')?.group;
-    expect(one('builder')).toBe('DReps');
-    expect(one('treasury-guardian')).toBe('DReps with 5 or more withdrawal votes');
-    expect(one('deliberator')).toBe('DReps with 5 or more rationales on DRepTalk');
-    expect(one('explainer')).toBe('DReps');
-    expect(one('rethinker')).toBe('DReps with 2 or more vote changes');
-    expect(one('independent')).toBe('DReps with 10 or more Yes or No votes');
+  it('the group names the cohort, the participation group or the qualifying subset', () => {
+    expect(ARCHETYPE_GROUPS.builder).toBe('DReps with 10 or more votes in 2026');
+    expect(ARCHETYPE_GROUPS.explainer).toBe('DReps with 10 or more votes in 2026');
+    expect(ARCHETYPE_GROUPS.independent).toBe('DReps with 10 or more votes in 2026');
+    expect(ARCHETYPE_GROUPS['ever-present']).toBe('DReps with 10 or more votes and 5 or more decided actions in 2026');
+    expect(ARCHETYPE_GROUPS['treasury-guardian']).toBe('DReps with 5 or more withdrawal votes');
+    expect(ARCHETYPE_GROUPS.deliberator).toBe('DReps with 5 or more rationales on DRepTalk');
+    expect(ARCHETYPE_GROUPS.rethinker).toBe('DReps with 2 or more vote changes');
+    // The result carries no group text, it is derived from the id at render time.
+    const a = assignArchetypes(new Map<ArchetypeId, Map<string, number>>([['builder', dim([['d1', 1]])]])).get('d1');
+    expect(a).toEqual({ id: 'builder', shareBelow: null });
+  });
+
+  it('a zero never wins Builder, Explainer, Independent or Treasury Guardian but still counts in the share', () => {
+    for (const id of ['builder', 'explainer', 'independent', 'treasury-guardian'] as ArchetypeId[]) {
+      const result = assignArchetypes(new Map<ArchetypeId, Map<string, number>>([[id, dim([['d0', 0], ['d1', 1]])]]));
+      expect(result.has('d0')).toBe(false);
+      // d1 is ahead of the zero, so 50 % of the group lies below it.
+      expect(result.get('d1')).toEqual({ id, shareBelow: 50 });
+    }
   });
 
   it('has copy for every archetype with the exact names', () => {
@@ -220,6 +231,28 @@ describe('computeRecaps archetype', () => {
       qualifyingActions,
     });
     const { payloads } = computeRecaps(input, T0);
-    expect(payloads.get('d1')?.archetype).toEqual({ id: 'ever-present', shareBelow: 75, group: 'DReps' });
+    expect(payloads.get('d1')?.archetype).toEqual({ id: 'ever-present', shareBelow: 75 });
+  });
+
+  it('an abstain-only DRep without rationales is not Explainer, Builder or Treasury Guardian', () => {
+    const tw = Array.from({ length: 5 }, (_, i) => action(`t${i}`, { type: 'TreasuryWithdrawals' }));
+    const other = Array.from({ length: 5 }, (_, i) => action(`o${i}`));
+    const actions = [...tw, ...other];
+    // d1 abstains on everything without a reason. d2 votes Yes with reasons.
+    const votes = [
+      ...actions.map((a) => vote('d1', a.id, { vote: 'Abstain' })),
+      ...actions.map((a) => vote('d2', a.id, { vote: 'Yes', hasRationale: true })),
+    ];
+    const input = makeInput({
+      dreps: ['d1', 'd2'].map((drepId) => ({ drepId, name: drepId, slug: null, registeredEpoch: null, listed: true, registered: true })),
+      votes,
+      actions,
+    });
+    const { payloads } = computeRecaps(input, T0);
+    const d1 = payloads.get('d1')?.archetype;
+    expect(['explainer', 'builder', 'treasury-guardian']).not.toContain(d1?.id);
+    // Left in no dimension, d1 gets Ever-Present with the neutral why line.
+    expect(d1).toEqual({ id: 'ever-present', shareBelow: null });
+    expect(ARCHETYPE_COPY['ever-present'].why(null, ARCHETYPE_GROUPS['ever-present'])).not.toMatch(/\d/);
   });
 });

@@ -75,6 +75,21 @@ test('on a short phone the summary buttons stay inside the story', async ({ page
   expect(stage && download && download.y + download.height <= stage.y + stage.height).toBe(true);
 });
 
+test('on a phone the badge chips stop at eight plus a "+N more" chip inside the story', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 600 });
+  await page.goto(FULL);
+  await waitForHydration(page);
+  for (let i = 0; i < 7; i++) await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.recap-card[data-card="community"]')).toBeVisible();
+  await page.waitForTimeout(1_500);
+  const chips = card(page).locator('.recap-chips span');
+  await expect(chips).toHaveCount(9);
+  await expect(chips.last()).toHaveText('+3 more');
+  const stage = await page.locator('.recap-stage').boundingBox();
+  const last = await chips.last().boundingBox();
+  expect(stage && last && last.y + last.height <= stage.y + stage.height && last.x + last.width <= stage.x + stage.width).toBe(true);
+});
+
 test('with reduced motion the story does not advance on its own', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(FULL);

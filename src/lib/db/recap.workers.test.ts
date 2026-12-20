@@ -13,10 +13,18 @@ function payload(asOf: number): RecapPayload {
     rationale: null,
     speed: null,
     treasury: null,
-    growth: { fromLovelace: '1', toLovelace: '2', growthPct: 100, series: ['1', '2'], sinceMonth: null, delegatorDelta: null },
+    growth: {
+      fromLovelace: '1',
+      toLovelace: '2',
+      growthPct: 100,
+      series: ['1', '2'],
+      sinceMonth: null,
+      endMonth: 'December',
+      delegatorDelta: null,
+    },
     community: null,
-    archetype: { id: 'ever-present', shareBelow: null, group: 'DReps' },
-    summary: [{ key: 'votes', value: '12', label: 'votes cast' }],
+    archetype: { id: 'ever-present', shareBelow: null },
+    summary: [{ key: 'votes', value: 12 }],
     asOf,
   };
 }
@@ -45,13 +53,24 @@ describe('recap storage', () => {
     expect(await getRecap(env.DB, 2026, 'drep_c0')).toEqual(payload(0));
   });
 
-  it('sets finalizedAt only when finalizing and keeps it on later non-final runs', async () => {
+  it('sets finalizedAt only when finalizing and then leaves the year untouched', async () => {
+    const one = [{ drepId: 'drep_f', payload: payload(1) }];
     expect(await getRecapMeta(env.DB, 2030)).toBeNull();
-    await replaceRecaps(env.DB, 2030, [], 100, false);
+    expect(await replaceRecaps(env.DB, 2030, one, 100, false)).toEqual({ written: true, finalized: false });
     expect(await getRecapMeta(env.DB, 2030)).toEqual({ computedAt: 100, finalizedAt: null });
-    await replaceRecaps(env.DB, 2030, [], 200, true);
+    expect(await replaceRecaps(env.DB, 2030, one, 200, true)).toEqual({ written: true, finalized: true });
     expect(await getRecapMeta(env.DB, 2030)).toEqual({ computedAt: 200, finalizedAt: 200 });
-    await replaceRecaps(env.DB, 2030, [], 300, false);
-    expect(await getRecapMeta(env.DB, 2030)).toEqual({ computedAt: 300, finalizedAt: 200 });
+    // A run that started before the freeze changes nothing, rows and meta included.
+    const later = [{ drepId: 'drep_g', payload: payload(3) }];
+    expect(await replaceRecaps(env.DB, 2030, later, 300, false)).toEqual({ written: false, finalized: false });
+    expect(await replaceRecaps(env.DB, 2030, later, 400, true)).toEqual({ written: false, finalized: false });
+    expect(await getRecapMeta(env.DB, 2030)).toEqual({ computedAt: 200, finalizedAt: 200 });
+    expect(await getRecap(env.DB, 2030, 'drep_f')).toEqual(payload(1));
+    expect(await getRecap(env.DB, 2030, 'drep_g')).toBeNull();
+  });
+
+  it('never finalizes an empty result', async () => {
+    expect(await replaceRecaps(env.DB, 2031, [], 100, true)).toEqual({ written: true, finalized: false });
+    expect(await getRecapMeta(env.DB, 2031)).toEqual({ computedAt: 100, finalizedAt: null });
   });
 });

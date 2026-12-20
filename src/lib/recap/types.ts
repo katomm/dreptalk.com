@@ -57,8 +57,8 @@ export type ArchetypeId =
   | 'rethinker'
   | 'deliberator';
 
-/** `shareBelow` is the strict share within `group`, null when below 50. */
-export type ArchetypeResult = { id: ArchetypeId; shareBelow: number | null; group: string };
+/** `shareBelow` is the strict share within the archetype's group (named at render time), null when below 50. */
+export type ArchetypeResult = { id: ArchetypeId; shareBelow: number | null };
 
 export type RecapSummaryKey = 'votes' | 'participation' | 'rationale' | 'speed' | 'growth' | 'treasury' | 'posts';
 
@@ -71,6 +71,7 @@ export type RecapPayload = {
   speed: {
     medianHours: number;
     networkMedianHours: number;
+    /** Hours with three decimals, so a few minutes still render exactly. */
     fastest: { gaId: string; title: string | null; hours: number };
   } | null;
   treasury: { rows: { gaId: string; title: string | null; lovelace: string; vote: RecapVote }[] } | null;
@@ -80,10 +81,17 @@ export type RecapPayload = {
     growthPct: number | null;
     series: string[];
     sinceMonth: string | null;
+    /** Month of the last epoch in the series. */
+    endMonth: string;
     delegatorDelta: number | null;
   } | null;
   community: { posts: number; upvotes: number; badges: string[] } | null;
   archetype: ArchetypeResult;
-  summary: { key: RecapSummaryKey; value: string; label: string }[];
+  /**
+   * Raw values, formatted at render time with the card formatters: a count,
+   * a percent, hours, a growth percent (number) or ada delta (lovelace string),
+   * or a lovelace string. Participation stores the voted count.
+   */
+  summary: { key: RecapSummaryKey; value: number | string }[];
   asOf: number;
 };

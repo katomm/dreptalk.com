@@ -4,10 +4,23 @@
 import { motion } from 'motion/react';
 import { type ReactNode, useContext } from 'react';
 import { getBadge } from '../../../config/badges.js';
-import { ARCHETYPE_COPY } from '@/lib/recap/archetype.js';
+import { ARCHETYPE_COPY, ARCHETYPE_GROUPS, COHORT_GROUP, PARTICIPATION_GROUP } from '@/lib/recap/archetype.js';
 import { RECAP_YEAR } from '@/lib/recap/year.js';
 import type { RecapPayload } from '@/lib/recap/types.js';
-import { adaShort, clip, duration, durationText, keepUnits, lovelaceToAda, NBSP, pct, sparkPoints } from './format.js';
+import {
+  adaShort,
+  clip,
+  duration,
+  durationText,
+  growthText,
+  growthValue,
+  keepUnits,
+  lovelaceToAda,
+  NBSP,
+  pct,
+  sparkPoints,
+  summaryStat,
+} from './format.js';
 import { Avatar, Blob, CountUp, Grow, ReduceMotion, Rise, Stack } from './motionParts.js';
 import { ARCHETYPE_SHAPES } from './shapes.js';
 
@@ -138,7 +151,7 @@ export function ParticipationCard({ p }: { p: RecapPayload }) {
           {NBSP}%
         </Rise>
         <Rise>
-          <p>of DReps with 10 or more votes and 5 or more decided actions in {RECAP_YEAR}.</p>
+          <p>of {PARTICIPATION_GROUP}.</p>
         </Rise>
       </Stack>
     </>
@@ -152,7 +165,7 @@ export function RationaleCard({ p }: { p: RecapPayload }) {
     r.pct === 100
       ? 'Not a single vote without a reason.'
       : r.shareBelow !== null
-        ? `More often than ${pct(r.shareBelow)} of DReps.`
+        ? `More often than ${pct(r.shareBelow)} of ${COHORT_GROUP}.`
         : null;
   return (
     <Stack>
@@ -213,16 +226,19 @@ export function TreasuryCard({ p }: { p: RecapPayload }) {
   const t = p.treasury;
   if (!t) return null;
   const yes = t.rows.filter((r) => r.vote === 'Yes').length;
+  const single = t.rows.length === 1;
   return (
     <>
       <Blob style={{ width: 300, height: 300, left: -100, top: -90, background: '#facc15' }} />
       <Stack>
         <Rise>
-          <p>The largest treasury withdrawals {p.name} voted on in {RECAP_YEAR}</p>
+          <p>
+            {single
+              ? `The treasury withdrawal ${p.name} voted on in ${RECAP_YEAR}`
+              : `The largest treasury withdrawals ${p.name} voted on in ${RECAP_YEAR}`}
+          </p>
         </Rise>
-        <Rise className="recap-mid">
-          Yes on {yes} of {t.rows.length}
-        </Rise>
+        <Rise className="recap-mid">{single ? `Voted ${t.rows[0].vote}` : `Yes on ${yes} of ${t.rows.length}`}</Rise>
         <Rise className="recap-rows">
           {t.rows.map((r) => (
             <div key={r.gaId} className="recap-row">
@@ -244,8 +260,7 @@ export function GrowthCard({ p }: { p: RecapPayload }) {
   const from = lovelaceToAda(g.fromLovelace);
   const to = lovelaceToAda(g.toLovelace);
   const since = g.sinceMonth ?? 'January';
-  const headline =
-    g.growthPct === null ? `+${adaShort(to - from)}` : g.growthPct >= 100 ? `${(to / from).toFixed(1)}x` : `+${pct(g.growthPct)}`;
+  const span = since === g.endMonth ? `Voting power in ${since}` : `Voting power, ${since} to ${g.endMonth}`;
   const delta = g.delegatorDelta;
   const delegators =
     delta === null || delta === 0
@@ -254,9 +269,9 @@ export function GrowthCard({ p }: { p: RecapPayload }) {
   return (
     <Stack>
       <Rise>
-        <p>Voting power, {since} to December</p>
+        <p>{span}</p>
       </Rise>
-      <Rise className="recap-mid">{headline}</Rise>
+      <Rise className="recap-mid">{growthText(growthValue(g))}</Rise>
       <Rise>
         <svg className="recap-spark" viewBox="0 0 300 140" aria-hidden="true">
           <motion.polyline
@@ -282,15 +297,20 @@ export function GrowthCard({ p }: { p: RecapPayload }) {
   );
 }
 
+/** Badge chips shown at most, the rest collapse into "+N more". */
+export const MAX_CHIPS = 8;
+
 export function CommunityCard({ p }: { p: RecapPayload }) {
   const c = p.community;
   if (!c) return null;
   const names = [...new Set(c.badges)].map((id) => getBadge(id)?.name ?? id);
+  const more = names.length - MAX_CHIPS;
   const chips = names.length > 0 && (
     <Rise className="recap-chips">
-      {names.map((n) => (
+      {names.slice(0, MAX_CHIPS).map((n) => (
         <span key={n}>{n}</span>
       ))}
+      {more > 0 && <span className="recap-chips__more">+{more} more</span>}
     </Rise>
   );
   if (c.posts > 0) {
@@ -351,7 +371,7 @@ export function TypeCard({ p }: { p: RecapPayload }) {
         <p>{copy.line}</p>
       </Rise>
       <Rise>
-        <p className="recap-small">{keepUnits(copy.why(p.archetype.shareBelow, p.archetype.group))}</p>
+        <p className="recap-small">{keepUnits(copy.why(p.archetype.shareBelow, ARCHETYPE_GROUPS[p.archetype.id]))}</p>
       </Rise>
     </Stack>
   );
@@ -373,12 +393,15 @@ export function SummaryCard({ p, avatarUrl, cta }: { p: RecapPayload; avatarUrl:
           </div>
         </Rise>
         <Rise className={`recap-stats recap-stats--${p.summary.length}`}>
-          {p.summary.map((s) => (
-            <div key={s.key}>
-              <b>{keepUnits(s.value)}</b>
-              <span>{s.label}</span>
-            </div>
-          ))}
+          {p.summary.map((s) => {
+            const stat = summaryStat(s, p);
+            return (
+              <div key={s.key}>
+                <b>{stat.value}</b>
+                <span>{stat.label}</span>
+              </div>
+            );
+          })}
         </Rise>
         <Rise className="recap-cta">{cta}</Rise>
       </Stack>

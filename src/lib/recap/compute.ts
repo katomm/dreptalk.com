@@ -4,6 +4,7 @@
 
 import { median } from '../analytics/median.js';
 import { SPECIAL_DREP_IDS } from '../dreps/special.js';
+import { truncateIdMiddle } from '../forum/view.js';
 import { assignArchetypes, dimensionValues } from './archetype.js';
 import { type FirstCast, firstCasts, inYear, speedGaps } from './casts.js';
 import { strictShareBelow } from './rank.js';
@@ -32,11 +33,14 @@ const MONTHS = [
   'December',
 ];
 
-function shortDrepId(id: string): string {
-  return id.length > 15 ? `${id.slice(0, 10)}…${id.slice(-4)}` : id;
-}
-
 const round1 = (n: number): number => Math.round(n * 10) / 10;
+const round3 = (n: number): number => Math.round(n * 1000) / 1000;
+
+/** Below this start the percent says little, so the card shows the gain in ada. */
+const GROWTH_PCT_MIN_START = 1_000n * 1_000_000n;
+/** Growth smaller than this is not shown at all. */
+const GROWTH_MIN_GAIN = 1_000_000n;
+const GROWTH_MIN_PCT = 1;
 
 type Growth = NonNullable<RecapPayload['growth']>;
 
@@ -46,60 +50,34 @@ function computeGrowth(rows: RecapInput['power'], input: RecapInput): Growth | n
   if (year.length === 0) return null;
   const first = year[0];
   const last = year[year.length - 1];
-  if (last.lovelace <= first.lovelace) return null;
-  const sinceMonth =
-    first.epoch === startEpoch ? null : MONTHS[new Date(input.epochStartMs(first.epoch)).getUTCMonth()];
+  const gain = last.lovelace - first.lovelace;
+  if (gain < GROWTH_MIN_GAIN) return null;
+  const growthPct = first.lovelace < GROWTH_PCT_MIN_START ? null : Number((gain * 100n) / first.lovelace);
+  if (growthPct !== null && growthPct < GROWTH_MIN_PCT) return null;
+  const month = (epoch: number) => MONTHS[new Date(input.epochStartMs(epoch)).getUTCMonth()];
   return {
     fromLovelace: first.lovelace.toString(),
     toLovelace: last.lovelace.toString(),
-    growthPct: first.lovelace === 0n ? null : Number(((last.lovelace - first.lovelace) * 100n) / first.lovelace),
+    growthPct,
     series: year.map((r) => r.lovelace.toString()),
-    sinceMonth,
+    sinceMonth: first.epoch === startEpoch ? null : month(first.epoch),
+    endMonth: month(last.epoch),
     delegatorDelta: first.delegators !== null && last.delegators !== null ? last.delegators - first.delegators : null,
   };
 }
 
-/** Compact ada for the summary: "25M ada", "500 ada". */
-function formatAdaShort(lovelace: bigint): string {
-  const ada = Number(lovelace / 1_000_000n);
-  return `${new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(ada)} ada`;
-}
-
-function formatHours(hours: number): string {
-  if (hours < 1) return `${Math.max(1, Math.round(hours * 60))} min`;
-  if (hours < 48) return `${Math.round(hours)} h`;
-  return `${Math.round(hours / 24)} days`;
-}
-
-/** Up to four stats in a fixed order, only from cards that are shown. */
+/** Up to four stats in a fixed order, only from cards that are shown. Raw values, the page formats them. */
 function buildSummary(p: Omit<RecapPayload, 'summary'>): RecapPayload['summary'] {
-  const stats: RecapPayload['summary'] = [{ key: 'votes', value: String(p.votes.total), label: 'votes cast' }];
-  if (p.participation) {
-    stats.push({
-      key: 'participation',
-      value: `${p.participation.voted} of ${p.participation.eligible}`,
-      label: 'decided actions voted on',
-    });
-  }
-  if (p.rationale) stats.push({ key: 'rationale', value: `${p.rationale.pct} %`, label: 'votes with a rationale' });
-  if (p.speed) stats.push({ key: 'speed', value: formatHours(p.speed.medianHours), label: 'typical time to vote' });
+  const stats: RecapPayload['summary'] = [{ key: 'votes', value: p.votes.total }];
+  if (p.participation) stats.push({ key: 'participation', value: p.participation.voted });
+  if (p.rationale) stats.push({ key: 'rationale', value: p.rationale.pct });
+  if (p.speed) stats.push({ key: 'speed', value: p.speed.medianHours });
   if (p.growth) {
-    const value =
-      p.growth.growthPct !== null
-        ? `+${p.growth.growthPct} %`
-        : `+${formatAdaShort(BigInt(p.growth.toLovelace) - BigInt(p.growth.fromLovelace))}`;
-    stats.push({ key: 'growth', value, label: 'voting power growth' });
+    const g = p.growth;
+    stats.push({ key: 'growth', value: g.growthPct ?? (BigInt(g.toLovelace) - BigInt(g.fromLovelace)).toString() });
   }
-  if (p.treasury) {
-    stats.push({
-      key: 'treasury',
-      value: formatAdaShort(BigInt(p.treasury.rows[0].lovelace)),
-      label: 'largest withdrawal voted on',
-    });
-  }
-  if (p.community && p.community.posts > 0) {
-    stats.push({ key: 'posts', value: String(p.community.posts), label: 'posts on DRepTalk' });
-  }
+  if (p.treasury) stats.push({ key: 'treasury', value: p.treasury.rows[0].lovelace });
+  if (p.community && p.community.posts > 0) stats.push({ key: 'posts', value: p.community.posts });
   return stats.slice(0, SUMMARY_MAX);
 }
 
@@ -198,7 +176,7 @@ export function computeRecaps(
       speed = {
         medianHours: round1(own),
         networkMedianHours: round1(networkMedian),
-        fastest: { gaId: fastest.gaId, title: actions.get(fastest.gaId)?.title ?? null, hours: round1(fastest.hours) },
+        fastest: { gaId: fastest.gaId, title: actions.get(fastest.gaId)?.title ?? null, hours: round3(fastest.hours) },
       };
     }
 
@@ -230,13 +208,13 @@ export function computeRecaps(
     if (posts && posts.posts >= MIN_POSTS) community = { posts: posts.posts, upvotes: posts.upvotes, badges };
     else if (badges.length > 0) community = { posts: 0, upvotes: 0, badges };
 
-    // Every cohort DRep has a Builder value, so every DRep gets an archetype.
-    const archetype = archetypes.get(d.drepId);
-    if (!archetype) throw new Error(`no archetype for ${d.drepId}`);
+    // A DRep left in no dimension (every value zero or below a minimum) gets
+    // the Ever-Present type with the neutral why line, no number.
+    const archetype = archetypes.get(d.drepId) ?? { id: 'ever-present', shareBelow: null };
 
     const base: Omit<RecapPayload, 'summary'> = {
       drepId: d.drepId,
-      name: d.name ?? shortDrepId(d.drepId),
+      name: d.name ?? truncateIdMiddle(d.drepId),
       votes: {
         total: year.length,
         yes: year.filter((c) => c.current.vote === 'Yes').length,

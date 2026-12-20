@@ -1,5 +1,7 @@
 // Number and text formatting for the recap cards. Pure, no React.
 
+import type { RecapPayload } from '@/lib/recap/types.js';
+
 /** Joins a number to its unit, so a line never breaks between "69" and "%". */
 export const NBSP = '\u00a0';
 
@@ -40,6 +42,50 @@ export function duration(hours: number): { value: number; decimals: number; unit
 export function durationText(hours: number): string {
   const d = duration(hours);
   return `${d.value.toFixed(d.decimals)}${NBSP}${d.unit}`;
+}
+
+/**
+ * Growth headline, shared by the growth card and the summary. A number is a
+ * percent (a multiplier from +100 % on), a string is the gain in lovelace.
+ */
+export function growthText(value: number | string): string {
+  if (typeof value === 'string') return `+${adaShort(lovelaceToAda(value))}`;
+  return value >= 100 ? `${((value + 100) / 100).toFixed(1)}x` : `+${pct(value)}`;
+}
+
+/** The growth value as the summary stores it: the percent, or the gain in lovelace from a start without one. */
+export function growthValue(g: NonNullable<RecapPayload['growth']>): number | string {
+  return g.growthPct ?? (BigInt(g.toLovelace) - BigInt(g.fromLovelace)).toString();
+}
+
+const SUMMARY_LABELS: Record<RecapPayload['summary'][number]['key'], string> = {
+  votes: 'votes cast',
+  participation: 'decided actions voted on',
+  rationale: 'votes with a rationale',
+  speed: 'typical time to vote',
+  growth: 'voting power growth',
+  treasury: 'largest withdrawal voted on',
+  posts: 'posts on DRepTalk',
+};
+
+/** One summary stat as printed, with the same formatters the cards use. */
+export function summaryStat(s: RecapPayload['summary'][number], p: RecapPayload): { value: string; label: string } {
+  const label = SUMMARY_LABELS[s.key];
+  const v = s.value;
+  switch (s.key) {
+    case 'participation':
+      return { value: `${v} of ${p.participation?.eligible ?? v}`, label };
+    case 'rationale':
+      return { value: pct(Number(v)), label };
+    case 'speed':
+      return { value: durationText(Number(v)), label };
+    case 'growth':
+      return { value: growthText(v), label };
+    case 'treasury':
+      return { value: adaShort(lovelaceToAda(String(v))), label };
+    default:
+      return { value: String(v), label };
+  }
 }
 
 /** Shortens a title to `max` characters at a word boundary where possible. */

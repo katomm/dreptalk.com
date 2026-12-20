@@ -7,6 +7,7 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const T0 = YEAR_START_MS + 10 * DAY;
 const NOW = YEAR_START_MS + 300 * DAY;
+const ADA = 1_000_000n;
 
 // Epoch 100 starts on 2026-01-01, every epoch lasts 5 days, so epoch 112
 // starts in March and epoch 173 starts on 2027-01-01.
@@ -101,6 +102,21 @@ describe('computeRecaps', () => {
     expect(p?.speed?.fastest).toEqual({ gaId: 'a-ga0', title: 'Title a-ga0', hours: 1 });
   });
 
+  it('keeps the fastest vote to three decimals of an hour, so minutes stay exact', () => {
+    const MIN = 60_000;
+    const actions = [
+      ...Array.from({ length: 10 }, (_, i) => action(`a-ga${i}`, { submittedAtMs: T0 })),
+      ...Array.from({ length: 10 }, (_, i) => action(`b-ga${i}`, { submittedAtMs: T0 })),
+    ];
+    const votes = [
+      vote('a', 'a-ga0', { blockTimeMs: T0 + 8 * MIN }),
+      ...Array.from({ length: 9 }, (_, i) => vote('a', `a-ga${i + 1}`, { blockTimeMs: T0 + (i + 1) * HOUR })),
+      ...yearVotes('b', 10, 'b-ga', { blockTimeMs: T0 + 200 * HOUR }),
+    ];
+    const p = computeRecaps(makeInput({ dreps: [drep('a'), drep('b')], votes, actions }), NOW).payloads.get('a');
+    expect(p?.speed?.fastest.hours).toBe(0.133);
+  });
+
   it('gives no payload below 10 year votes but keeps 10 or more in the cohort', () => {
     const input = makeInput({
       dreps: [drep('a'), drep('b'), drep('drep_always_abstain')],
@@ -172,19 +188,74 @@ describe('computeRecaps', () => {
       dreps: [drep('a', { registeredEpoch: 112 })],
       votes: yearVotes('a', 10),
       power: [
-        { drepId: 'a', epoch: 112, lovelace: 100_000_000n, delegators: 2 },
-        { drepId: 'a', epoch: 150, lovelace: 200_000_000n, delegators: 5 },
+        { drepId: 'a', epoch: 112, lovelace: 1_000n * ADA, delegators: 2 },
+        { drepId: 'a', epoch: 150, lovelace: 2_000n * ADA, delegators: 5 },
       ],
     });
     const g = computeRecaps(input, NOW).payloads.get('a')?.growth;
     expect(g).toEqual({
-      fromLovelace: '100000000',
-      toLovelace: '200000000',
+      fromLovelace: '1000000000',
+      toLovelace: '2000000000',
       growthPct: 100,
-      series: ['100000000', '200000000'],
+      series: ['1000000000', '2000000000'],
       sinceMonth: 'March',
+      endMonth: 'September',
       delegatorDelta: 3,
     });
+  });
+
+  it('treats a start below 1,000 ada like a zero start and shows the ada gain', () => {
+    const input = makeInput({
+      dreps: [drep('a'), drep('b')],
+      votes: [...yearVotes('a', 10), ...yearVotes('b', 10)],
+      power: [
+        // Half an ada to 5M ada would read as an absurd percent or "Infinityx".
+        { drepId: 'a', epoch: 100, lovelace: ADA / 2n, delegators: 1 },
+        { drepId: 'a', epoch: 170, lovelace: 5_000_000n * ADA, delegators: 9 },
+        { drepId: 'b', epoch: 100, lovelace: 999n * ADA, delegators: 1 },
+        { drepId: 'b', epoch: 170, lovelace: 2_000n * ADA, delegators: 2 },
+      ],
+    });
+    const { payloads } = computeRecaps(input, NOW);
+    expect(payloads.get('a')?.growth?.growthPct).toBeNull();
+    expect(payloads.get('a')?.growth?.endMonth).toBe('December');
+    expect(payloads.get('a')?.summary.find((s) => s.key === 'growth')?.value).toBe('4999999500000');
+    expect(payloads.get('b')?.growth?.growthPct).toBeNull();
+  });
+
+  it('hides growth below 1 ada or below 1 %', () => {
+    const input = makeInput({
+      dreps: [drep('a'), drep('b'), drep('c')],
+      votes: [...yearVotes('a', 10), ...yearVotes('b', 10), ...yearVotes('c', 10)],
+      power: [
+        // Less than one ada gained from a zero start.
+        { drepId: 'a', epoch: 100, lovelace: 0n, delegators: 0 },
+        { drepId: 'a', epoch: 150, lovelace: ADA - 1n, delegators: 1 },
+        // 0.5 % from a large start.
+        { drepId: 'b', epoch: 100, lovelace: 1_000_000n * ADA, delegators: 5 },
+        { drepId: 'b', epoch: 150, lovelace: 1_005_000n * ADA, delegators: 5 },
+        // Exactly 1 % and exactly 1 ada from zero are shown.
+        { drepId: 'c', epoch: 100, lovelace: 1_000n * ADA, delegators: 5 },
+        { drepId: 'c', epoch: 150, lovelace: 1_010n * ADA, delegators: 5 },
+      ],
+    });
+    const { payloads } = computeRecaps(input, NOW);
+    expect(payloads.get('a')?.growth).toBeNull();
+    expect(payloads.get('b')?.growth).toBeNull();
+    expect(payloads.get('c')?.growth?.growthPct).toBe(1);
+    const one = computeRecaps(
+      makeInput({
+        dreps: [drep('d')],
+        votes: yearVotes('d', 10),
+        power: [
+          { drepId: 'd', epoch: 100, lovelace: 0n, delegators: 0 },
+          { drepId: 'd', epoch: 150, lovelace: ADA, delegators: 1 },
+        ],
+      }),
+      NOW,
+    ).payloads.get('d');
+    expect(one?.growth?.growthPct).toBeNull();
+    expect(one?.summary.find((s) => s.key === 'growth')?.value).toBe('1000000');
   });
 
   it('shows growth from a zero start without a percent', () => {
@@ -200,8 +271,9 @@ describe('computeRecaps', () => {
     expect(p?.growth?.growthPct).toBeNull();
     expect(p?.growth?.sinceMonth).toBeNull();
     expect(p?.growth?.toLovelace).toBe('500000000');
+    // The raw gain in lovelace, the page prints it as "+500 ada".
     const stat = p?.summary.find((s) => s.key === 'growth');
-    expect(stat?.value).toBe('+500 ada');
+    expect(stat?.value).toBe('500000000');
   });
 
   it('ignores a power row in an epoch that starts in 2027', () => {
@@ -209,14 +281,15 @@ describe('computeRecaps', () => {
       dreps: [drep('a')],
       votes: yearVotes('a', 10),
       power: [
-        { drepId: 'a', epoch: 173, lovelace: 50n, delegators: 1 },
-        { drepId: 'a', epoch: 100, lovelace: 100n, delegators: 1 },
-        { drepId: 'a', epoch: 170, lovelace: 200n, delegators: 1 },
+        { drepId: 'a', epoch: 173, lovelace: 50n * ADA, delegators: 1 },
+        { drepId: 'a', epoch: 100, lovelace: 100n * ADA, delegators: 1 },
+        { drepId: 'a', epoch: 170, lovelace: 200n * ADA, delegators: 1 },
       ],
     });
     const g = computeRecaps(input, NOW).payloads.get('a')?.growth;
-    expect(g?.toLovelace).toBe('200');
-    expect(g?.series).toEqual(['100', '200']);
+    expect(g?.toLovelace).toBe('200000000');
+    expect(g?.series).toEqual(['100000000', '200000000']);
+    expect(g?.endMonth).toBe('December');
   });
 
   it('counts a Dec 2025 vote on an action decided in Jan 2026 for participation', () => {
@@ -309,10 +382,10 @@ describe('computeRecaps', () => {
       dreps: [drep('a'), drep('b')],
       votes: [...yearVotes('a', 10), ...yearVotes('b', 10)],
       power: [
-        { drepId: 'a', epoch: 100, lovelace: 1n, delegators: null },
-        { drepId: 'a', epoch: 150, lovelace: 2n, delegators: 10 },
-        { drepId: 'b', epoch: 100, lovelace: 1n, delegators: 3 },
-        { drepId: 'b', epoch: 150, lovelace: 2n, delegators: null },
+        { drepId: 'a', epoch: 100, lovelace: 1n * ADA, delegators: null },
+        { drepId: 'a', epoch: 150, lovelace: 2n * ADA, delegators: 10 },
+        { drepId: 'b', epoch: 100, lovelace: 1n * ADA, delegators: 3 },
+        { drepId: 'b', epoch: 150, lovelace: 2n * ADA, delegators: null },
       ],
     });
     const { payloads } = computeRecaps(input, NOW);
@@ -349,20 +422,21 @@ describe('computeRecaps', () => {
       ],
       actions: [action('tw', { type: 'TreasuryWithdrawals', withdrawalLovelace: 25_000_000_000_000n })],
       power: [
-        { drepId: 'a', epoch: 100, lovelace: 100n, delegators: 1 },
-        { drepId: 'a', epoch: 150, lovelace: 150n, delegators: 2 },
+        { drepId: 'a', epoch: 100, lovelace: 10_000n * ADA, delegators: 1 },
+        { drepId: 'a', epoch: 150, lovelace: 15_000n * ADA, delegators: 2 },
       ],
       posts: new Map([['a', { posts: 4, upvotes: 1 }]]),
     });
     const { payloads } = computeRecaps(input, NOW);
     const a = payloads.get('a');
+    // Raw values only, the page formats them like the cards.
     expect(a?.summary).toEqual([
-      { key: 'votes', value: '11', label: 'votes cast' },
-      { key: 'rationale', value: '90 %', label: 'votes with a rationale' },
-      { key: 'growth', value: '+50 %', label: 'voting power growth' },
-      { key: 'treasury', value: '25M ada', label: 'largest withdrawal voted on' },
+      { key: 'votes', value: 11 },
+      { key: 'rationale', value: 90 },
+      { key: 'growth', value: 50 },
+      { key: 'treasury', value: '25000000000000' },
     ]);
-    expect(payloads.get('b')?.summary).toEqual([{ key: 'votes', value: '12', label: 'votes cast' }]);
+    expect(payloads.get('b')?.summary).toEqual([{ key: 'votes', value: 12 }]);
   });
 
   it('handles a cohort of two DReps (preprod) without throwing, with empty dimensions', () => {
@@ -373,7 +447,7 @@ describe('computeRecaps', () => {
     const { cohort, payloads } = computeRecaps(input, NOW);
     expect(cohort).toHaveLength(2);
     const p = payloads.get('drep1abcdefghijklmnopqrstuvwxyz');
-    expect(p?.name).toBe('drep1abcde…wxyz');
+    expect(p?.name).toBe('drep1abcd...stuvwxyz');
     expect(p).toMatchObject({
       participation: null,
       rationale: null,
@@ -382,7 +456,7 @@ describe('computeRecaps', () => {
       growth: null,
       community: null,
     });
-    expect(p?.summary).toEqual([{ key: 'votes', value: '10', label: 'votes cast' }]);
+    expect(p?.summary).toEqual([{ key: 'votes', value: 10 }]);
     expect(() => JSON.stringify(p)).not.toThrow();
   });
 });

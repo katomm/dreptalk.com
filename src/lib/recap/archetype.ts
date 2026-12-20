@@ -6,6 +6,7 @@ import { median } from '../analytics/median.js';
 import { firstCasts, inYear, speedGaps } from './casts.js';
 import { midRank, strictShareBelow } from './rank.js';
 import type { ArchetypeId, ArchetypeResult, RecapInput, RecapVote } from './types.js';
+import { RECAP_YEAR } from './year.js';
 
 export type { ArchetypeId, ArchetypeResult } from './types.js';
 
@@ -42,14 +43,19 @@ const MIN_WITHDRAWAL_VOTES = 5;
 const MIN_CHANGES = 2;
 const MIN_RATIONALES = 5;
 
-/** The group each dimension ranks within, named in the why line. */
-const GROUPS: Record<ArchetypeId, string> = {
-  builder: 'DReps',
+/** Every DRep with a recap is ranked within this group. */
+export const COHORT_GROUP = `DReps with 10 or more votes in ${RECAP_YEAR}`;
+/** The group the participation share is taken in. */
+export const PARTICIPATION_GROUP = `DReps with 10 or more votes and 5 or more decided actions in ${RECAP_YEAR}`;
+
+/** The group each dimension ranks within, named in the why line. Derived at render time, never stored. */
+export const ARCHETYPE_GROUPS: Record<ArchetypeId, string> = {
+  builder: COHORT_GROUP,
   'early-bird': `DReps with ${MIN_SPEED_VOTES} or more timed votes`,
   'in-sync': `DReps with ${MIN_IN_SYNC_VOTES} or more votes on passed or expired actions`,
-  'ever-present': 'DReps',
-  independent: `DReps with ${MIN_INDEPENDENT_VOTES} or more Yes or No votes`,
-  explainer: 'DReps',
+  'ever-present': PARTICIPATION_GROUP,
+  independent: COHORT_GROUP,
+  explainer: COHORT_GROUP,
   'treasury-guardian': `DReps with ${MIN_WITHDRAWAL_VOTES} or more withdrawal votes`,
   rethinker: `DReps with ${MIN_CHANGES} or more vote changes`,
   // Rationale texts are only fetched for DReps above the rationale gate.
@@ -86,7 +92,7 @@ export const ARCHETYPE_COPY: Record<ArchetypeId, Copy> = {
   ),
   'ever-present': copy(
     'The Ever-Present',
-    'Shows up to vote on decided actions.',
+    'Shows up to vote on governance actions.',
     'Voted on a larger share of decided actions than',
   ),
   independent: copy(
@@ -221,8 +227,17 @@ export function dimensionValues(input: RecapInput, cohort: string[]): Map<Archet
 const EPSILON = 1e-12;
 
 /**
+ * A zero in these dimensions never wins them: an abstain-only DRep without
+ * rationales is not the Builder, Explainer or Treasury Guardian. Zeros stay in
+ * the ranking lists, so every printed share is still taken over the whole group.
+ */
+const ZERO_NEVER_WINS = new Set<ArchetypeId>(['builder', 'explainer', 'independent', 'treasury-guardian']);
+
+/**
  * Highest weighted mid-rank wins. A tie goes to the archetype with fewer DReps
- * among those without a tie, then to the fixed order.
+ * among those without a tie, then to the fixed order. A DRep without any
+ * candidate dimension is left out, the caller gives it the Ever-Present type
+ * without a number.
  */
 export function assignArchetypes(values: Map<ArchetypeId, Map<string, number>>): Map<string, ArchetypeResult> {
   const lists = new Map<ArchetypeId, number[]>();
@@ -235,6 +250,7 @@ export function assignArchetypes(values: Map<ArchetypeId, Map<string, number>>):
     if (!m) continue;
     const list = lists.get(id) ?? [];
     for (const [drepId, v] of m) {
+      if (v === 0 && ZERO_NEVER_WINS.has(id)) continue;
       const score = midRank(list, v) * ARCHETYPE_WEIGHTS[id];
       const top = bestScore.get(drepId);
       if (top === undefined || score > top + EPSILON) {
@@ -255,7 +271,7 @@ export function assignArchetypes(values: Map<ArchetypeId, Map<string, number>>):
     const id = ids.reduce((a, b) => ((counts.get(b) ?? 0) < (counts.get(a) ?? 0) ? b : a));
     const v = values.get(id)?.get(drepId) ?? 0;
     const shareBelow = strictShareBelow(lists.get(id) ?? [], v);
-    out.set(drepId, { id, shareBelow: shareBelow >= 50 ? shareBelow : null, group: GROUPS[id] });
+    out.set(drepId, { id, shareBelow: shareBelow >= 50 ? shareBelow : null });
   }
   return out;
 }

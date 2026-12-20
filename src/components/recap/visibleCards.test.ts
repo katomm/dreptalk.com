@@ -16,11 +16,12 @@ const full: RecapPayload = {
     growthPct: 100,
     series: ['1000000', '2000000'],
     sinceMonth: null,
+    endMonth: 'December',
     delegatorDelta: 3,
   },
   community: { posts: 4, upvotes: 2, badges: ['first-vote'] },
-  archetype: { id: 'builder', shareBelow: 60, group: 'DReps' },
-  summary: [{ key: 'votes', value: '20', label: 'votes cast' }],
+  archetype: { id: 'builder', shareBelow: 60 },
+  summary: [{ key: 'votes', value: 20 }],
   asOf: 0,
 };
 
