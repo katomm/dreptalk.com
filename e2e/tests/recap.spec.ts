@@ -1,0 +1,83 @@
+import { expect, type Page, test } from '@playwright/test';
+import { test as walletTest } from './fixtures.js';
+import { waitForHydration } from './helpers.js';
+
+// Recap fixtures from e2e/seed.sql: the E2E Test DRep with every card (10),
+// and a registered but inactive DRep with the four fixed cards only.
+// These tests use the plain Playwright test, so no wallet is injected.
+const FULL = '/recap/2026/e2e-test-drep/';
+const INACTIVE = '/recap/2026/e2e-inactive-drep/';
+
+const card = (page: Page) => page.locator('.recap-card').last();
+
+async function toSummary(page: Page, presses: number) {
+  for (let i = 0; i < presses; i++) await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.recap-card[data-card="summary"]')).toBeVisible();
+}
+
+test('the recap opens on the intro and the arrow keys reach the summary', async ({ page }) => {
+  await page.goto(FULL);
+  await expect(page.getByRole('heading', { name: "E2E Test DRep's 2026 in Cardano governance" })).toBeVisible();
+  await expect(page).toHaveTitle(/E2E Test DRep's 2026 in Cardano governance/);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /\/og\/recap\/2026\/e2e-test-drep\.png\?v=/);
+  await toSummary(page, 9);
+  await expect(card(page).getByRole('link', { name: 'Share on X' })).toHaveAttribute('href', /^https:\/\/x\.com\/intent\/post\?text=/);
+  await expect(card(page).getByRole('link', { name: 'Download image' })).toHaveAttribute('href', /\.png\?v=.+&download=1$/);
+});
+
+test('with reduced motion the story does not advance on its own', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(FULL);
+  await expect(page.locator('.recap-card[data-card="intro"]')).toBeVisible();
+  const bar = page.locator('.recap-bars b').first();
+  const before = await bar.evaluate((el) => el.getBoundingClientRect().width);
+  await page.waitForTimeout(7_000);
+  expect(await bar.evaluate((el) => el.getBoundingClientRect().width)).toBe(before);
+  await expect(page.locator('.recap-card[data-card="intro"]')).toBeVisible();
+});
+
+test('without a wallet the summary offers to copy the DRep ID', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto(FULL);
+  await waitForHydration(page);
+  await toSummary(page, 9);
+  // The wallet scan gives up after about 6 s.
+  const copyId = card(page).getByRole('button', { name: 'Copy DRep ID' });
+  await expect(copyId).toBeVisible({ timeout: 10_000 });
+  await expect(card(page).getByText("Open this page in your wallet's browser to delegate.")).toBeVisible();
+  await copyId.click();
+  await expect(page.getByRole('status').filter({ hasText: 'DRep ID copied' })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('drep1yt3wqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqg8jz4t6');
+});
+
+test('an inactive DRep shows the inactive note instead of the delegate button', async ({ page }) => {
+  await page.goto(INACTIVE);
+  await waitForHydration(page);
+  await toSummary(page, 3);
+  await expect(card(page).getByText('This DRep is currently inactive, so a delegation would have no effect.')).toBeVisible();
+  await expect(card(page).getByRole('button', { name: /Delegate/ })).toHaveCount(0);
+});
+
+test('an unknown DRep redirects to the DRep directory', async ({ page }) => {
+  const res = await page.goto('/recap/2026/no-such-drep-e2e/');
+  expect(new URL(page.url()).pathname).toBe('/dreps/');
+  expect(res?.ok()).toBe(true);
+});
+
+walletTest('with a wallet the delegate dialog opens over the whole page', async ({ page }) => {
+  await page.goto(FULL);
+  await waitForHydration(page);
+  await toSummary(page, 9);
+  await card(page).getByRole('button', { name: 'Delegate voting power to this DRep' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Delegate voting power' });
+  await expect(dialog).toBeVisible();
+  // A transformed card would trap the fixed backdrop inside the story.
+  const backdrop = await page.locator('.drep-dialog__backdrop').boundingBox();
+  const viewport = page.viewportSize();
+  expect(backdrop?.width).toBe(viewport?.width);
+  expect(backdrop?.height).toBe(viewport?.height);
+  // The open dialog keeps the keyboard, the story stays on the summary.
+  await page.keyboard.press('ArrowLeft');
+  await expect(dialog).toBeVisible();
+});

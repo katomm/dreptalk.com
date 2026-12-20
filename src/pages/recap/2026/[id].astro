@@ -1,0 +1,79 @@
+---
+export const prerender = false;
+// A DRep's 2026 recap: an animated story of cards from the stored snapshot,
+// made to be shared on X. Whether the page exists always follows the live
+// dreps row (registered, not special, listed) plus a recap row for the year.
+// Shared, not searched for: noindex and no sitemap entry.
+import RecapStory from '@/components/recap/RecapStory.tsx';
+import Layout from '@/layouts/Layout.astro';
+import { currentNetwork } from '@/lib/api/response';
+import { drepCredentialHexFromId } from '@/lib/cardano/identity.js';
+import { getDrepByIdOrSlug } from '@/lib/db/dreps.js';
+import { getRecap, getRecapMeta } from '@/lib/db/recap.js';
+import { requestDb } from '@/lib/db/requestDb.js';
+import { loadTrackingViewer } from '@/lib/delegation/viewer';
+import { drepPath } from '@/lib/dreps/profile.js';
+import { cacheControlForSynced } from '@/lib/forum/view.js';
+import { recapCardVersion } from '@/lib/og/recapCard.js';
+import { ARCHETYPE_COPY } from '@/lib/recap/archetype.js';
+import { recapPageAllowed } from '@/lib/recap/gate.js';
+import { RECAP_YEAR } from '@/lib/recap/year.js';
+
+const db = requestDb();
+const id = Astro.params.id;
+const drep = db && id ? await getDrepByIdOrSlug(db, id) : null;
+if (!db || !drep) return Astro.redirect('/dreps/', 302);
+if (!recapPageAllowed(drep)) return Astro.redirect(drepPath(drep), 302);
+const [recap, meta] = await Promise.all([getRecap(db, RECAP_YEAR, drep.drepId), getRecapMeta(db, RECAP_YEAR)]);
+if (!recap) return Astro.redirect(drepPath(drep), 302);
+
+const key = drep.slug ?? drep.drepId;
+const pageUrl = `${Astro.url.origin}/recap/${RECAP_YEAR}/${key}/`;
+const ogImage = `/og/recap/${RECAP_YEAR}/${key}.png?v=${recapCardVersion(recap, drep.imageContentHash)}`;
+const downloadUrl = `${ogImage}&download=1`;
+const avatarUrl = drep.imageContentHash ? `/api/avatar/${drep.imageContentHash}` : null;
+const archetype = ARCHETYPE_COPY[recap.archetype.id].name;
+const title = `${recap.name}'s ${RECAP_YEAR} in Cardano governance`;
+
+// Until the snapshot is final the numbers can still move, so the page says when they were taken.
+const asOf = meta?.finalizedAt
+  ? null
+  : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(recap.asOf);
+
+const trackingViewer = await loadTrackingViewer(db, Astro.locals.user?.id ?? null);
+const network = currentNetwork().network;
+const target = {
+  drepId: drep.drepId,
+  slug: drep.slug,
+  name: recap.name,
+  credentialHex: drep.hex ?? drepCredentialHexFromId(drep.drepId),
+  isScript: drep.hasScript,
+};
+
+Astro.response.headers.set('Cache-Control', cacheControlForSynced(Astro.locals.user));
+---
+
+<Layout
+  title={title}
+  description={`${title}: ${archetype}. Votes, rationales and the governance type of the year on DRepTalk.`}
+  ogImage={ogImage}
+  noindex
+>
+  <div class="recap-page">
+    <RecapStory
+      client:load
+      payload={recap}
+      avatarUrl={avatarUrl}
+      target={target}
+      network={network}
+      viewer={trackingViewer}
+      inactive={!drep.active}
+      pageUrl={pageUrl}
+      downloadUrl={downloadUrl}
+    />
+    <noscript>
+      <p class="recap-asof">This recap is an animated story and needs JavaScript. <a href={drepPath(drep)}>Open the profile of {recap.name}</a>.</p>
+    </noscript>
+    {asOf && <p class="recap-asof">As of {asOf}</p>}
+  </div>
+</Layout>

@@ -70,6 +70,7 @@
     "drep-groups": "0.7.0",
     "jsonld": "^9.0.0",
     "marked": "^18.1.0",
+    "motion": "15.0.3",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "workers-og": "^0.0.27",

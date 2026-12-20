@@ -1,0 +1,280 @@
+// React island of the yearly recap page: a story of full-bleed cards with
+// progress bars, tap zones (left back, right on), arrow keys, press and hold to
+// pause and an auto-advance of 6.5 s per card. One Motion animation per card
+// drives both its progress bar and the advance, so a pause holds both. With
+// prefers-reduced-motion the cards show their final state and nothing advances
+// on its own.
+import { AnimatePresence, animate, type AnimationPlaybackControls, motion } from 'motion/react';
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
+import type { DrepTarget } from '@/components/DelegateDialog.js';
+import type { CardanoNetwork } from '@/lib/config/network.js';
+import type { TrackingViewer } from '@/lib/delegation/trackingOffer.js';
+import { ARCHETYPE_COPY } from '@/lib/recap/archetype.js';
+import { retryPendingRecapDelegation } from '@/lib/recap/reportDelegation.js';
+import type { RecapPayload } from '@/lib/recap/types.js';
+import { RECAP_YEAR } from '@/lib/recap/year.js';
+import { useCardanoWallets } from '@/lib/wallet/useCardanoWallets.js';
+import {
+  CARD_COLORS,
+  type CardId,
+  CommunityCard,
+  GrowthCard,
+  IntroCard,
+  ParticipationCard,
+  RationaleCard,
+  SpeedCard,
+  SummaryCard,
+  TreasuryCard,
+  TypeCard,
+  VotesCard,
+  visibleCards,
+} from './cards.js';
+import { ReduceMotion } from './motionParts.js';
+import RecapDelegate from './RecapDelegate.js';
+import './recap.css';
+
+const CARD_SECONDS = 6.5;
+/** A press longer than this pauses only, its release does not also move on. */
+const HOLD_MS = 250;
+
+interface Props {
+  payload: RecapPayload;
+  avatarUrl: string | null;
+  target: DrepTarget;
+  network: CardanoNetwork;
+  viewer: TrackingViewer;
+  inactive: boolean;
+  pageUrl: string;
+  downloadUrl: string;
+}
+
+export default function RecapStory({ payload, avatarUrl, target, network, viewer, inactive, pageUrl, downloadUrl }: Props) {
+  const cards = visibleCards(payload);
+  const last = cards.length - 1;
+  // Unknown until mount: the deck renders on the client only, so the server
+  // never emits start-of-animation styles that a reduced-motion visitor would keep.
+  const [reduce, setReduce] = useState<boolean | null>(null);
+  const [idx, setIdx] = useState(0);
+  const [dir, setDir] = useState(1);
+  const [toast, setToast] = useState<{ text: string; n: number } | null>(null);
+  const fills = useRef<(HTMLElement | null)[]>([]);
+  const clock = useRef<AnimationPlaybackControls | null>(null);
+  const held = useRef(false);
+  const pressedAt = useRef(0);
+  const { wallets, scanning } = useCardanoWallets();
+
+  useEffect(() => {
+    setReduce(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    void retryPendingRecapDelegation();
+  }, []);
+
+  // Mirrors idx without waiting for a render, so quick key presses each count.
+  const at = useRef(0);
+  const go = useCallback(
+    (to: number) => {
+      const cur = at.current;
+      if (to < 0 || to > last || to === cur) return;
+      at.current = to;
+      setDir(to > cur ? 1 : -1);
+      setIdx(to);
+    },
+    [last],
+  );
+
+  // Bars before the current card are full, after it empty. The current one
+  // fills over the card's time, or shows full with reduced motion.
+  useEffect(() => {
+    if (reduce === null) return;
+    fills.current.forEach((el, k) => {
+      if (el) el.style.width = k < idx || (k === idx && (reduce || idx === last)) ? '100%' : '0%';
+    });
+    const el = fills.current[idx];
+    if (reduce || idx === last || !el) return;
+    const controls = animate(el, { width: ['0%', '100%'] }, { duration: CARD_SECONDS, ease: 'linear', onComplete: () => go(idx + 1) });
+    if (held.current) controls.pause();
+    clock.current = controls;
+    return () => {
+      controls.stop();
+      clock.current = null;
+    };
+  }, [idx, reduce, last, go]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      // An open delegate dialog owns the keyboard, the story must not move under it.
+      if (document.querySelector('.drep-dialog')) return;
+      if (e.key === 'ArrowRight') go(at.current + 1);
+      else if (e.key === 'ArrowLeft') go(at.current - 1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [go]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 2200);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const press = () => {
+    held.current = true;
+    pressedAt.current = Date.now();
+    clock.current?.pause();
+  };
+  const release = () => {
+    if (!held.current) return;
+    held.current = false;
+    clock.current?.play();
+  };
+  const tap = (to: number) => {
+    // A long press already paused and resumed, it is not also a tap.
+    const long = pressedAt.current > 0 && Date.now() - pressedAt.current > HOLD_MS;
+    pressedAt.current = 0;
+    if (!long) go(to);
+  };
+
+  const id = cards[idx];
+  const colors = CARD_COLORS[id];
+  const archetype = ARCHETYPE_COPY[payload.archetype.id].name;
+  const shareText = `${payload.name}'s ${RECAP_YEAR} in Cardano governance: ${archetype}.`;
+  const shareUrl = `https://x.com/intent/post?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(pageUrl)}`;
+
+  const card = (cardId: CardId) => {
+    switch (cardId) {
+      case 'intro':
+        return <IntroCard p={payload} avatarUrl={avatarUrl} />;
+      case 'votes':
+        return <VotesCard p={payload} />;
+      case 'participation':
+        return <ParticipationCard p={payload} />;
+      case 'rationale':
+        return <RationaleCard p={payload} />;
+      case 'speed':
+        return <SpeedCard p={payload} />;
+      case 'treasury':
+        return <TreasuryCard p={payload} />;
+      case 'growth':
+        return <GrowthCard p={payload} />;
+      case 'community':
+        return <CommunityCard p={payload} />;
+      case 'type':
+        return <TypeCard p={payload} />;
+      case 'summary':
+        return (
+          <SummaryCard
+            p={payload}
+            avatarUrl={avatarUrl}
+            cta={
+              <>
+                <RecapDelegate
+                  target={target}
+                  network={network}
+                  viewer={viewer}
+                  inactive={inactive}
+                  pageUrl={pageUrl}
+                  drepId={payload.drepId}
+                  wallet={{ found: wallets.length > 0, scanning }}
+                  onCopied={(text) => setToast({ text, n: Date.now() })}
+                />
+                <div className="recap-cta__row">
+                  <a className="recap-btn recap-btn--ghost" href={shareUrl} target="_blank" rel="noopener noreferrer">
+                    Share on X
+                  </a>
+                  <a className="recap-btn recap-btn--ghost" href={downloadUrl} download>
+                    Download image
+                  </a>
+                </div>
+              </>
+            }
+          />
+        );
+    }
+  };
+
+  const section = (
+    <section
+      className="recap-card"
+      style={{ background: colors.bg, color: colors.ink }}
+      aria-roledescription="card"
+      aria-label={`Card ${idx + 1} of ${cards.length}`}
+      data-card={id}
+    >
+      {card(id)}
+    </section>
+  );
+
+  return (
+    <section
+      className="recap-stage"
+      style={{ '--recap-chrome': colors.ink } as CSSProperties}
+      aria-label={`${payload.name}'s ${RECAP_YEAR} recap`}
+    >
+      {reduce !== null && (
+        <ReduceMotion.Provider value={reduce}>
+          <div className="recap-bars" aria-hidden="true">
+            {cards.map((c, k) => (
+              <i key={c}>
+                <b
+                  ref={(el) => {
+                    fills.current[k] = el;
+                  }}
+                />
+              </i>
+            ))}
+          </div>
+          <span className="recap-brand" aria-hidden="true">
+            DRepTalk
+          </span>
+          {reduce ? (
+            section
+          ) : (
+            <AnimatePresence custom={dir}>
+              <motion.div
+                key={id}
+                className="recap-card-wrap"
+                custom={dir}
+                initial={{ opacity: 0, scale: dir > 0 ? 1.06 : 0.96 }}
+                animate={{ opacity: 1, scale: 1, transition: { duration: 0.45, ease: [0.2, 0.8, 0.2, 1] } }}
+                exit={{ opacity: 0, scale: dir > 0 ? 0.94 : 1.04, transition: { duration: 0.35 }, pointerEvents: 'none' }}
+              >
+                {section}
+              </motion.div>
+            </AnimatePresence>
+          )}
+          {idx > 0 && (
+            <button
+              type="button"
+              className="recap-tap recap-tap--back"
+              aria-label="Previous card"
+              onPointerDown={press}
+              onPointerUp={release}
+              onPointerLeave={release}
+              onPointerCancel={release}
+              onContextMenu={(e) => e.preventDefault()}
+              onClick={() => tap(idx - 1)}
+            />
+          )}
+          {idx < last && (
+            <button
+              type="button"
+              className="recap-tap recap-tap--next"
+              aria-label="Next card"
+              onPointerDown={press}
+              onPointerUp={release}
+              onPointerLeave={release}
+              onPointerCancel={release}
+              onContextMenu={(e) => e.preventDefault()}
+              onClick={() => tap(idx + 1)}
+            />
+          )}
+          {toast && (
+            <div key={toast.n} className="recap-toast" role="status">
+              {toast.text}
+            </div>
+          )}
+        </ReduceMotion.Provider>
+      )}
+    </section>
+  );
+}
