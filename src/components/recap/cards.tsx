@@ -9,6 +9,7 @@ import { RECAP_YEAR } from '@/lib/recap/year.js';
 import type { RecapPayload } from '@/lib/recap/types.js';
 import {
   adaShort,
+  adaSymbol,
   clip,
   duration,
   durationText,
@@ -50,7 +51,7 @@ export function visibleCards(p: RecapPayload): CardId[] {
 }
 
 export const VIOLET = '#6d28d9';
-const DARK = '#14101c';
+export const DARK = '#14101c';
 const LIME = '#d9f99d';
 const CORAL = '#ff6b5e';
 const TEAL = '#0f766e';
@@ -242,7 +243,7 @@ export function TreasuryCard({ p }: { p: RecapPayload }) {
         <Rise className="recap-rows">
           {t.rows.map((r) => (
             <div key={r.gaId} className="recap-row">
-              <b>{adaShort(lovelaceToAda(r.lovelace))}</b>
+              <b>{adaSymbol(lovelaceToAda(r.lovelace))}</b>
               <span className="recap-row__title">{r.title ? clip(r.title, 48) : 'Treasury withdrawal'}</span>
               <span className={`recap-vote recap-vote--${r.vote.toLowerCase()}`}>{r.vote}</span>
             </div>

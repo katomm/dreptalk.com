@@ -58,7 +58,8 @@ describe('recap cards', () => {
     expect(text(<GrowthCard p={BASE} />)).toContain('2.5x');
     cleanup();
     expect(summary).toContain(`120M${NBSP}ada`);
-    expect(text(<TreasuryCard p={BASE} />)).toContain(`120M${NBSP}ada`);
+    // The treasury rows are a tight column, so they put the ada symbol in front.
+    expect(text(<TreasuryCard p={BASE} />)).toContain('₳120M');
   });
 
   it('the speed card prints a fastest vote of 8 minutes as 8 minutes', () => {
