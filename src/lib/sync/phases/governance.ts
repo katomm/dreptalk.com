@@ -413,7 +413,7 @@ export const governancePhases: readonly SyncPhaseDef<GovernanceSyncContext>[] = 
     run: async (ctx) => {
       const nowSec = Math.floor(Date.now() / 1000);
       const res = await refreshBulk(ctx.db, ctx.koios, nowSec);
-      console.log(`[delegation-refresh] attempted=${res.attempted} resolved=${res.resolved} changed=${res.changed} failed=${res.failed}`);
+      console.log(`[delegation-refresh] attempted=${res.attempted} resolved=${res.resolved} changed=${res.changed} failed=${res.failed} unknown=${res.unknown}`);
       return { items: res.resolved, failed: res.failed };
     },
   },

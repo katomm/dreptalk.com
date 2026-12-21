@@ -341,6 +341,20 @@ export async function captureDelegatedSince(
   return (res.meta.changes ?? 0) > 0;
 }
 
+/**
+ * Marks a pending follow whose address a successful bulk call did not return:
+ * the chain has no account for it yet (a key that never held funds). Attempt
+ * without error, so the row stays pending and the cron moves it to the slow
+ * retry window. Only pending rows: a resolved account that goes missing keeps
+ * the error path.
+ */
+export async function markUnknownAccount(db: D1Database, userId: string, now: number): Promise<void> {
+  await db
+    .prepare(`UPDATE delegator_follows SET refresh_attempted_at = ?, refresh_error_at = NULL WHERE user_id = ? AND resolution_status = 'pending'`)
+    .bind(now, userId)
+    .run();
+}
+
 /** Marks a whole failed bulk batch: attempt + error, so rows wait the due window and errors are visible. */
 export async function markBatchError(db: D1Database, userIds: string[], now: number): Promise<void> {
   for (let i = 0; i < userIds.length; i += 40) {

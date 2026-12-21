@@ -10,6 +10,7 @@ import {
   getFollow,
   listFollowsMissingSince,
   markBatchError,
+  markUnknownAccount,
   setDelegatedSince,
   type ResolutionOutcome,
   type DelegatorFollowRow,
@@ -138,13 +139,18 @@ export async function resolveFollow(
 
 const BULK_DEFAULT_LIMIT = 200;
 const DUE_INTERVAL_SEC = 86_400; // once per day
+// A pending address Koios has no account for (a key that never held funds) is
+// re-checked weekly. The login path still resolves it at once, so someone who
+// funds the wallet and signs in again is not kept waiting.
+export const UNKNOWN_ACCOUNT_RETRY_SEC = 7 * 86_400;
 
 /**
  * Re-resolve the stalest DUE follows in one bulk Koios call. Due = never attempted
  * or attempted more than a day ago, stalest attempt first (fair, no starvation by
  * never-resolved rows since every attempt advances refresh_attempted_at). An
- * address absent from a successful batch could not be resolved (no account row
- * yet), treated as a failed resolution that stays pending, never a forced 'none'.
+ * address absent from a successful batch has no account on chain yet: a pending
+ * row stays pending without an error (counted as unknown, re-checked weekly), a
+ * resolved row keeps its baseline and counts as failed. Never a forced 'none'.
  * A total batch failure marks every attempted row errored so it waits the due
  * window and the failure is visible.
  */
@@ -153,34 +159,43 @@ export async function refreshBulk(
   koios: KoiosLike,
   now: number,
   limit = BULK_DEFAULT_LIMIT,
-): Promise<{ attempted: number; resolved: number; failed: number; changed: number }> {
-  const dueBefore = now - DUE_INTERVAL_SEC;
+): Promise<{ attempted: number; resolved: number; failed: number; changed: number; unknown: number }> {
+  // A pending row with an attempt but no error is one only markUnknownAccount
+  // writes, so it takes the weekly window. Everything else stays daily.
   const { results } = await db
     .prepare(
-      `SELECT user_id, stake_addr FROM delegator_follows
-        WHERE refresh_attempted_at IS NULL OR refresh_attempted_at <= ?
+      `SELECT user_id, stake_addr, resolution_status FROM delegator_follows
+        WHERE refresh_attempted_at IS NULL
+           OR (refresh_attempted_at <= ? AND NOT (resolution_status = 'pending' AND refresh_error_at IS NULL))
+           OR refresh_attempted_at <= ?
         ORDER BY COALESCE(refresh_attempted_at, 0), user_id
         LIMIT ?`,
     )
-    .bind(dueBefore, limit)
-    .all<Pick<DelegatorFollowRow, 'user_id' | 'stake_addr'>>();
-  if (results.length === 0) return { attempted: 0, resolved: 0, failed: 0, changed: 0 };
+    .bind(now - DUE_INTERVAL_SEC, now - UNKNOWN_ACCOUNT_RETRY_SEC, limit)
+    .all<Pick<DelegatorFollowRow, 'user_id' | 'stake_addr' | 'resolution_status'>>();
+  if (results.length === 0) return { attempted: 0, resolved: 0, failed: 0, changed: 0, unknown: 0 };
 
   const byAddr = new Map(results.map((r) => [r.stake_addr, r.user_id]));
+  const pending = new Set(results.filter((r) => r.resolution_status === 'pending').map((r) => r.user_id));
   let infos: AccountInfo[];
   try {
     infos = await koios.accountInfoBatch([...byAddr.keys()]);
   } catch {
     await markBatchError(db, [...byAddr.values()], now);
-    return { attempted: byAddr.size, resolved: 0, failed: byAddr.size, changed: 0 };
+    return { attempted: byAddr.size, resolved: 0, failed: byAddr.size, changed: 0, unknown: 0 };
   }
   const infoByAddr = new Map(infos.map((i) => [i.stake_address, i]));
 
-  let resolved = 0, failed = 0, changed = 0;
+  let resolved = 0, failed = 0, changed = 0, unknown = 0;
   for (const [stakeAddr, userId] of byAddr) {
-    const outcome = outcomeFor(infoByAddr.get(stakeAddr) ?? null); // absent = could not resolve, stays pending
+    const info = infoByAddr.get(stakeAddr) ?? null;
     try {
-      const r = await applyResolution(db, userId, outcome, now);
+      if (info == null && pending.has(userId)) {
+        await markUnknownAccount(db, userId, now);
+        unknown++;
+        continue;
+      }
+      const r = await applyResolution(db, userId, outcomeFor(info), now);
       if (r === 'error') failed++;
       else { resolved++; if (r === 'changed') changed++; }
     } catch {
@@ -191,7 +206,7 @@ export async function refreshBulk(
   }
 
   await captureBulkSince(db, koios, [...byAddr.values()], now);
-  return { attempted: byAddr.size, resolved, failed, changed };
+  return { attempted: byAddr.size, resolved, failed, changed, unknown };
 }
 
 /**
