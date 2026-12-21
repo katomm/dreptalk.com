@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 // each with a 2026 recap of a different governance type.
 
 // recapHomeCardVisible in src/lib/recap/year.ts: from the launch instant until mid January.
-const HOME_CARD_FROM = Date.UTC(2026, 11, 23, 8);
+const HOME_CARD_FROM = Date.UTC(2026, 11, 21, 17);
 const HOME_CARD_UNTIL = Date.UTC(2027, 0, 18);
 
 test('the overview lists the recaps and filters them by name and by type', async ({ page }) => {
