@@ -12,7 +12,8 @@ const text = (html: string) => html.replace(/<[^>]*>/g, ' ');
 describe('recap overview share card', () => {
   it('shows the title, the total and every type with its count, without the article', () => {
     const t = text(recapOverviewCardHtml({ year: 2026, types: TYPES }));
-    expect(t).toContain('DRep recaps 2026');
+    expect(t).toContain('Recaps 2026');
+    expect(t).not.toContain('DRep recaps');
     expect(t).toContain('95 DReps by governance type');
     expect(t).toContain('Builder');
     expect(t).toContain('Rethinker');

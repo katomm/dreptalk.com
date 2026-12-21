@@ -43,12 +43,12 @@ export function recapOverviewCardHtml(m: RecapOverviewCardModel): string {
     <div style="display:flex;position:absolute;width:360px;height:360px;left:-130px;bottom:-150px;border-radius:180px;background:${VIOLET_DEEP};"></div>
     <div style="display:flex;position:absolute;top:44px;right:56px;font-size:30px;font-weight:800;letter-spacing:-0.3px;color:${WHITE};">DRepTalk</div>
     <div style="display:flex;align-items:center;width:${OG_WIDTH}px;height:${OG_HEIGHT}px;padding:0 64px 0 80px;">
-      <div style="display:flex;flex-direction:column;width:420px;">
-        <div style="display:flex;font-size:72px;font-weight:800;line-height:1.04;letter-spacing:-1.5px;">DRep recaps ${m.year}</div>
+      <div style="display:flex;flex-direction:column;width:470px;">
+        <div style="display:flex;font-size:72px;font-weight:800;line-height:1.04;letter-spacing:-1.5px;">Recaps ${m.year}</div>
         <div style="display:flex;font-size:30px;font-weight:700;line-height:1.25;margin-top:24px;">Votes, rationales and types of every DRep</div>
         <div style="display:flex;font-size:30px;font-weight:800;color:${LIME};margin-top:28px;">Find your DRep</div>
       </div>
-      <div style="display:flex;flex-direction:column;flex:1;margin-left:40px;margin-top:40px;">
+      <div style="display:flex;flex-direction:column;flex:1;margin-left:24px;margin-top:40px;">
         <div style="display:flex;font-size:22px;font-weight:700;opacity:0.85;margin-bottom:10px;">${total} DReps by governance type</div>
         ${bars(m.types)}
       </div>
@@ -58,5 +58,5 @@ export function recapOverviewCardHtml(m: RecapOverviewCardModel): string {
 
 /** Cache-busting token: the image changes only when the counts per type change. */
 export function recapOverviewCardVersion(types: readonly RecapTypeCount[]): string {
-  return ogCardVersion(['recap-overview', ...types.map((t) => `${t.id}:${t.count}`)]);
+  return ogCardVersion(['recap-overview', 'title-2', ...types.map((t) => `${t.id}:${t.count}`)]);
 }
