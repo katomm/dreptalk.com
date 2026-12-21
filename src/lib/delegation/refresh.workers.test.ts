@@ -1,7 +1,7 @@
 /// <reference types="@cloudflare/workers-types" />
 import { describe, it, expect } from 'vitest';
 import { env } from 'cloudflare:test';
-import { resolveFollow, refreshBulk, SINCE_GIVE_UP_ATTEMPTS, SINCE_RETRY_SEC } from './refresh.js';
+import { resolveFollow, refreshBulk, SINCE_GIVE_UP_ATTEMPTS, SINCE_RETRY_SEC, UNKNOWN_ACCOUNT_RETRY_SEC } from './refresh.js';
 import { ensureFollow, getFollow, setDelegatedSince } from '../db/delegatorFollows.js';
 
 const db = () => env.DB as D1Database;
@@ -77,6 +77,62 @@ describe('refreshBulk', () => {
     const row = await getFollow(db(), 'b2');
     expect(row?.refresh_error_at).toBe(300_000);
     expect(row?.refresh_attempted_at).toBe(300_000); // advanced, so it is not re-picked immediately
+  });
+
+  it('counts a pending address Koios has no account for as unknown, not failed, and re-checks it weekly', async () => {
+    await ensureFollow(db(), 'u1', 'stake_test1u1', 0);
+    const seen: string[][] = [];
+    const koios = {
+      accountInfo: async () => null,
+      accountInfoBatch: async (addrs: string[]) => { seen.push(addrs); return []; },
+      accountUpdateHistoryBatch: async () => [],
+    };
+    const res = await refreshBulk(db(), koios as never, 1_000_000, 50);
+    expect(res).toMatchObject({ attempted: 1, failed: 0, unknown: 1, resolved: 0 });
+    const row = await getFollow(db(), 'u1');
+    expect(row?.resolution_status).toBe('pending');
+    expect(row?.refresh_error_at).toBeNull();
+    expect(row?.refresh_attempted_at).toBe(1_000_000);
+
+    // Two days later it is not due yet, after a week it is.
+    expect((await refreshBulk(db(), koios as never, 1_000_000 + 2 * 86_400, 50)).attempted).toBe(0);
+    expect((await refreshBulk(db(), koios as never, 1_000_000 + UNKNOWN_ACCOUNT_RETRY_SEC, 50)).unknown).toBe(1);
+    expect(seen).toHaveLength(2);
+  });
+
+  it('resolves an unknown address once Koios knows the account', async () => {
+    await ensureFollow(db(), 'u2', 'stake_test1u2', 0);
+    const empty = { accountInfo: async () => null, accountInfoBatch: async () => [], accountUpdateHistoryBatch: async () => [] };
+    await refreshBulk(db(), empty as never, 1_000_000, 50);
+    const funded = {
+      accountInfo: async () => null,
+      accountInfoBatch: async (addrs: string[]) => addrs.map((a) => acct(a, VALID_DREP_A)),
+      accountUpdateHistoryBatch: async () => [],
+    };
+    const res = await refreshBulk(db(), funded as never, 1_000_000 + UNKNOWN_ACCOUNT_RETRY_SEC, 50);
+    expect(res).toMatchObject({ resolved: 1, unknown: 0, failed: 0 });
+    expect((await getFollow(db(), 'u2'))?.drep_id).toBe(VALID_DREP_A);
+  });
+
+  it('keeps a resolved address that goes missing from the batch as a daily failure with its baseline', async () => {
+    await ensureFollow(db(), 'u3', 'stake_test1u3', 0);
+    const baseline = { accountInfo: async () => acct('stake_test1u3', VALID_DREP_A), accountInfoBatch: async () => [] };
+    await resolveFollow(db(), baseline as never, 'u3', 'stake_test1u3', 0);
+    const empty = { accountInfo: async () => null, accountInfoBatch: async () => [], accountUpdateHistoryBatch: async () => [] };
+    const res = await refreshBulk(db(), empty as never, 200_000, 50);
+    expect(res).toMatchObject({ failed: 1, unknown: 0 });
+    const row = await getFollow(db(), 'u3');
+    expect(row?.drep_id).toBe(VALID_DREP_A);
+    expect(row?.refresh_error_at).toBe(200_000);
+    expect((await refreshBulk(db(), empty as never, 200_000 + 86_400, 50)).attempted).toBe(1);
+  });
+
+  it('retries a pending row daily after a total batch failure', async () => {
+    await ensureFollow(db(), 'u4', 'stake_test1u4', 0);
+    const down = { accountInfo: async () => null, accountInfoBatch: async () => { throw new Error('down'); } };
+    await refreshBulk(db(), down as never, 500_000, 50);
+    const empty = { accountInfo: async () => null, accountInfoBatch: async () => [], accountUpdateHistoryBatch: async () => [] };
+    expect((await refreshBulk(db(), empty as never, 500_000 + 86_400, 50)).attempted).toBe(1);
   });
 });
 
