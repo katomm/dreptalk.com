@@ -17,6 +17,7 @@ import { cacheControlForSynced } from '@/lib/forum/view.js';
 import { recapCardVersion } from '@/lib/og/recapCard.js';
 import { ARCHETYPE_COPY } from '@/lib/recap/archetype.js';
 import { recapDisplayName, recapPageAllowed } from '@/lib/recap/gate.js';
+import { possessive } from '@/lib/recap/possessive.js';
 import { RECAP_YEAR } from '@/lib/recap/year.js';
 
 const db = requestDb();
@@ -39,7 +40,7 @@ const ogImage = `/og/recap/${RECAP_YEAR}/${key}.png?v=${recapCardVersion(recap, 
 const downloadUrl = `${ogImage}&download=1`;
 const avatarUrl = drep.imageContentHash ? `/api/avatar/${drep.imageContentHash}` : null;
 const archetype = ARCHETYPE_COPY[recap.archetype.id].name;
-const title = `${name}'s ${RECAP_YEAR} in Cardano governance`;
+const title = `${possessive(name)} ${RECAP_YEAR} in Cardano governance`;
 
 // Until the snapshot is final the numbers can still move, so the page says when they were taken.
 const asOf = meta?.finalizedAt

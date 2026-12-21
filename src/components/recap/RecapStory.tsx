@@ -10,6 +10,7 @@ import type { DrepTarget } from '@/components/DelegateDialog.js';
 import type { CardanoNetwork } from '@/lib/config/network.js';
 import type { TrackingViewer } from '@/lib/delegation/trackingOffer.js';
 import { ARCHETYPE_COPY } from '@/lib/recap/archetype.js';
+import { possessive } from '@/lib/recap/possessive.js';
 import { retryPendingRecapDelegation } from '@/lib/recap/reportDelegation.js';
 import type { RecapPayload } from '@/lib/recap/types.js';
 import { RECAP_YEAR } from '@/lib/recap/year.js';
@@ -176,7 +177,7 @@ export default function RecapStory({ payload, avatarUrl, target, network, viewer
   const id = cards[idx];
   const colors = CARD_COLORS[id];
   const archetype = ARCHETYPE_COPY[payload.archetype.id].name;
-  const shareText = `${payload.name}'s ${RECAP_YEAR} in Cardano governance: ${archetype}.`;
+  const shareText = `${possessive(payload.name)} ${RECAP_YEAR} in Cardano governance: ${archetype}.`;
   const shareUrl = `https://x.com/intent/post?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(pageUrl)}`;
 
   const card = (cardId: CardId) => {
@@ -250,7 +251,7 @@ export default function RecapStory({ payload, avatarUrl, target, network, viewer
       ref={stage}
       className="recap-stage"
       style={{ '--recap-chrome': colors.ink } as CSSProperties}
-      aria-label={`${payload.name}'s ${RECAP_YEAR} recap`}
+      aria-label={`${possessive(payload.name)} ${RECAP_YEAR} recap`}
       tabIndex={-1}
       data-paused={paused || undefined}
     >

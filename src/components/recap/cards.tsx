@@ -6,6 +6,7 @@ import { type ReactNode, useContext } from 'react';
 import { badgeImagePath, getBadge, TIER_SLUGS } from '../../../config/badges.js';
 import { ARCHETYPE_COPY, ARCHETYPE_GROUPS, COHORT_GROUP, PARTICIPATION_GROUP } from '@/lib/recap/archetype.js';
 import { formatAdaCompact } from '@/lib/format/ada.js';
+import { possessive } from '@/lib/recap/possessive.js';
 import { RECAP_YEAR } from '@/lib/recap/year.js';
 import type { RecapPayload } from '@/lib/recap/types.js';
 import {
@@ -88,7 +89,7 @@ export function IntroCard({ p, avatarUrl }: { p: RecapPayload; avatarUrl: string
         </Rise>
         <Rise>
           <h2 className="recap-title">
-            {p.name}'s {RECAP_YEAR} in Cardano governance
+            {possessive(p.name)} {RECAP_YEAR} in Cardano governance
           </h2>
         </Rise>
         <Rise className="recap-mid recap-accent">{ARCHETYPE_COPY[p.archetype.id].name}</Rise>

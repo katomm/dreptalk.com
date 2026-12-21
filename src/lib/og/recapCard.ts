@@ -4,6 +4,7 @@
 // satori rules as templates.ts: explicit display:flex, literal colours, images
 // as data URLs, inter-tag whitespace stripped.
 import { initial } from '../recap/initial.js';
+import { possessive } from '../recap/possessive.js';
 import type { RecapPayload } from '../recap/types.js';
 import { compact, esc } from './templates.js';
 import { OG_HEIGHT, OG_WIDTH } from './theme.js';
@@ -39,7 +40,7 @@ function avatar(name: string, dataUrl: string | null): string {
 }
 
 export function recapCardHtml(m: RecapCardModel): string {
-  const title = `${m.name}'s ${m.year} in Cardano governance`;
+  const title = `${possessive(m.name)} ${m.year} in Cardano governance`;
   return compact(`<div style="display:flex;position:relative;width:${OG_WIDTH}px;height:${OG_HEIGHT}px;background:${VIOLET};font-family:'Plus Jakarta Sans','Ada';color:${WHITE};overflow:hidden;">
     <div style="display:flex;position:absolute;width:560px;height:560px;right:-200px;top:-180px;border-radius:280px;background:${VIOLET_LIGHT};"></div>
     <div style="display:flex;position:absolute;width:360px;height:360px;left:-130px;bottom:-150px;border-radius:180px;background:${VIOLET_DEEP};"></div>
@@ -58,5 +59,5 @@ export function recapCardHtml(m: RecapCardModel): string {
     image only changes when what it shows changes, not on every recap run.
     `name` is the displayed name, the live DRep name before the stored one. */
 export function recapCardVersion(payload: RecapPayload, name: string, imageContentHash: string | null): string {
-  return ogCardVersion(['recap', payload.archetype.id, name, imageContentHash]);
+  return ogCardVersion(['recap', payload.archetype.id, possessive(name), imageContentHash]);
 }
