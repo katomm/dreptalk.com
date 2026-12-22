@@ -174,6 +174,18 @@ describe('orderByColumn', () => {
     expect(orderByColumn(rows, 'rationales')).toEqual(['small', 'big', 'silent']);
     expect(orderByColumn(rows, 'voted')).toEqual(['small', 'silent', 'big']);
   });
+  it('treats percents that read the same in the table as a tie', () => {
+    const rows = [
+      row('seldom', { participationPct: 63.46, rationalePct: 97.98 }),
+      row('always', { participationPct: 100, rationalePct: 97.56 }),
+    ];
+    expect(orderByColumn(rows, 'rationales')).toEqual(['always', 'seldom']);
+    const voted = [
+      row('silent', { participationPct: 99.38, rationalePct: 10 }),
+      row('explains', { participationPct: 99.36, rationalePct: 93.25 }),
+    ];
+    expect(orderByColumn(voted, 'voted')).toEqual(['explains', 'silent']);
+  });
   it('falls back to voting power, then the id, whatever the input order', () => {
     const rows = [row('b'), row('a'), row('c', { votingPower: '30000000001' })];
     expect(orderByColumn(rows, 'voted')).toEqual(['c', 'a', 'b']);

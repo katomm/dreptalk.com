@@ -138,12 +138,16 @@ function compareDesc(a: number | bigint | null, b: number | bigint | null): numb
 
 /**
  * Every DRep by one column, highest first and no value last. Many share the
- * same percent, so a tie goes by the other column before power and id.
+ * same percent, so a tie goes by the other column before power and id. Percents
+ * compare as the table shows them, so rows that read the same are a tie.
  */
 export function orderByColumn(rows: DrepOrderRow[], column: DrepListColumn): string[] {
+  const shown = (pct: number | null) => (pct === null ? null : wholePercent(pct));
   return rows
     .map((r) => {
-      const [key, tie] = column === 'voted' ? [r.participationPct, r.rationalePct] : [r.rationalePct, r.participationPct];
+      const voted = shown(r.participationPct);
+      const rationales = shown(r.rationalePct);
+      const [key, tie] = column === 'voted' ? [voted, rationales] : [rationales, voted];
       return { id: r.drepId, key, tie, power: parsePower(r.votingPower) };
     })
     .sort((a, b) =>
