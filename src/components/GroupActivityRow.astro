@@ -4,6 +4,7 @@
 // participant counts a group does not have.
 import type { GroupActivityEvent } from '@/lib/forum/activityFeed.js';
 import Avatar from '@/components/Avatar.astro';
+import LeadBadge from '@/components/LeadBadge.astro';
 import { AVATAR_SIZE } from '@/lib/forum/avatarSizes.js';
 import { USERS_PATH } from '@/lib/forum/icons.js';
 import { formatRelativeTime } from '@/lib/forum/view.js';
@@ -25,15 +26,16 @@ const time = formatRelativeTime(event.createdAt, now);
 ---
 
 <div class:list={['gact-row', { 'gact-row--wide': variant === 'discussions' }]}>
-  <Avatar seed={groupIdentSeedOf(group.id)} imageHash={group.imageHash} size={AVATAR_SIZE.rowLead} href={href} />
+  {variant === 'discussions' ? (
+    <LeadBadge path={USERS_PATH}>
+      <Avatar seed={groupIdentSeedOf(group.id)} imageHash={group.imageHash} size={AVATAR_SIZE.rowLead} href={href} />
+    </LeadBadge>
+  ) : (
+    <Avatar seed={groupIdentSeedOf(group.id)} imageHash={group.imageHash} size={AVATAR_SIZE.rowLead} href={href} />
+  )}
   {variant === 'discussions' ? (
     <div class="gact-body2">
-      <div class="gact-titlerow">
-        <svg class="gact-icon" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d={USERS_PATH} />
-        </svg>
-        <a class="gact-title2" href={href}>{name}</a>
-      </div>
+      <a class="gact-title2" href={href}>{name}</a>
       <p class="gact-meta2">{founded ? 'New DRep group' : 'DRep group dissolved'}<span class="gact-dot" aria-hidden="true">&middot;</span>{time}</p>
     </div>
   ) : (
@@ -79,9 +81,7 @@ const time = formatRelativeTime(event.createdAt, now);
   }
   .gact-row--wide { align-items: center; gap: 1rem; }
   .gact-body2 { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.2rem; }
-  .gact-titlerow { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
-  .gact-icon { flex-shrink: 0; color: var(--muted); }
-  .gact-title2 { font-weight: 600; font-size: 0.9375rem; color: var(--fg); text-decoration: none; }
+  .gact-title2 { align-self: flex-start; font-weight: 600; font-size: 0.9375rem; color: var(--fg); text-decoration: none; }
   .gact-title2:hover { text-decoration: underline; }
   .gact-meta2 { margin: 0; color: var(--muted); font-size: 0.8125rem; }
   .gact-dot { margin: 0 0.4rem; opacity: 0.6; }
