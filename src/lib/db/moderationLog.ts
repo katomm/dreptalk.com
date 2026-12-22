@@ -1,43 +1,53 @@
 /// <reference types="@cloudflare/workers-types" />
-// Read side of the moderation log. The rows are written by the
+// Read side of the public moderation log. The rows are written by the
 // posts_moderation_log_au trigger (migration 0144), never by app code.
+//
+// Everything returned here is public. The hide happens at the very moment of
+// the deciding flag, so an exact time could be matched with who was active
+// then: only the day leaves this module, and no flag count.
+
+/** What the public may learn about the post behind an entry. */
+export type ModerationLogPost =
+  | { state: 'linked'; id: string; topicSlug: string; topicTitle: string; governance: boolean }
+  /** The topic's opening post is hidden: title and slug are that author's words too. */
+  | { state: 'withheld' }
+  | { state: 'deleted' };
 
 export interface ModerationLogEntry {
   id: number;
-  postId: string;
+  /** UTC day, YYYY-MM-DD. */
+  day: string;
   /** True when the post was hidden, false when it became visible again. */
   hidden: boolean;
-  /** Flags on the post at that moment. */
-  flagCount: number;
-  /** ms */
-  createdAt: number;
-  /** Where the post lives, or null once the post or its topic is deleted. */
-  topic: { slug: string; title: string; governance: boolean } | null;
-}
-
-export interface ModerationSummary {
-  /** Posts hidden right now. */
-  hiddenPosts: number;
-  /** Flags in place right now, on any post. */
-  activeFlags: number;
+  post: ModerationLogPost;
 }
 
 interface Row {
   id: number;
   post_id: string;
   hidden: number;
-  flag_count: number;
-  created_at: number;
+  day: string;
   slug: string | null;
   title: string | null;
   source: string | null;
+  opening_hidden: number;
+}
+
+function publicPost(r: Row): ModerationLogPost {
+  if (r.slug === null || r.title === null) return { state: 'deleted' };
+  if (r.opening_hidden === 1) return { state: 'withheld' };
+  return { state: 'linked', id: r.post_id, topicSlug: r.slug, topicTitle: r.title, governance: r.source === 'governance' };
 }
 
 /** Most recent hide and restore events first. */
 export async function listModerationLog(db: D1Database, limit: number): Promise<ModerationLogEntry[]> {
   const res = await db
     .prepare(
-      `SELECT l.id, l.post_id, l.hidden, l.flag_count, l.created_at, t.slug, t.title, t.source
+      `SELECT l.id, l.post_id, l.hidden, date(l.created_at / 1000, 'unixepoch') AS day,
+              t.slug, t.title, t.source,
+              EXISTS (SELECT 1 FROM posts o
+                       WHERE o.topic_id = t.id AND o.author_id = t.author_id
+                         AND o.created_at = t.created_at AND o.hidden = 1) AS opening_hidden
          FROM moderation_log l
          LEFT JOIN posts p ON p.id = l.post_id AND p.deleted = 0
          LEFT JOIN topics t ON t.id = p.topic_id AND t.deleted = 0
@@ -46,26 +56,16 @@ export async function listModerationLog(db: D1Database, limit: number): Promise<
     )
     .bind(limit)
     .all<Row>();
-  return res.results.map((r) => ({
-    id: r.id,
-    postId: r.post_id,
-    hidden: r.hidden === 1,
-    flagCount: r.flag_count,
-    createdAt: r.created_at,
-    topic:
-      r.slug !== null && r.title !== null
-        ? { slug: r.slug, title: r.title, governance: r.source === 'governance' }
-        : null,
-  }));
+  return res.results.map((r) => ({ id: r.id, day: r.day, hidden: r.hidden === 1, post: publicPost(r) }));
 }
 
-/** The current state next to the history, so an empty log can be told from a broken one. */
-export async function moderationSummary(db: D1Database): Promise<ModerationSummary> {
+/** Posts hidden right now, in topics that still exist. */
+export async function countHiddenPosts(db: D1Database): Promise<number> {
   const row = await db
     .prepare(
-      `SELECT (SELECT COUNT(*) FROM posts WHERE hidden = 1 AND deleted = 0) AS hidden_posts,
-              (SELECT COUNT(*) FROM post_flags) AS active_flags`,
+      `SELECT COUNT(*) AS n FROM posts p JOIN topics t ON t.id = p.topic_id
+        WHERE p.hidden = 1 AND p.deleted = 0 AND t.deleted = 0`,
     )
-    .first<{ hidden_posts: number; active_flags: number }>();
-  return { hiddenPosts: row?.hidden_posts ?? 0, activeFlags: row?.active_flags ?? 0 };
+    .first<{ n: number }>();
+  return row?.n ?? 0;
 }

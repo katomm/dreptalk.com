@@ -1,0 +1,130 @@
+---
+// Public moderation log: the days on which community flags hid a post and on
+// which one became visible again. What may be shown about a post is decided in
+// lib/db/moderationLog.ts. Noindex, so search engines do not spread the titles
+// of flagged threads, and uncached, so a title goes as soon as it is withheld.
+export const prerender = false;
+
+import { getEntry } from 'astro:content';
+import Breadcrumbs from '@/components/Breadcrumbs.astro';
+import Layout from '@/layouts/Layout.astro';
+import { requestDb } from '@/lib/db/requestDb.js';
+import { countHiddenPosts, listModerationLog, type ModerationLogEntry } from '@/lib/db/moderationLog.js';
+import { FLAG_HIDE_THRESHOLD } from '@/lib/db/postFlags.js';
+import { threadPageUrl } from '@/lib/forum/paging.js';
+import { ogCardVersion } from '@/lib/og/version.js';
+
+const LIMIT = 200;
+
+Astro.response.headers.set('Cache-Control', 'no-store');
+
+const db = requestDb();
+let log: ModerationLogEntry[] | null = null;
+let hiddenNow = 0;
+try {
+  if (db) [log, hiddenNow] = await Promise.all([listModerationLog(db, LIMIT), countHiddenPosts(db)]);
+} catch (err) {
+  // Most likely migration 0144 has not been applied yet.
+  console.error('[moderation-log] read failed:', err);
+}
+if (!log) Astro.response.status = 503;
+
+// The share image of the matching help guide.
+const guide = (await getEntry('guides', 'moderation'))?.data;
+const ogImage = guide
+  ? `/og/help/moderation.png?v=${ogCardVersion([guide.title, guide.description, guide.category, guide.updated?.getTime()])}`
+  : undefined;
+
+const dayFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+---
+
+<Layout
+  title="Moderation log - DRepTalk"
+  description="When posts on DRepTalk were hidden by community flags, and when they became visible again."
+  ogImage={ogImage}
+  noindex
+>
+  <Breadcrumbs items={[{ label: 'Help', href: '/help/' }, { label: 'Moderation', href: '/help/moderation/' }, { label: 'Moderation log' }]} />
+
+  <h1>Moderation log</h1>
+  <p class="intro">
+    A post is hidden once {FLAG_HIDE_THRESHOLD} different people have flagged it, and becomes
+    visible again when enough flags are withdrawn. Both are listed here by day.
+  </p>
+
+  {!log && <p>The moderation log is not available right now.</p>}
+  {log && (
+    <>
+      <p>Posts hidden right now: {hiddenNow}</p>
+      {log.length === 0 ? (
+        <p class="muted">No post has been hidden since this log began.</p>
+      ) : (
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Day (UTC)</th>
+                <th>Change</th>
+                <th>Discussion</th>
+              </tr>
+            </thead>
+            <tbody>
+              {log.map(({ day, hidden, post }) => (
+                <tr>
+                  <td class="nowrap"><time datetime={day}>{dayFmt.format(new Date(day))}</time></td>
+                  <td class="nowrap">{hidden ? 'Hidden' : 'Visible again'}</td>
+                  <td>
+                    {post.state === 'linked' && (
+                      <a href={threadPageUrl({ slug: post.topicSlug, governance: post.governance, hash: `#post-${post.id}` })}>{post.topicTitle}</a>
+                    )}
+                    {post.state === 'withheld' && <span class="muted">Title not shown, the opening post is hidden</span>}
+                    {post.state === 'deleted' && <span class="muted">Deleted since</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {log.length === LIMIT && <p class="muted">Showing the latest {LIMIT} changes.</p>}
+    </>
+  )}
+</Layout>
+
+<style>
+  .intro {
+    color: var(--muted);
+    max-width: 62ch;
+    line-height: 1.6;
+  }
+  .muted {
+    color: var(--muted);
+  }
+  .table-wrap {
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+  }
+  thead tr {
+    text-align: left;
+    border-bottom: 2px solid var(--border);
+  }
+  tbody tr {
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th,
+  td {
+    padding: 0.5rem 0.75rem;
+  }
+  th:first-child,
+  td:first-child {
+    padding-left: 0;
+  }
+  .nowrap {
+    white-space: nowrap;
+  }
+</style>

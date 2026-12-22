@@ -4,7 +4,9 @@
 -- A trigger rather than an app write: it runs in the same transaction as the
 -- change, also covers manual SQL, and flagging keeps working on a database that
 -- has not been migrated yet.
--- No flagger is recorded, only how many flags the post had at that moment.
+-- No flagger is recorded, only how many flags the post had at that moment. The
+-- public page (src/pages/moderation-log/) shows neither the count nor the time
+-- of day, see src/lib/db/moderationLog.ts.
 CREATE TABLE moderation_log (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   post_id    TEXT NOT NULL,
