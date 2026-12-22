@@ -1,0 +1,40 @@
+---
+// Wraps the 40px avatar or tile that leads a list row and pins a small round type
+// icon to its lower right corner, so the row's title, caption and counts all start
+// on the same left edge. Decorative, the row text carries the meaning.
+interface Props {
+  /** Icon path on the shared 24x24 stroke grid (see lib/forum/icons.ts). */
+  path: string;
+}
+
+const { path } = Astro.props;
+---
+
+<span class="lead-badge">
+  <slot />
+  <span class="lead-badge__icon" aria-hidden="true">
+    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+      <path d={path} />
+    </svg>
+  </span>
+</span>
+
+<style>
+  .lead-badge { position: relative; display: inline-flex; flex-shrink: 0; }
+  /* Clicks fall through to the linked avatar underneath. */
+  .lead-badge__icon {
+    position: absolute;
+    right: -5px;
+    bottom: -5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 999px;
+    color: var(--muted);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    pointer-events: none;
+  }
+</style>
