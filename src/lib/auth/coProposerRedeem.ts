@@ -12,7 +12,7 @@
 // or race redemption of a grant it was never handed the invite link for;
 // possession of the link is what gates redemption, not knowledge of the id.
 import { issueNonce } from './nonce.js';
-import { rolesFromUser } from './roles.js';
+import { grantDoorRoles } from './roles.js';
 import { sessionGrantRoles } from './derivedRoles.js';
 import { governanceActionTitle } from '../governance/view.js';
 import { lookupInviteByCode, redeemGrant } from '../db/proposerGrants.js';
@@ -199,8 +199,9 @@ async function handleRedeemGrantInternal(input: RedeemGrantInput, deps?: RedeemG
 
   // Step 7: the account's own roles plus the derived ones. The grant was just
   // claimed, so co-proposer is always among them, and a draft invite holder
-  // keeps draft-author. proposer only comes from the user row itself.
-  const roles = await sessionGrantRoles(db, user.id, rolesFromUser(user, null), nowSec);
+  // keeps draft-author. proposer only comes from the user row itself, the
+  // drep, spo and cc flags need the writer door's on-chain check.
+  const roles = await sessionGrantRoles(db, user.id, grantDoorRoles(user, null), nowSec);
 
   // Step 8: mint the session and return it. If this throws, the outer catch
   // reports 500. The grant claim above already committed, so it stays active
@@ -210,7 +211,7 @@ async function handleRedeemGrantInternal(input: RedeemGrantInput, deps?: RedeemG
     {
       id: user.id,
       roles,
-      drepId: user.drep_id,
+      drepId: null,
     },
     { now: nowSec, onCreate: sessionActivityHook(db), label: sessionDeviceLabel(input.userAgent) },
   );

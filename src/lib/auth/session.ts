@@ -291,14 +291,17 @@ export async function getSession(
       // Never let the idle TTL outlive the absolute cap.
       const ttl = renewalTtl(record, now);
       // Session re-put and index reads are independent (different keys): run concurrently.
-      const [, indexRaw] = await Promise.all([
+      const [, hashes] = await Promise.all([
         kv.put(sessKey(keyHash), JSON.stringify(record), { expirationTtl: ttl }),
-        kv.get(usessKey(record.userId)),
+        readHashIndex(kv, record.userId),
       ]);
-      // Also refresh the per-user index TTL so it never expires before live sessions.
-      if (indexRaw !== null) {
-        await kv.put(usessKey(record.userId), indexRaw, { expirationTtl: ttl });
-      }
+      // Refresh the per-user index with the full idle window, never this session's
+      // clamped ttl: a session near its cap must not shorten the index below the
+      // user's other live sessions. The renewing session puts itself back in, so an
+      // index that lost it (expiry or a concurrent write) heals here, and the
+      // device list and logout-all keep seeing it.
+      if (!hashes.includes(keyHash)) hashes.push(keyHash);
+      await kv.put(usessKey(record.userId), JSON.stringify(hashes), { expirationTtl: SESSION_TTL_SEC });
       // Best effort: piggyback the 6h renewal to refresh the D1 usage signal.
       try { opts?.onRenew?.(record.userId); } catch { /* activity tracking must never invalidate auth */ }
       // Best effort: tell the caller to slide the cookie alongside the record.

@@ -99,7 +99,6 @@ export async function cancelGroupAction(db: D1Database, id: string, now: number)
 /** An open group row with the wallet outputs its transaction spends. */
 export interface OpenInputs {
   id: string;
-  createdBy: string;
   feeInputs: OutRef[];
 }
 
@@ -120,21 +119,16 @@ function feeInputsOf(raw: unknown): OutRef[] {
 }
 
 /**
- * The open group rows, collecting or submitted and not resolved, with their fee inputs. Their
- * transactions may still reach the chain, so no new action may spend the same outputs. A
- * cancelled row is left out, its initiator chose to let it go.
+ * The open group rows one user opened, collecting or submitted and not resolved, with their fee
+ * inputs. Their transactions may still reach the chain, so no new action of that user may spend
+ * the same outputs. A cancelled row is left out, its initiator chose to let it go.
  */
-export async function openActionInputs(db: D1Database): Promise<OpenInputs[]> {
-  return openInputsOf(await db.prepare(Q.actionOpenInputs.sql).bind(OPEN_INPUT_ROWS).all<Record<string, unknown>>());
-}
-
-/** openActionInputs for the rows one user opened. */
 export async function openActionInputsOf(db: D1Database, userId: string): Promise<OpenInputs[]> {
   return openInputsOf(await db.prepare(Q.actionOpenInputsOf.sql).bind(userId, OPEN_INPUT_ROWS).all<Record<string, unknown>>());
 }
 
 const openInputsOf = (res: D1Result<Record<string, unknown>>): OpenInputs[] =>
-  (res.results ?? []).map((r) => ({ id: String(r.id), createdBy: String(r.created_by), feeInputs: feeInputsOf(r.fee_inputs) }));
+  (res.results ?? []).map((r) => ({ id: String(r.id), feeInputs: feeInputsOf(r.fee_inputs) }));
 
 /** The first open row that spends any of the inputs, null when none does. */
 export function actionHoldingInputs(open: readonly OpenInputs[], inputs: readonly OutRef[]): OpenInputs | null {
@@ -142,9 +136,9 @@ export function actionHoldingInputs(open: readonly OpenInputs[], inputs: readonl
   return open.find((o) => o.feeInputs.some((f) => wanted.has(outRefKey(f)))) ?? null;
 }
 
-/** The fee inputs the user's own open rows hold, each once. */
-export function inputsHeldBy(open: readonly OpenInputs[], userId: string): OutRef[] {
+/** The fee inputs the open rows hold, each once. */
+export function heldInputs(open: readonly OpenInputs[]): OutRef[] {
   const out = new Map<string, OutRef>();
-  for (const o of open) if (o.createdBy === userId) for (const f of o.feeInputs) out.set(outRefKey(f), f);
+  for (const o of open) for (const f of o.feeInputs) out.set(outRefKey(f), f);
   return [...out.values()];
 }
