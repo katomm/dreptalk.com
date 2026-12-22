@@ -1,0 +1,44 @@
+---
+// A column header that sorts a server-sorted table, highest first. A link, so
+// it works with the keyboard and without JavaScript. aria-sort sits only on the
+// column the table is sorted by.
+interface Props {
+  label: string;
+  /** Sorts by this column, or leaves the sort when it is the current one. */
+  href: string;
+  current: boolean;
+  class?: string;
+}
+
+const { label, href, current, class: className } = Astro.props;
+---
+
+<th scope="col" class={className} aria-sort={current ? 'descending' : undefined}>
+  <a class="th-sort" href={href} rel="nofollow" data-sort-header={label}>
+    {label}
+    <svg class="th-sort__icon" viewBox="0 0 10 6" width="9" height="6" aria-hidden="true"><path d="M5 6 0.5 0.5h9z"></path></svg>
+  </a>
+</th>
+
+<script>
+  // The link loads a new page. Keep the scroll position and the focus, so the
+  // header stays in place: on a phone the table starts below the first screen.
+  const KEY = 'dreptalk:sort-header';
+  try {
+    const saved = sessionStorage.getItem(KEY);
+    if (saved) {
+      sessionStorage.removeItem(KEY);
+      const { label, y } = JSON.parse(saved) as { label: string; y: number };
+      window.scrollTo(0, y);
+      document.querySelector<HTMLElement>(`[data-sort-header="${label}"]`)?.focus({ preventScroll: true });
+    }
+  } catch {}
+  document.addEventListener('click', (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    const header = (e.target as Element | null)?.closest<HTMLElement>('[data-sort-header]');
+    if (!header) return;
+    try {
+      sessionStorage.setItem(KEY, JSON.stringify({ label: header.dataset.sortHeader, y: window.scrollY }));
+    } catch {}
+  });
+</script>

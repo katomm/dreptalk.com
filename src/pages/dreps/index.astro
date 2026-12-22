@@ -28,17 +28,19 @@ import {
 import {
   DEFAULT_DREP_LIST_SORT,
   DREP_LIST_SORTS,
+  DREP_LIST_SORT_MODES,
   FIRST_GROUP_MIN_PARTICIPATION_PCT,
   drepListHref,
   drepListPage,
   explicitDrepListSort,
   firstGroupMiss,
   firstGroupStandingLine,
+  orderByColumn,
   orderDrepList,
   parseDrepListSort,
   utcDayKey,
   wholePercent,
-  type DrepListSort,
+  type DrepListColumn,
   type DrepListUrlState,
   type DrepOrderRow,
 } from '@/lib/dreps/listOrder.js';
@@ -54,6 +56,7 @@ import DonutRing from '@/components/DonutRing.astro';
 import Sparkline from '@/components/Sparkline.astro';
 import { computeDrepStatTrends } from '@/lib/dreps/statTrend.js';
 import DrepStatCard from '@/components/DrepStatCard.astro';
+import SortHeader from '@/components/SortHeader.astro';
 import Breadcrumbs from '@/components/Breadcrumbs.astro';
 import type { VitalCard } from '@/lib/statCard.js';
 import { influencePct } from '@/lib/dreps/profile.js';
@@ -77,6 +80,9 @@ const activeOnly = Astro.url.searchParams.get('all') !== '1';
 const sortParam = Astro.url.searchParams.get('sort');
 const sort = parseDrepListSort(sortParam);
 const sortInUrl = explicitDrepListSort(sortParam);
+// The two rankings have their own table and query. Every other order is the default table.
+const rankedBy = sort === 'power' || sort === 'delegators' ? sort : null;
+const column = sort === 'voted' || sort === 'rationales' ? sort : null;
 // Voting power floor of the first group, the same floor the match quiz uses.
 const floor = BigInt(MATCH_THRESHOLDS[currentNetwork().network].powerFloorLovelace);
 // Offset into the ordered listing. In the two rankings it is also the base for
@@ -94,6 +100,11 @@ const groupName = groupRead?.profile?.name ?? null;
 // drepListHref, which always returns the full "/dreps/" path.
 const listState: DrepListUrlState = { sortInUrl, all: !activeOnly, group: groupId };
 const removeGroupHref = drepListHref(listState, { group: null });
+// A column header: the first click sorts by the column, the next one goes back to the daily order.
+const columnSort = (c: DrepListColumn) => ({
+  current: column === c,
+  href: drepListHref(listState, { sort: column === c ? 'active' : c }),
+});
 
 // The directory listing (or, in the default view, the ordering columns of every
 // DRep in the filter), the concentration aggregate, the power-history
@@ -104,10 +115,10 @@ const user = Astro.locals.user;
 const [listingReads, selfDrepId, trackingViewer] = await Promise.all([
   db
     ? Promise.all([
-        sort === 'active' ? listDrepOrderRows(db, { activeOnly, group: groupRef ?? undefined }) : null,
-        sort === 'active'
-          ? null
-          : listDreps(db, { activeOnly, limit: PAGE_SIZE, offset: listOffset, sort, group: groupRef ?? undefined }),
+        rankedBy ? null : listDrepOrderRows(db, { activeOnly, group: groupRef ?? undefined }),
+        rankedBy
+          ? listDreps(db, { activeOnly, limit: PAGE_SIZE, offset: listOffset, sort: rankedBy, group: groupRef ?? undefined })
+          : null,
         listDrepsForConcentration(db),
         getVotingPowerEpochAggregates(db),
         // A short epoch window for the concentration teaser's trend line.
@@ -126,8 +137,13 @@ const [orderRows, rankingRows, concentrationRows, powerAggregates, recentEpochSt
   listingReads ?? [null, null, [], [], [], 0];
 
 // Default view: the first group in today's order, then everyone else by
-// participation. Only the visible page of full rows is loaded.
-const order = orderRows ? orderDrepList(orderRows, { day: utcDayKey(Date.now()), floorLovelace: floor }) : null;
+// participation. Sorted by a column there is no first group. Only the visible
+// page of full rows is loaded.
+const order = !orderRows
+  ? null
+  : column
+    ? { ids: orderByColumn(orderRows, column), firstGroupSize: 0 }
+    : orderDrepList(orderRows, { day: utcDayKey(Date.now()), floorLovelace: floor });
 const orderRowById = new Map<string, DrepOrderRow>(orderRows ? orderRows.map((r) => [r.drepId, r]) : []);
 const firstGroupSize = order?.firstGroupSize ?? 0;
 // This page of the default view: its ids, the id the divider row goes before
@@ -180,7 +196,7 @@ function selfStandingLine(r: DrepRanking): string {
 let selfDrep: Drep | null = null;
 let selfStanding: string | null = null;
 if (db && selfDrepId) {
-  if (sort === 'active') {
+  if (!rankedBy) {
     // Both rows must exist, a session can carry a DRep id that has no row yet.
     const [drep, orderRow] = await Promise.all([getDrepById(db, selfDrepId), getDrepOrderRow(db, selfDrepId)]);
     if (drep && orderRow) {
@@ -188,7 +204,7 @@ if (db && selfDrepId) {
       selfStanding = firstGroupStandingLine(firstGroupMiss(orderRow, floor), orderRow.participationPct, floor);
     }
   } else {
-    const ranking = await getDrepRanking(db, selfDrepId, { activeOnly, sort });
+    const ranking = await getDrepRanking(db, selfDrepId, { activeOnly, sort: rankedBy });
     if (ranking) {
       selfDrep = ranking.drep;
       selfStanding = selfStandingLine(ranking);
@@ -246,7 +262,7 @@ const firstGroupRule =
 
 // Intro sentence and meta description by view. In the default view the rule
 // line above the table explains the daily order.
-const VIEW_COPY: Record<DrepListSort, { intro: string; meta: string }> = {
+const VIEW_COPY: Record<'active' | 'power' | 'delegators', { intro: string; meta: string }> = {
   active: {
     intro: 'Decentralized Representatives in Cardano governance.',
     meta: "Browse every Cardano DRep, with those who vote regularly shown first. See each delegate representative's voting record, delegation, and governance participation on DRepTalk.",
@@ -264,8 +280,9 @@ const VIEW_COPY: Record<DrepListSort, { intro: string; meta: string }> = {
 // empty, so the description does not promise an order the page cannot show.
 const EMPTY_FIRST_GROUP_META =
   "Browse every Cardano DRep. See each delegate representative's voting record, delegation, and governance participation on DRepTalk.";
-const introText = VIEW_COPY[sort].intro;
-const metaDescription = sort === 'active' && firstGroupSize === 0 ? EMPTY_FIRST_GROUP_META : VIEW_COPY[sort].meta;
+const view = VIEW_COPY[rankedBy ?? 'active'];
+const introText = view.intro;
+const metaDescription = !rankedBy && firstGroupSize === 0 ? EMPTY_FIRST_GROUP_META : view.meta;
 
 // The 28-byte DRep credential the delegation tx targets. Prefer the stored Koios
 // `hex`; fall back to deriving it from the drep id. Null disables the delegate
@@ -302,7 +319,7 @@ const selfDelta = selfDrep ? computeVotingPowerDelta(selfDrep.votingPowerSnapsho
 {/* wide: all four primary-nav destinations share the wide shell, so the content
     column keeps one width while moving through the main nav. */}
 <Layout title="Cardano DRep list: every DRep with voting record - DRepTalk" description={metaDescription} ogImage="/og-dreps.jpg" wide>
-  <SortPrefRestore storageKey="dreptalk:dreps-sort" sorts={DREP_LIST_SORTS.map((s) => s.mode)} defaultSort={DEFAULT_DREP_LIST_SORT} />
+  <SortPrefRestore storageKey="dreptalk:dreps-sort" sorts={DREP_LIST_SORT_MODES} defaultSort={DEFAULT_DREP_LIST_SORT} />
   <Breadcrumbs items={[{ label: 'DReps' }]} />
   <div class="dreps-head">
     <h1>DReps</h1>
@@ -371,15 +388,22 @@ const selfDelta = selfDrep ? computeVotingPowerDelta(selfDrep.votingPowerSnapsho
     </p>
   )}
 
+  {column && dreps.length > 0 && (
+    <p class="dreps-filter">
+      Sorted by the share of {column === 'voted' ? 'governance actions voted on' : 'votes with a rationale'}, highest first.{' '}
+      <a href={drepListHref(listState, { sort: 'active' })} rel="nofollow">Back to the daily order</a>
+    </p>
+  )}
+
   {dreps.length === 0 ? (
     <p style="color:var(--muted);">No DReps found.</p>
-  ) : sort === 'active' ? (
+  ) : !rankedBy ? (
     <table class="drep-table drep-table--active">
       <thead>
         <tr>
           <th scope="col">DRep</th>
-          <th scope="col" class="drep-table__voted-h">Voted</th>
-          <th scope="col" class="drep-table__rationales-h">Rationales</th>
+          <SortHeader class="drep-table__voted-h" label="Voted" {...columnSort('voted')} />
+          <SortHeader class="drep-table__rationales-h" label="Rationales" {...columnSort('rationales')} />
           <th scope="col" class="drep-table__power-h">Voting power</th>
           <th scope="col" class="drep-table__delegators-h">Delegators</th>
           <th scope="col" class="drep-table__actions-h">Actions</th>

@@ -4,14 +4,19 @@
 
 import { isoDate } from '@/lib/format/date.js';
 
-export type DrepListSort = 'active' | 'power' | 'delegators';
+/** The columns of the default table that sort it from their header. */
+export type DrepListColumn = 'voted' | 'rationales';
+export type DrepListSort = 'active' | 'power' | 'delegators' | DrepListColumn;
 
-/** Sort options of the DRep list with their control labels, in display order. */
+/** Sort options of the control above the list with their labels, in display order. */
 export const DREP_LIST_SORTS: readonly { mode: DrepListSort; label: string }[] = [
   { mode: 'active', label: 'Active first' },
   { mode: 'power', label: 'Voting power' },
   { mode: 'delegators', label: 'Delegators' },
 ];
+
+/** Every value `?sort=` accepts: the control above the list plus the column headers. */
+export const DREP_LIST_SORT_MODES: readonly DrepListSort[] = [...DREP_LIST_SORTS.map((s) => s.mode), 'voted', 'rationales'];
 
 /** What a reader sees without a `sort` param. */
 export const DEFAULT_DREP_LIST_SORT: DrepListSort = 'active';
@@ -21,9 +26,9 @@ export function parseDrepListSort(raw: string | null | undefined): DrepListSort 
   return explicitDrepListSort(raw) ?? DEFAULT_DREP_LIST_SORT;
 }
 
-/** The value when `raw` is one of the three sorts, else null. Drives the in-list links. */
+/** The value when `raw` is a known sort, else null. Drives the in-list links. */
 export function explicitDrepListSort(raw: string | null | undefined): DrepListSort | null {
-  return DREP_LIST_SORTS.find((s) => s.mode === raw)?.mode ?? null;
+  return DREP_LIST_SORT_MODES.find((mode) => mode === raw) ?? null;
 }
 
 /** Minimum participation (percent) for a DRep to be in the first group. */
@@ -121,6 +126,33 @@ export function orderDrepList(
     return compareId(a.id, b.id);
   });
   return { ids: [...first, ...rest].map((r) => r.id), firstGroupSize: first.length };
+}
+
+// Descending, null last.
+function compareDesc(a: number | bigint | null, b: number | bigint | null): number {
+  if (a === b) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  return a > b ? -1 : 1;
+}
+
+/**
+ * Every DRep by one column, highest first and no value last. Many share the
+ * same percent, so a tie goes by the other column before power and id. Percents
+ * compare as the table shows them, so rows that read the same are a tie.
+ */
+export function orderByColumn(rows: DrepOrderRow[], column: DrepListColumn): string[] {
+  const shown = (pct: number | null) => (pct === null ? null : wholePercent(pct));
+  return rows
+    .map((r) => {
+      const voted = shown(r.participationPct);
+      const rationales = shown(r.rationalePct);
+      const [key, tie] = column === 'voted' ? [voted, rationales] : [rationales, voted];
+      return { id: r.drepId, key, tie, power: parsePower(r.votingPower) };
+    })
+    .sort((a, b) =>
+      compareDesc(a.key, b.key) || compareDesc(a.tie, b.tie) || compareDesc(a.power, b.power) || compareId(a.id, b.id))
+    .map((r) => r.id);
 }
 
 /**
