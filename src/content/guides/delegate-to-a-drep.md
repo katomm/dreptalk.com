@@ -4,7 +4,7 @@ description: "How ada holders delegate Cardano voting power to a DRep in their w
 cardLabel: "Delegating to a DRep"
 category: "Start here"
 order: 2
-updated: 2026-12-15
+updated: 2026-12-22
 ---
 
 Every ada holder on Cardano has voting power in the governance system. If you
@@ -72,8 +72,10 @@ report card last.
 
 Within the first group, voting power does not decide the order. A large DRep and a small one have the
 same chance of being at the top on a given day. If you want the rankings, the
-control above the list switches to **Voting power** or **Delegators**, and the
-list remembers your choice in this browser.
+control above the list switches to **Voting power** or **Delegators**. To see
+who votes most or who explains their votes most, click **Voted** or
+**Rationales** in the table header. A second click goes back to the daily
+order. The list remembers your choice in this browser.
 
 A new DRep gets a report card once five governance actions it could vote on
 have been decided. From then on it can enter the first group, if it meets

@@ -6,6 +6,7 @@ import {
   explicitDrepListSort,
   firstGroupMiss,
   firstGroupStandingLine,
+  orderByColumn,
   orderDrepList,
   parseDrepListSort,
   utcDayKey,
@@ -34,6 +35,8 @@ describe('parseDrepListSort', () => {
     expect(parseDrepListSort('foo')).toBe('active');
     expect(parseDrepListSort('power')).toBe('power');
     expect(parseDrepListSort('delegators')).toBe('delegators');
+    expect(parseDrepListSort('voted')).toBe('voted');
+    expect(parseDrepListSort('rationales')).toBe('rationales');
   });
   it('explicitDrepListSort is null unless the value is valid', () => {
     expect(explicitDrepListSort(null)).toBeNull();
@@ -149,6 +152,32 @@ describe('orderDrepList', () => {
     const out = orderDrepList(rest, { day: DAY, floorLovelace: FLOOR });
     expect(out.firstGroupSize).toBe(0);
     expect(out.ids[0]).toBe('r_hi');
+  });
+});
+
+describe('orderByColumn', () => {
+  it('puts the highest value first and a DRep without a value last', () => {
+    const rows = [
+      row('none', { participationPct: null, rationalePct: null }),
+      row('low', { participationPct: 10, rationalePct: 90 }),
+      row('high', { participationPct: 95, rationalePct: 0 }),
+    ];
+    expect(orderByColumn(rows, 'voted')).toEqual(['high', 'low', 'none']);
+    expect(orderByColumn(rows, 'rationales')).toEqual(['low', 'high', 'none']);
+  });
+  it('breaks a tie by the other column before voting power', () => {
+    const rows = [
+      row('big', { participationPct: 28, rationalePct: 100, votingPower: '900000000000' }),
+      row('small', { participationPct: 99, rationalePct: 100, votingPower: '1' }),
+      row('silent', { participationPct: 99, rationalePct: null, votingPower: '900000000000' }),
+    ];
+    expect(orderByColumn(rows, 'rationales')).toEqual(['small', 'big', 'silent']);
+    expect(orderByColumn(rows, 'voted')).toEqual(['small', 'silent', 'big']);
+  });
+  it('falls back to voting power, then the id, whatever the input order', () => {
+    const rows = [row('b'), row('a'), row('c', { votingPower: '30000000001' })];
+    expect(orderByColumn(rows, 'voted')).toEqual(['c', 'a', 'b']);
+    expect(orderByColumn([...rows].reverse(), 'voted')).toEqual(['c', 'a', 'b']);
   });
 });
 
