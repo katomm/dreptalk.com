@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { resolveDelegationView, isRetiredStatus, resolveAwaiting } from './delegationView.js';
+import { delegateCredentialHex, offDutyLabel, resolveDelegationView, isRetiredStatus, resolveAwaiting } from './delegationView.js';
 import { EXPECTED_TTL_SEC } from './expectation.js';
 import type { DelegatorFollowRow } from '@/lib/db/delegatorFollows.js';
 
@@ -86,5 +86,26 @@ describe('resolveAwaiting', () => {
 
   it('reports nothing without a follow row', () => {
     expect(resolveAwaiting(null, { kind: 'no-follow' }, 1000)).toBeNull();
+  });
+});
+
+describe('delegateCredentialHex', () => {
+  const HEX = 'ab'.repeat(28);
+  it('is the credential of a registered DRep, active or not', () => {
+    expect(delegateCredentialHex({ drepId: 'drep1x', hex: HEX, status: 'registered' })).toBe(HEX);
+  });
+  it('is null for a retired DRep, which cannot receive a delegation', () => {
+    expect(delegateCredentialHex({ drepId: 'drep1x', hex: HEX, status: 'deregistered' })).toBeNull();
+  });
+  it('is null when neither the hex nor the id gives a credential', () => {
+    expect(delegateCredentialHex({ drepId: 'drep1x', hex: null, status: 'registered' })).toBeNull();
+  });
+});
+
+describe('offDutyLabel', () => {
+  it('names a retired and an inactive DRep, and nothing for an active one', () => {
+    expect(offDutyLabel({ active: false, status: 'deregistered' })).toBe('Retired');
+    expect(offDutyLabel({ active: false, status: 'registered' })).toBe('Inactive');
+    expect(offDutyLabel({ active: true, status: 'registered' })).toBeNull();
   });
 });

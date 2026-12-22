@@ -1,5 +1,6 @@
 import type { DelegatorFollowRow } from '@/lib/db/delegatorFollows.js';
 import { expectationLive } from './expectation.js';
+import { drepCredentialHexFromId } from '../cardano/identity.js';
 import { defaultOptionByDrepId } from '../dreps/defaultOptions.js';
 
 export type DelegationView =
@@ -76,6 +77,21 @@ const RETIRED_STATUSES = new Set(['deregistered', 'retired']);
  */
 export function isRetiredStatus(status: string): boolean {
   return RETIRED_STATUSES.has(status.toLowerCase());
+}
+
+/**
+ * The 28-byte credential a delegation to this DRep targets: the stored Koios
+ * `hex`, else derived from the id. Null when the DRep cannot receive one, which
+ * includes a retired DRep.
+ */
+export function delegateCredentialHex(d: { drepId: string; hex: string | null; status: string }): string | null {
+  return isRetiredStatus(d.status) ? null : (d.hex ?? drepCredentialHexFromId(d.drepId));
+}
+
+/** Status shown under the name of a DRep that is not active, null for an active one. */
+export function offDutyLabel(d: { active: boolean; status: string }): 'Retired' | 'Inactive' | null {
+  if (isRetiredStatus(d.status)) return 'Retired';
+  return d.active ? null : 'Inactive';
 }
 
 /** English status hint for a drep follow, or null when active/normal.
