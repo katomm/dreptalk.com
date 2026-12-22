@@ -241,8 +241,8 @@ const pageHref = (p: number): string => drepListHref(listState, { page: p });
 // Rule line above the default view's table, only when a first group exists and the page has rows.
 const firstGroupRule =
   firstGroupSize === 1
-    ? { lead: '1 DRep is shown first, in an order that changes every day. It voted', meets: 'meets' }
-    : { lead: `${firstGroupSize.toLocaleString('en-US')} DReps are shown first, in an order that changes every day. They voted`, meets: 'meet' };
+    ? { lead: '1 DRep is shown first, in an order that changes every day. It voted', hold: 'holds', have: 'has' }
+    : { lead: `${firstGroupSize.toLocaleString('en-US')} DReps are shown first, in an order that changes every day. They voted`, hold: 'hold', have: 'have' };
 
 // Intro sentence and meta description by view. In the default view the rule
 // line above the table explains the daily order.
@@ -366,8 +366,9 @@ const selfDelta = selfDrep ? computeVotingPowerDelta(selfDrep.votingPowerSnapsho
 
   {sort === 'active' && firstGroupSize > 0 && dreps.length > 0 && (
     <p class="dreps-filter">
-      {firstGroupRule.lead} on at least {FIRST_GROUP_MIN_PARTICIPATION_PCT}% of governance actions and {firstGroupRule.meets}{' '}
-      <a href="/help/delegate-to-a-drep/#how-the-drep-list-is-ordered">the other conditions for the first group</a>.
+      {firstGroupRule.lead} on at least {FIRST_GROUP_MIN_PARTICIPATION_PCT}% of governance actions, {firstGroupRule.hold} at least{' '}
+      {formatAda(floor.toString())} and {firstGroupRule.have} a name.{' '}
+      <a href="/help/delegate-to-a-drep/#how-the-drep-list-is-ordered">How the list is ordered</a>
     </p>
   )}
 
