@@ -233,8 +233,12 @@ describe('reconcilePostDocs', () => {
 
     let fired = false;
     const racing = new Proxy(db(), {
-      get(target, prop, receiver) {
-        if (prop !== 'prepare') return Reflect.get(target, prop, receiver);
+      get(target, prop) {
+        if (prop !== 'prepare') {
+          // D1 methods read private fields, so they need the real binding as this.
+          const value = Reflect.get(target, prop);
+          return typeof value === 'function' ? value.bind(target) : value;
+        }
         return (sql: string) => {
           const stmt = target.prepare(sql);
           if (fired || !sql.includes('ORDER BY version DESC')) return stmt;
