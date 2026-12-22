@@ -7,6 +7,7 @@ import AuthorIdentity from '@/components/AuthorIdentity.astro';
 import { AVATAR_SIZE } from '@/lib/forum/avatarSizes.js';
 import DrepActionsMenu from '@/components/DrepActionsMenu.tsx';
 import DrepRowActions from '@/components/DrepRowActions.astro';
+import { delegateCredentialHex, offDutyLabel } from '@/lib/delegation/delegationView';
 import { loadTrackingViewer } from '@/lib/delegation/viewer';
 import DrepSelfCard from '@/components/DrepSelfCard.astro';
 import GroupBadges from '@/components/GroupBadges.astro';
@@ -58,7 +59,6 @@ import Breadcrumbs from '@/components/Breadcrumbs.astro';
 import type { VitalCard } from '@/lib/statCard.js';
 import { influencePct } from '@/lib/dreps/profile.js';
 import { computeVotingPowerDelta } from '@/lib/dreps/votingPowerTrend.js';
-import { drepCredentialHexFromId } from '@/lib/cardano/identity.js';
 import { currentNetwork } from '@/lib/api/response';
 import { parsePage, pageToOffset, cacheControlForSynced, formatAda, formatAdaCompact } from '@/lib/forum/view.js';
 import { drepDescriptor } from '@/lib/forum/author.js';
@@ -267,12 +267,6 @@ const EMPTY_FIRST_GROUP_META =
 const introText = VIEW_COPY[sort].intro;
 const metaDescription = sort === 'active' && firstGroupSize === 0 ? EMPTY_FIRST_GROUP_META : VIEW_COPY[sort].meta;
 
-// The 28-byte DRep credential the delegation tx targets. Prefer the stored Koios
-// `hex`; fall back to deriving it from the drep id. Null disables the delegate
-// action for that row (it stays viewable/copyable).
-const credentialHexFor = (d: typeof dreps[number]): string | null =>
-  d.hex ?? drepCredentialHexFromId(d.drepId);
-
 // A row's share of the active voting power, formatted for the table. Sub-0.01%
 // rounds to "<0.01%" rather than a misleading "0.00%".
 const pctLabel = (pct: number): string => (pct < 0.01 ? '<0.01%' : `${pct.toFixed(2)}%`);
@@ -388,7 +382,8 @@ const selfDelta = selfDrep ? computeVotingPowerDelta(selfDrep.votingPowerSnapsho
       <tbody>
         {dreps.map((d) => {
           const descriptor = drepDescriptor(d);
-          const cred = credentialHexFor(d);
+          const cred = delegateCredentialHex(d);
+          const offDuty = offDutyLabel(d);
           const isSelf = selfDrepId != null && d.drepId === selfDrepId;
           const orderRow = orderRowById.get(d.drepId);
           const participation = orderRow?.participationPct ?? null;
@@ -409,7 +404,9 @@ const selfDelta = selfDrep ? computeVotingPowerDelta(selfDrep.votingPowerSnapsho
               <tr class:list={{ 'drep-row--self': isSelf }}>
                 <td>
                   <div class="drep-ident">
-                    <AuthorIdentity author={descriptor} size={AVATAR_SIZE.rowLead} truncate />
+                    <AuthorIdentity author={descriptor} size={AVATAR_SIZE.rowLead} truncate>
+                      {offDuty && <span slot="sub" class="drep-table__sub drep-table__status">{offDuty}</span>}
+                    </AuthorIdentity>
                     <GroupBadges groups={groupsByDrep.get(d.drepId) ?? []} />
                   </div>
                 </td>
@@ -463,7 +460,8 @@ const selfDelta = selfDrep ? computeVotingPowerDelta(selfDrep.votingPowerSnapsho
           const descriptor = drepDescriptor(d);
           const pct = influencePct(d.votingPower, totalActivePower);
           const delta = computeVotingPowerDelta(d.votingPowerSnapshot, d.votingPowerPrev);
-          const cred = credentialHexFor(d);
+          const cred = delegateCredentialHex(d);
+          const offDuty = offDutyLabel(d);
           const rank = listOffset + i + 1;
           const isSelf = selfDrepId != null && d.drepId === selfDrepId;
           return (
@@ -472,7 +470,10 @@ const selfDelta = selfDrep ? computeVotingPowerDelta(selfDrep.votingPowerSnapsho
               <td>
                 <div class="drep-ident">
                   <AuthorIdentity author={descriptor} size={AVATAR_SIZE.rowLead} truncate>
-                    <span slot="sub" class="drep-table__ranksub">#{rank}</span>
+                    <span slot="sub" class="drep-table__sub">
+                      <span class="drep-table__ranksub">#{rank}</span>
+                      {offDuty && <span class="drep-table__status">{offDuty}</span>}
+                    </span>
                   </AuthorIdentity>
                   <GroupBadges groups={groupsByDrep.get(d.drepId) ?? []} />
                 </div>

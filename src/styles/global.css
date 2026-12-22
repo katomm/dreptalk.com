@@ -1150,7 +1150,10 @@ a.drep-stat:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 .drep-table__power { text-align: left; }
 .drep-table__trend { text-align: left; }
 .drep-table__actions { text-align: right; }
-/* Mobile-only rank sub-line under the DRep name (desktop uses the rank column). */
+/* Line under the DRep name: the status of a retired or inactive DRep, and on
+   mobile the rank (desktop uses the rank column). */
+.drep-table__sub { display: flex; gap: 0.3rem; font-size: 0.75rem; line-height: 1.15; }
+.drep-table__status { color: var(--c-neg); font-weight: 600; }
 .drep-table__ranksub { display: none; }
 /* td-qualified so padding-right beats the `.drep-table td { padding: 0.6rem 0 }`
    shorthand, same as the rank column above: the gutter to the Trend column. */
