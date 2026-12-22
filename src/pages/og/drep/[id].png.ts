@@ -9,7 +9,7 @@ import { getDrepByIdOrSlug } from '@/lib/db/dreps.js';
 import { getPrimaryHandle } from '@/lib/db/drepHandles.js';
 import { countDrepVotes, getDrepParticipation } from '@/lib/db/drepVotes.js';
 import { getActiveDrepStake } from '@/lib/db/stakeParticipation.js';
-import { influencePct } from '@/lib/dreps/profile.js';
+import { activeSharePct } from '@/lib/dreps/profile.js';
 import { loadAvatar } from '@/lib/og/assets.js';
 import type { ImagesLike } from '@/lib/dreps/avatarStore.js';
 import { drepCardModel } from '@/lib/og/model.js';
@@ -44,7 +44,7 @@ export const GET: APIRoute = async ({ params, locals, request }) => {
     const handle = await getPrimaryHandle(db, drep.drepId, Math.floor(Date.now() / 1000));
     const model = drepCardModel({ ...drep, handle }, {
       avatarDataUrl,
-      influencePct: influencePct(drep.votingPower, activeStake.total),
+      influencePct: activeSharePct(drep, activeStake.total),
       votesCast,
       participation,
     });
