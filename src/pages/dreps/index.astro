@@ -56,7 +56,7 @@ import { computeDrepStatTrends } from '@/lib/dreps/statTrend.js';
 import DrepStatCard from '@/components/DrepStatCard.astro';
 import Breadcrumbs from '@/components/Breadcrumbs.astro';
 import type { VitalCard } from '@/lib/statCard.js';
-import { influencePct } from '@/lib/dreps/profile.js';
+import { activeSharePct } from '@/lib/dreps/profile.js';
 import { computeVotingPowerDelta } from '@/lib/dreps/votingPowerTrend.js';
 import { drepCredentialHexFromId } from '@/lib/cardano/identity.js';
 import { currentNetwork } from '@/lib/api/response';
@@ -461,7 +461,7 @@ const selfDelta = selfDrep ? computeVotingPowerDelta(selfDrep.votingPowerSnapsho
       <tbody>
         {dreps.map((d, i) => {
           const descriptor = drepDescriptor(d);
-          const pct = influencePct(d.votingPower, totalActivePower);
+          const pct = activeSharePct(d, totalActivePower);
           const delta = computeVotingPowerDelta(d.votingPowerSnapshot, d.votingPowerPrev);
           const cred = credentialHexFor(d);
           const rank = listOffset + i + 1;

@@ -168,6 +168,17 @@ export function influencePct(
 }
 
 /**
+ * An active DRep's share of total active voting power, in percent. Null for a
+ * DRep that is not active: its power is not part of that total.
+ */
+export function activeSharePct(
+  d: { active: boolean; votingPower: string | null },
+  totalActiveLovelace: number,
+): number | null {
+  return d.active ? influencePct(d.votingPower, totalActiveLovelace) : null;
+}
+
+/**
  * Display label for the share of active voting power. A tiny-but-real share
  * must never render as the broken-looking "0.00%": anything positive that
  * two-decimal rounding would flatten to zero reads "<0.01%" instead.

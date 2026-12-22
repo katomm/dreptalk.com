@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isIndexableProfile, influencePct, formatSharePct, drepMetaDescription, drepProfileSummary, canonicalProfileHref, profileTabHref } from './profile.js';
+import { activeSharePct, isIndexableProfile, influencePct, formatSharePct, drepMetaDescription, drepProfileSummary, canonicalProfileHref, profileTabHref } from './profile.js';
 
 describe('isIndexableProfile (SEO quality-gate)', () => {
   it('is indexable with on-chain metadata', () => {
@@ -68,6 +68,15 @@ describe('influencePct', () => {
   it('is null without power or total', () => {
     expect(influencePct(null, 100)).toBeNull();
     expect(influencePct('5', 0)).toBeNull();
+  });
+});
+
+describe('activeSharePct', () => {
+  it('is the share of an active DRep', () => {
+    expect(activeSharePct({ active: true, votingPower: '25' }, 100)).toBeCloseTo(25);
+  });
+  it('is null for an inactive DRep, whose power is not in the active total', () => {
+    expect(activeSharePct({ active: false, votingPower: '25' }, 100)).toBeNull();
   });
 });
 

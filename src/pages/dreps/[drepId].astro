@@ -30,7 +30,7 @@ import { getVoterVoteHistory } from '@/lib/db/voteHistory.js';
 import { getBadgeHolderCounts } from '@/lib/db/badgeAwards.js';
 import { loadEarnedBadges, pickShowcase } from '@/lib/badges/gallery.js';
 import BadgeTile from '@/components/BadgeTile.astro';
-import { isIndexableProfile, influencePct, formatSharePct, drepPath, isCanonicalDrepParam, drepMetaDescription, drepProfileSummary, canonicalProfileHref, profileTabHref } from '@/lib/dreps/profile.js';
+import { isIndexableProfile, activeSharePct, formatSharePct, drepPath, isCanonicalDrepParam, drepMetaDescription, drepProfileSummary, canonicalProfileHref, profileTabHref } from '@/lib/dreps/profile.js';
 import { buildRecentActivity } from '@/lib/dreps/recentActivity.js';
 import { voteChangeStat, voteTimingStat } from '@/lib/dreps/voteStatsView.js';
 import { getReportCard } from '@/lib/db/drepReportCard.js';
@@ -229,7 +229,7 @@ if (drep) {
 const siteOrigin = Astro.site?.origin ?? SITE_ORIGIN;
 const now = Date.now();
 const displayName = drep?.name ?? (drep ? truncateId(drep.drepId, 18) : '');
-const influence = drep ? influencePct(drep.votingPower, activeStake.total) : null;
+const influence = drep ? activeSharePct(drep, activeStake.total) : null;
 const rationaleGated = drep ? belowRationaleGate(drep.votingPower) : false;
 
 // A DRep that deregistered its credential: still viewable for the governance
