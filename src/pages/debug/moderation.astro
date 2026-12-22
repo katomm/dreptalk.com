@@ -1,0 +1,129 @@
+---
+// Moderation log: when community flags hid a post and when it became visible
+// again. Moderators only, because it points at posts the community took out of
+// sight. It never shows the post text, that stays behind the thread's own rules.
+export const prerender = false;
+
+import Layout from '@/layouts/Layout.astro';
+import { isModerator } from '@/lib/auth/roles.js';
+import { requestDb } from '@/lib/db/requestDb.js';
+import { listModerationLog, moderationSummary } from '@/lib/db/moderationLog.js';
+import { FLAG_HIDE_THRESHOLD } from '@/lib/db/postFlags.js';
+import { threadPageUrl } from '@/lib/forum/paging.js';
+import { formatBerlinDateTime } from '@/lib/sync/statusView.js';
+import { errorMessage } from '@/lib/sync/runRecorder.js';
+
+const LIMIT = 200;
+
+const allowed = isModerator(Astro.locals.user?.roles ?? []);
+if (!allowed) Astro.response.status = 403;
+Astro.response.headers.set('Cache-Control', 'no-store');
+
+let log: Awaited<ReturnType<typeof listModerationLog>> = [];
+let summary: Awaited<ReturnType<typeof moderationSummary>> | null = null;
+let loadError: string | null = null;
+if (allowed) {
+  const db = requestDb() as D1Database;
+  try {
+    [log, summary] = await Promise.all([listModerationLog(db, LIMIT), moderationSummary(db)]);
+  } catch (err) {
+    // Most likely migration 0144 has not been applied yet.
+    loadError = errorMessage(err);
+  }
+}
+---
+
+<Layout title="Moderation log - DRepTalk" description="Posts hidden by community flags." noindex>
+  <h1>Moderation log</h1>
+  {!allowed && <p class="intro">This page is only available to moderators.</p>}
+
+  {allowed && (
+    <p class="intro">
+      A post is hidden once {FLAG_HIDE_THRESHOLD} different people have flagged it, and becomes
+      visible again when enough flags are withdrawn. Every such change is listed here.
+    </p>
+  )}
+  {loadError && <p class="error-text">Could not read moderation_log: {loadError} (is migration 0144 applied?)</p>}
+
+  {summary && (
+    <>
+      <p>Hidden right now: {summary.hiddenPosts}. Flags in place right now: {summary.activeFlags}.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>When (Berlin)</th>
+              <th>Change</th>
+              <th>Flags</th>
+              <th>Post</th>
+            </tr>
+          </thead>
+          <tbody>
+            {log.map((entry) => (
+              <tr>
+                <td class="nowrap">{formatBerlinDateTime(entry.createdAt)}</td>
+                <td>{entry.hidden ? 'Hidden' : 'Visible again'}</td>
+                <td>{entry.flagCount}</td>
+                <td>
+                  {entry.topic ? (
+                    <a href={threadPageUrl({ slug: entry.topic.slug, governance: entry.topic.governance, hash: `#post-${entry.postId}` })}>
+                      {entry.topic.title}
+                    </a>
+                  ) : (
+                    <span class="muted">Deleted post</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+            {log.length === 0 && (
+              <tr><td colspan="4" class="muted">No post has been hidden since this log began.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      {log.length === LIMIT && <p class="muted">Showing the latest {LIMIT} changes.</p>}
+    </>
+  )}
+</Layout>
+
+<style>
+  .intro {
+    color: var(--muted);
+    max-width: 62ch;
+    line-height: 1.6;
+  }
+  .error-text {
+    color: #c0392b;
+    word-break: break-word;
+  }
+  .muted {
+    color: var(--muted);
+  }
+  .table-wrap {
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+  }
+  thead tr {
+    text-align: left;
+    border-bottom: 2px solid var(--border);
+  }
+  tbody tr {
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th,
+  td {
+    padding: 0.5rem 0.75rem;
+  }
+  th:first-child,
+  td:first-child {
+    padding-left: 0;
+  }
+  .nowrap {
+    white-space: nowrap;
+  }
+</style>
