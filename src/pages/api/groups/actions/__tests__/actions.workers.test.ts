@@ -794,18 +794,19 @@ describe('group action routes', () => {
     expect((await call(GET, bob, { id })).json).toMatchObject({ canSubmit: false });
   });
 
-  it('refuses an action on an output an open action spends, naming the holder to its initiator only', async () => {
+  it('refuses an action on an output an own open action spends, and lets another account use it', async () => {
     await seedPermissioned();
     const first = await openIn(bob, approveCarol, [BOB.hash]);
     const id = first.json.id as string;
     const reuse = { tx: { inputs: [FEE_INPUT] } };
     const byBob = await open(bob, approveCarol, { payload: await payloadIn(approveCarol), selected: [BOB.hash], ...reuse });
     expect(byBob).toMatchObject({ status: 409, json: { error: 'fee inputs held', id } });
+    // Bob's row proves no control of the output until its funding witness, so it never blocks Alice.
     const byAlice = await open(alice, dissolvePerm, { payload: await payloadIn(dissolvePerm), selected: [ALICE.hash], ...reuse });
-    expect(byAlice).toMatchObject({ status: 409, json: { error: 'fee inputs held', id: null } });
-    // A cancelled or resolved holder no longer blocks the output.
+    expect(byAlice.status).toBe(200);
+    // A cancelled or resolved holder no longer blocks its own initiator.
     await call(cancel, bob, { id, body: {} });
-    expect((await open(alice, dissolvePerm, { payload: await payloadIn(dissolvePerm), selected: [ALICE.hash], ...reuse })).status).toBe(200);
+    expect((await open(bob, approveCarol, { payload: await payloadIn(approveCarol), selected: [BOB.hash], ...reuse })).status).toBe(200);
   });
 
   it('lists the outputs of the own open actions of the session only', async () => {

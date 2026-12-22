@@ -5,6 +5,7 @@
 // column (clock + relative time, plus an external-link on comment rows).
 import type { ActivityEvent } from '@/lib/forum/activityFeed.js';
 import Avatar from '@/components/Avatar.astro';
+import LeadBadge from '@/components/LeadBadge.astro';
 import LogoMark from '@/components/LogoMark.astro';
 import { AVATAR_SIZE } from '@/lib/forum/avatarSizes.js';
 import { authorProfileHref } from '@/lib/forum/author.js';
@@ -67,21 +68,18 @@ const LINK = 'font-weight:500;text-decoration:none;color:var(--fg);';
 
 {variant === 'discussions' ? (
 <div class="act-row act-row--wide">
-  {actor && !actor.isSystem ? (
-    <Avatar seed={seed} imageHash={actor.imageHash} imageSrc={actor.imageSrc} size={AVATAR_SIZE.rowLead} href={profileHref} />
-  ) : (
-    <span class="act-tile" aria-hidden="true">
-      <LogoMark style="width:22px;height:22px;color:var(--muted);" />
-    </span>
-  )}
+  <LeadBadge path={topicTypeIconPath(event.topic.source)}>
+    {actor && !actor.isSystem ? (
+      <Avatar seed={seed} imageHash={actor.imageHash} imageSrc={actor.imageSrc} size={AVATAR_SIZE.rowLead} href={profileHref} />
+    ) : (
+      <span class="act-tile" aria-hidden="true">
+        <LogoMark style="width:22px;height:22px;color:var(--muted);" />
+      </span>
+    )}
+  </LeadBadge>
 
   <div class="act-body2">
-    <div class="act-titlerow">
-      <svg class="act-type-icon" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d={topicTypeIconPath(event.topic.source)} />
-      </svg>
-      <a class="act-title2" href={href}>{event.topic.title}</a>
-    </div>
+    <a class="act-title2" href={href}>{event.topic.title}</a>
     <p class="act-meta2">
       {actor && (
         <Fragment>
@@ -245,10 +243,7 @@ const LINK = 'font-weight:500;text-decoration:none;color:var(--fg);';
   /* ---- discussions variant: title-first row, no role badges ---- */
   .act-row--wide { align-items: center; gap: 1rem; }
   .act-body2 { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.2rem; }
-  .act-titlerow { display: flex; align-items: flex-start; gap: 0.45rem; min-width: 0; }
-  /* Centered on the title's first line, so a wrapped title keeps the icon at its start. */
-  .act-type-icon { flex-shrink: 0; color: var(--muted); margin-top: calc((1lh - 15px) / 2); }
-  .act-title2 { font-weight: 600; font-size: 0.9375rem; color: var(--fg); text-decoration: none; }
+  .act-title2 { align-self: flex-start; font-weight: 600; font-size: 0.9375rem; color: var(--fg); text-decoration: none; }
   .act-title2:hover { text-decoration: underline; }
   .act-meta2 { margin: 0; color: var(--muted); font-size: 0.8125rem; }
   .act-name2 { font-weight: 600; color: var(--fg); text-decoration: none; }

@@ -10,10 +10,12 @@ import { requestDb } from '@/lib/db/requestDb.js';
 import { cacheControlForSynced } from '@/lib/forum/view.js';
 import { AVATAR_SIZE } from '@/lib/forum/avatarSizes.js';
 import { avatarUrl } from '@/lib/identity/avatarUrl';
-import { ARCHETYPE_COPY, ARCHETYPE_IDS } from '@/lib/recap/archetype.js';
+import { ARCHETYPE_COPY } from '@/lib/recap/archetype.js';
 import { recapPath } from '@/lib/recap/gate.js';
 import { initial } from '@/lib/recap/initial.js';
 import { MIN_YEAR_VOTES } from '@/lib/recap/thresholds.js';
+import { recapTypeCounts } from '@/lib/recap/typeCounts.js';
+import { recapOverviewCardVersion } from '@/lib/og/recapOverviewCard.js';
 import { RECAP_YEAR } from '@/lib/recap/year.js';
 
 const AS_OF = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -21,12 +23,8 @@ const AS_OF = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', 
 const db = requestDb();
 const [rows, meta] = db ? await Promise.all([listRecapOverview(db, RECAP_YEAR), getRecapMeta(db, RECAP_YEAR)]) : [[], null];
 
-const counts = new Map<string, number>();
-for (const r of rows) counts.set(r.archetype, (counts.get(r.archetype) ?? 0) + 1);
 // Most common type first, the fixed archetype order breaks ties.
-const types = ARCHETYPE_IDS.filter((id) => counts.has(id))
-  .map((id) => ({ id, count: counts.get(id) ?? 0, ...ARCHETYPE_COPY[id] }))
-  .sort((a, b) => b.count - a.count);
+const types = recapTypeCounts(rows.map((r) => r.archetype)).map((t) => ({ ...t, ...ARCHETYPE_COPY[t.id] }));
 const maxCount = types[0]?.count ?? 1;
 // The largest DReps show up front, the rest after "Show all" or a search.
 // Only those get the full identicon avatar (about 3.5 KB of SVG each), the rest
@@ -42,7 +40,7 @@ const description = `Every Cardano DRep's ${RECAP_YEAR} in governance: votes, ra
 Astro.response.headers.set('Cache-Control', cacheControlForSynced(Astro.locals.user));
 ---
 
-<Layout title={title} description={description}>
+<Layout title={title} description={description} ogImage={`/og/recap/${RECAP_YEAR}.png?v=${recapOverviewCardVersion(types)}`}>
   <div class="rov">
     <header class="rov__head">
       <p class="rov__eyebrow">{RECAP_YEAR} in Cardano governance</p>

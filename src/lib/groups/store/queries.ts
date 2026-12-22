@@ -1347,16 +1347,10 @@ export const Q = Object.freeze({
             SELECT rowid FROM pending_multisig_tx WHERE subject_kind != 'drep' AND resolved_at IS NOT NULL AND resolved_at < ?
             ORDER BY resolved_at LIMIT ?)`,
   },
-  // Binds the limit. Fee inputs of the open group rows: collecting or submitted, not resolved. A cancelled row is left out.
-  actionOpenInputs: {
-    sql: `SELECT id, created_by, fee_inputs FROM pending_multisig_tx
-          WHERE subject_kind != 'drep' AND resolved_at IS NULL AND status IN ('collecting', 'submitted') AND fee_inputs IS NOT NULL
-          ORDER BY invalid_hereafter LIMIT ?`,
-    boundedScan: 'pending_multisig_tx_unresolved',
-  },
-  // Binds the user, then the limit. The same rows, only those the user opened.
+  // Binds the user, then the limit. Fee inputs of the open group rows the user opened: collecting or
+  // submitted, not resolved. A cancelled row is left out.
   actionOpenInputsOf: {
-    sql: `SELECT id, created_by, fee_inputs FROM pending_multisig_tx
+    sql: `SELECT id, fee_inputs FROM pending_multisig_tx
           WHERE subject_kind != 'drep' AND resolved_at IS NULL AND status IN ('collecting', 'submitted') AND fee_inputs IS NOT NULL AND created_by = ?
           ORDER BY invalid_hereafter LIMIT ?`,
     boundedScan: 'pending_multisig_tx_unresolved',

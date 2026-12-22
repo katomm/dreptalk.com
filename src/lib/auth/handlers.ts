@@ -23,7 +23,7 @@ import { upsertUserFromAuth, getUserByStakeAddr, type AuthRole, type User } from
 import { createSession, revokeSession, buildSessionCookie, clearSessionCookie, parseSessionToken } from './session.js';
 import { sessionDeviceLabel } from './deviceLabel.js';
 import { sessionActivityHook } from './sessionActivity.js';
-import { CO_PROPOSER_ROLE, DRAFT_AUTHOR_ROLE, rolesFromUser, withDerivedRole } from './roles.js';
+import { CO_PROPOSER_ROLE, DRAFT_AUTHOR_ROLE, grantDoorRoles, rolesFromUser, withDerivedRole } from './roles.js';
 import { sessionGrantRoles } from './derivedRoles.js';
 import type { CardanoNetwork } from '../config/network.js';
 import { WALLET_NETWORK_MISMATCH } from '../wallet/networkGuard.js';
@@ -379,8 +379,10 @@ async function verifyWalletCip8(
       const withDerived = (base: string[]) => derived.reduce(withDerivedRole, base);
       if (derived.includes(CO_PROPOSER_ROLE)) {
         const user = await resolveDelegatorAccount(db, stakeAddr, verifiedAt);
-        const roles = withDerived(rolesFromUser(user, modRole));
-        return mintSessionResult(input, user, modRole, { roles, drepId: user.drep_id });
+        // Like the draft-author branch below, stale writer flags and the drepId
+        // never come back without the writer door.
+        const roles = withDerived(grantDoorRoles(user, modRole));
+        return mintSessionResult(input, user, modRole, { roles, drepId: null });
       }
       if (derived.includes(DRAFT_AUTHOR_ROLE)) {
         // Only the draft invite opens this session, so it is member capped with

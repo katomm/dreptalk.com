@@ -8,7 +8,7 @@ import { credKey, majorityScript, type NativeScript } from 'drep-groups';
 import { z } from 'zod';
 import { currentNetwork, jsonResponse, runtimeEnv } from '@/lib/api/response';
 import { checkRate } from '@/lib/rate';
-import { actionHoldingInputs, createGroupAction, openActionInputs, openControlAction } from '@/lib/groups/actionStore';
+import { actionHoldingInputs, createGroupAction, openActionInputsOf, openControlAction } from '@/lib/groups/actionStore';
 import {
   feeInputKeys,
   intentSchema,
@@ -129,11 +129,12 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   try {
     // A second action on an output an open action spends could never be valid once the first one is
-    // on chain. The holder is named only to its own initiator.
+    // on chain. Only the session's own open rows hold outputs: a row proves no control of its fee
+    // inputs until the funding witness at submit, so another account's row must not lock them.
     const group = intent.kind === 'group_create' ? null : groupIdParam(intent.group);
-    const [open, state] = await Promise.all([openActionInputs(db), group ? readGroupState(db, group) : null]);
+    const [open, state] = await Promise.all([openActionInputsOf(db, user.id), group ? readGroupState(db, group) : null]);
     const holder = actionHoldingInputs(open, tx.inputs);
-    if (holder) return jsonResponse({ error: 'fee inputs held', id: holder.createdBy === user.id ? holder.id : null }, 409);
+    if (holder) return jsonResponse({ error: 'fee inputs held', id: holder.id }, 409);
 
     if (intent.kind !== 'group_create' && !group) return refuse('bad group id');
     if (group && !state) return refuse('unknown group');

@@ -94,6 +94,32 @@ describe('getSession sliding renewal', () => {
     const index = JSON.parse(indexRaw!) as string[];
     expect(index.length).toBeGreaterThan(0);
   });
+
+  it('puts a renewing session back into a lost index, so logout-all still revokes it', async () => {
+    const createdAt = 1_700_000_000;
+    const userId = 'user-lost-index';
+    const token = await createSession(kv(), { id: userId, roles: [] }, { now: createdAt });
+    await kv().delete(`usess:${userId}`);
+
+    await getSession(kv(), token, { now: createdAt + 21_601 });
+    expect(await listSessionsForUser(kv(), userId, { now: createdAt + 21_602 })).toHaveLength(1);
+
+    await revokeAllForUser(kv(), userId);
+    expect(await getSession(kv(), token, { now: createdAt + 21_602 })).toBeNull();
+  });
+
+  it('a session near its absolute cap does not shorten the index below the idle window', async () => {
+    const createdAt = 1_700_000_000;
+    const userId = 'user-near-cap-index';
+    // Started 89 days ago: one day of life left, so its own record ttl is about a day.
+    const old = await createSession(kv(), { id: userId, roles: [] }, { now: createdAt, lifetimeStart: createdAt - 89 * 86_400 });
+    await createSession(kv(), { id: userId, roles: [] }, { now: createdAt });
+
+    const before = Math.floor(Date.now() / 1000);
+    await getSession(kv(), old, { now: createdAt + 21_601 });
+    const { keys } = await kv().list({ prefix: `usess:${userId}` });
+    expect(keys[0]?.expiration).toBeGreaterThanOrEqual(before + 29 * 86_400);
+  });
 });
 
 describe('revokeSession', () => {

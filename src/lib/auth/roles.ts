@@ -99,6 +99,16 @@ export function rolesFromUser(
 }
 
 /**
+ * Session roles for a door that proves only a stake key (co-proposer redeem, the
+ * proposer door's grant fallback). The users row's drep, spo and cc flags are
+ * sticky and only the writer door rechecks them on chain, so they never come
+ * back here. proposer and the moderator role stay.
+ */
+export function grantDoorRoles(user: { is_proposer: boolean }, modRole: string | null): string[] {
+  return rolesFromUser({ is_drep: false, is_proposer: user.is_proposer, is_spo: false, is_cc: false }, modRole);
+}
+
+/**
  * Adds a derived role (co-proposer, draft-author) to a session role list:
  * drops the placeholder member role and normalizes. An empty list yields just
  * that role.

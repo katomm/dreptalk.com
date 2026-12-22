@@ -4,6 +4,7 @@
 // own DRep, everyone else the invitation to look at it. Self-contained styles,
 // so it fits the profile and My DRep alike.
 import Avatar from '@/components/Avatar.astro';
+import { possessive } from '@/lib/recap/possessive.js';
 import { RECAP_YEAR } from '@/lib/recap/year.js';
 
 interface Props {
@@ -20,7 +21,7 @@ const { href, name, archetype, avatarSeed, avatarHash, variant } = Astro.props;
 const COPY = {
   own: { title: `Your ${RECAP_YEAR} recap is ready`, line: 'See your year and share it with your delegators.', cta: 'Open and share' },
   delegator: { title: `What ${name} did in ${RECAP_YEAR}`, line: 'Your DRep\'s year in votes, rationales and decisions.', cta: 'See the recap' },
-  public: { title: `${name}'s ${RECAP_YEAR} in governance`, line: 'See the year in votes, rationales and decisions.', cta: 'See the recap' },
+  public: { title: `${possessive(name)} ${RECAP_YEAR} in governance`, line: 'See the year in votes, rationales and decisions.', cta: 'See the recap' },
 }[variant];
 ---
 

@@ -4,7 +4,7 @@ description: "How moderation works on DRepTalk: community flagging today, with a
 cardLabel: "Moderation"
 category: "About DRepTalk"
 order: 3
-updated: 2026-11-30
+updated: 2026-12-22
 ---
 
 DRepTalk keeps moderation light and transparent. There are no appointed
@@ -22,6 +22,10 @@ Once a post has been flagged by **3 different people**, it is
 automatically hidden from the forum. No single person can take a post down on
 their own: it always takes three independent flags, so one bad actor cannot
 silence a discussion.
+
+The [moderation log](/moderation-log/) lists the day a post was hidden and the
+day one became visible again. It shows neither the text of the post nor who
+flagged it.
 
 ## Hidden is not deleted
 

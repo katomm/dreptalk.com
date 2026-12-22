@@ -864,9 +864,12 @@ const firstPostDate = topic
 // Meta description / schema text from the opening post; deeper pages (where
 // the thread page does not carry it) fall back to a generic line.
 // A governance action prefers its own metadata abstract, converted from Markdown.
+// A hidden opening post feeds neither: the head and the schema go to every
+// viewer and to shared caches, so they never carry its body.
+const openingHtml = thread.openingPost && !thread.openingPost.hidden ? thread.openingPost.body_html : null;
 const openingExcerpt = govAction
-  ? (governanceActionDescription(govAction.type, govAction.abstract, thread.openingPost?.body_html) ?? '')
-  : (thread.openingPost?.body_html ? excerptFromHtml(thread.openingPost.body_html) : '');
+  ? (governanceActionDescription(govAction.type, govAction.abstract, openingHtml) ?? '')
+  : (openingHtml ? excerptFromHtml(openingHtml) : '');
 const metaDescription =
   openingExcerpt || (topic ? `Discussion of ${topic.title} on DRepTalk.` : 'Discussion on DRepTalk.');
 
