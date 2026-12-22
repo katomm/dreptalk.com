@@ -39,6 +39,7 @@ export function mountSearch({ trigger, signedIn, initialScope, network }: MountO
   };
   const returnFocusRef = { current: trigger };
 
+  // biome-ignore lint/correctness/noComponentHookFactories: mountSearch runs once per page, so Host is created once.
   function Host() {
     const { open, seedQuery } = useSyncExternalStore(subscribe, () => state);
     return (
