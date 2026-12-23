@@ -136,6 +136,8 @@ const { url, title, label = 'Share', ariaLabel = 'Share this page', iconOnly = f
   .share-btn--compact.share-btn--icon {
     width: 1.9em;
     height: 1.9em;
+    /* The compact padding above would otherwise squeeze the icon. */
+    padding: 0;
   }
   .share-btn--compact .share-btn__icon,
   .share-btn--compact .share-btn__check {

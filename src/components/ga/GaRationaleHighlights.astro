@@ -1,6 +1,7 @@
 ---
 // Overview "Rationale highlights": a balanced set of the strongest DReps' vote
-// rationales (top Yes + top No by power), shown on the canonical Overview URL so
+// rationales (top Yes + top No by power), one column per side so the arguments
+// face each other. Yes always comes first, whichever side holds more power. Shown on the canonical Overview URL so
 // the site's unique content is on the indexed page, not only the Votes tab. Each
 // card shows a preview and expands the full rationale inline (native <details>,
 // CSP-safe) rather than sending the reader to another page; short rationales that
@@ -13,7 +14,7 @@ import VoteBadge from '@/components/VoteBadge.astro';
 import ShareVoteButton from '@/components/ShareVoteButton.astro';
 import { AVATAR_SIZE } from '@/lib/forum/avatarSizes.js';
 import { voterDescriptor } from '@/lib/forum/author.js';
-import { formatAdaCompact } from '@/lib/governance/view.js';
+import { formatAdaCompact, TONE_COLORS, voteTone } from '@/lib/governance/view.js';
 import { excerptHtmlFromHtml, htmlToText } from '@/lib/forum/view.js';
 import { enhanceStoredHtml, repairLooseBold } from '@/lib/markdown.js';
 import { voteStatementPath } from '@/lib/governance/voteStatement.js';
@@ -36,55 +37,77 @@ const shareOrigin = Astro.site?.origin ?? Astro.url.origin;
 // Long enough to convey the DRep's reasoning, short enough to stay a highlight.
 // A rationale whose plain text fits this shows in full without an expand toggle.
 const EXCERPT_LEN = 260;
+
+// The query ranks by power across both sides, so each side keeps that order. A
+// side without rationales is dropped and the other one takes the full width.
+const sides = ['Yes', 'No']
+  .map((vote) => ({
+    vote,
+    id: `ga-highlights-${vote.toLowerCase()}`,
+    color: TONE_COLORS[voteTone(vote)],
+    items: highlights.filter((h) => h.vote.toLowerCase() === vote.toLowerCase()),
+  }))
+  .filter((side) => side.items.length > 0);
+// The stacked layout shows two per side (see the container query), so the link to
+// all rationales has to stay whenever a third one is hidden there.
+const hidesOnNarrow = sides.some((side) => side.items.length > 2);
+const votedHow = sides.length === 1 ? `voted ${sides[0].vote}` : 'voted for and against';
 ---
 
 {highlights.length > 0 && (
   <section class="ga-highlights" aria-labelledby="ga-highlights-title">
     <p class="ga-highlights__label" id="ga-highlights-title">Rationale highlights</p>
-    <p class="ga-highlights__sub">Why some of the largest DReps voted for and against, in their own words. <a class="quiet-link" href="/help/writing-a-vote-rationale/">About vote rationales</a></p>
+    <p class="ga-highlights__sub">Why some of the largest DReps {votedHow}, in their own words. <a class="quiet-link" href="/help/writing-a-vote-rationale/">About vote rationales</a></p>
 
-    <ul class="ga-highlights__list">
-      {highlights.map((h) => {
-        const descriptor = voterDescriptor(h, dreps);
-        const ada = formatAdaCompact(h.voting_power);
-        const fullHtml = enhanceStoredHtml(h.body_html);
-        // Only expandable when the full text is longer than the preview; a short
-        // rationale renders in full so there is nothing hidden behind a toggle.
-        const expandable = htmlToText(h.body_html).length > EXCERPT_LEN;
-        // Loose "** bold **" pairs become <strong> before the cut, so a cut between
-        // the two markers cannot leave a lone "**" in the preview.
-        const excerptHtml = enhanceStoredHtml(excerptHtmlFromHtml(repairLooseBold(h.body_html), EXCERPT_LEN));
-        const voterKey = dreps.get(h.voter_id)?.slug ?? h.voter_id;
-        const shareUrl = `${shareOrigin}${voteStatementPath('drep', voterKey, slug)}`;
-        return (
-          <li class="ga-highlights__item">
-            <div class="ga-highlights__head">
-              <div class="ga-highlights__identity">
-                <AuthorIdentity author={descriptor} size={AVATAR_SIZE.rowLead} truncate />
-              </div>
-              <VoteBadge vote={h.vote} compact />
-              <ShareVoteButton url={shareUrl} iconOnly />
-              {ada && <span class="ga-highlights__power">{ada}</span>}
-            </div>
-            {expandable ? (
-              <>
-                <p class="ga-highlights__excerpt" set:html={excerptHtml} />
-                <details class="ga-highlights__details">
-                  <summary class="ga-highlights__summary" aria-label="Full rationale">
-                    <span class="ga-highlights__toggle" aria-hidden="true"></span>
-                  </summary>
-                  <div class="ga-highlights__body" set:html={fullHtml} />
-                </details>
-              </>
-            ) : (
-              <div class="ga-highlights__body ga-highlights__body--static" set:html={fullHtml} />
-            )}
-          </li>
-        );
-      })}
-    </ul>
+    <div class:list={['ga-highlights__sides', { 'ga-highlights__sides--both': sides.length > 1 }]}>
+      {sides.map((side) => (
+        <div class="ga-highlights__side">
+          <p class="ga-highlights__vote" id={side.id} style={`color:${side.color}`}>Voted {side.vote}</p>
+          <ul class="ga-highlights__list" aria-labelledby={side.id}>
+            {side.items.map((h) => {
+              const descriptor = voterDescriptor(h, dreps);
+              const ada = formatAdaCompact(h.voting_power);
+              const fullHtml = enhanceStoredHtml(h.body_html);
+              // Only expandable when the full text is longer than the preview; a short
+              // rationale renders in full so there is nothing hidden behind a toggle.
+              const expandable = htmlToText(h.body_html).length > EXCERPT_LEN;
+              // Loose "** bold **" pairs become <strong> before the cut, so a cut between
+              // the two markers cannot leave a lone "**" in the preview.
+              const excerptHtml = enhanceStoredHtml(excerptHtmlFromHtml(repairLooseBold(h.body_html), EXCERPT_LEN));
+              const voterKey = dreps.get(h.voter_id)?.slug ?? h.voter_id;
+              const shareUrl = `${shareOrigin}${voteStatementPath('drep', voterKey, slug)}`;
+              return (
+                <li class="ga-highlights__item">
+                  <div class="ga-highlights__head">
+                    <div class="ga-highlights__identity">
+                      <AuthorIdentity author={descriptor} size={AVATAR_SIZE.rowLead} truncate />
+                    </div>
+                    <VoteBadge vote={h.vote} compact />
+                    <ShareVoteButton url={shareUrl} iconOnly />
+                    {ada && <span class="ga-highlights__power">{ada}</span>}
+                  </div>
+                  {expandable ? (
+                    <>
+                      <p class="ga-highlights__excerpt" set:html={excerptHtml} />
+                      <details class="ga-highlights__details">
+                        <summary class="ga-highlights__summary" aria-label="Full rationale">
+                          <span class="ga-highlights__toggle" aria-hidden="true"></span>
+                        </summary>
+                        <div class="ga-highlights__body" set:html={fullHtml} />
+                      </details>
+                    </>
+                  ) : (
+                    <div class="ga-highlights__body ga-highlights__body--static" set:html={fullHtml} />
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </div>
 
-    {totalRationales > highlights.length && (
+    {(totalRationales > highlights.length || hidesOnNarrow) && (
       <a class="ga-highlights__all" href={positionsHref}>See all {totalRationales} rationales</a>
     )}
   </section>
@@ -92,7 +115,11 @@ const EXCERPT_LEN = 260;
 
 <style>
   /* Rendered as its own grid block by the thread page, so spacing above comes from
-     the layout gap; no top margin/border of its own. */
+     the layout gap; no top margin/border of its own. The columns depend on the
+     block's own width, which the page sidebar narrows. */
+  .ga-highlights {
+    container-type: inline-size;
+  }
   .ga-highlights__label {
     font-size: 0.8125rem;
     font-weight: 600;
@@ -105,6 +132,31 @@ const EXCERPT_LEN = 260;
     margin: 0.25rem 0 0.9rem;
     font-size: 0.875rem;
     color: var(--muted);
+  }
+  .ga-highlights__sides {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem 1rem;
+    /* Expanding a rationale grows its own column only. */
+    align-items: start;
+  }
+  @container (min-width: 40rem) {
+    .ga-highlights__sides--both {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  /* Stacked, three per side would make a phone scroll past six cards. */
+  @container (max-width: 39.99rem) {
+    .ga-highlights__item:nth-child(n + 3) {
+      display: none;
+    }
+  }
+  .ga-highlights__vote {
+    margin: 0 0 0.75rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 2px solid currentColor;
+    font-size: 0.875rem;
+    font-weight: 600;
   }
   .ga-highlights__list {
     list-style: none;
@@ -120,7 +172,7 @@ const EXCERPT_LEN = 260;
     border: 1px solid var(--border);
     border-radius: var(--radius);
   }
-  /* Identity grows; vote badge and power sit as fixed trailing columns. */
+  /* Identity grows; vote badge, share button and power sit as fixed trailing columns. */
   .ga-highlights__head {
     display: flex;
     align-items: center;
@@ -130,14 +182,6 @@ const EXCERPT_LEN = 260;
     flex: 1;
     min-width: 0;
     overflow: hidden;
-  }
-  /* The copy-link icon sizes in em; bump it here so it reads at the same weight as
-     the vote badge next to it instead of shrinking to caption size. The button is
-     rendered by a child component, so :global keeps the selector from being scoped
-     away (it would otherwise never match). */
-  .ga-highlights__head :global(.copy-btn) {
-    flex-shrink: 0;
-    font-size: 1.2rem;
   }
   .ga-highlights__power {
     flex-shrink: 0;
