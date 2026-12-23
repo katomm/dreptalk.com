@@ -27,9 +27,14 @@ interface Props {
   slug: string;
   /** Total readable rationales on the action, for the "see all" link. */
   totalRationales: number;
+  /** DReps who voted Yes and No, null while no tally is synced. */
+  yesCount: number | null;
+  noCount: number | null;
+  /** Voting is still running, so an empty side may fill up. */
+  open: boolean;
 }
 
-const { highlights, dreps, slug, totalRationales } = Astro.props;
+const { highlights, dreps, slug, totalRationales, yesCount, noCount, open } = Astro.props;
 
 const positionsHref = `/t/${slug}/?tab=positions`;
 // Absolute base for the per-vote share link (the highlights are always DReps).
@@ -38,32 +43,42 @@ const shareOrigin = Astro.site?.origin ?? Astro.url.origin;
 // A rationale whose plain text fits this shows in full without an expand toggle.
 const EXCERPT_LEN = 260;
 
-// The query ranks by power across both sides, so each side keeps that order. A
-// side without rationales is dropped and the other one takes the full width.
-const sides = ['Yes', 'No']
-  .map((vote) => ({
-    vote,
-    id: `ga-highlights-${vote.toLowerCase()}`,
-    color: TONE_COLORS[voteTone(vote)],
-    items: highlights.filter((h) => h.vote.toLowerCase() === vote.toLowerCase()),
-  }))
-  .filter((side) => side.items.length > 0);
+// Why a side has no cards. Without this the page reads as if only the other vote
+// were possible. The count can be missing until the first tally sync.
+function emptyNote(vote: string, count: number | null): string {
+  if (count == null) return `There is no rationale for a ${vote} vote to show.`;
+  if (count === 0) return open ? `No DRep has voted ${vote} so far.` : `No DRep voted ${vote}.`;
+  return `${count} ${count === 1 ? 'DRep' : 'DReps'} voted ${vote}, but there is no rationale to show.`;
+}
+
+// Both sides always render. The query ranks by power across them, so each side
+// keeps that order.
+const sides = [
+  { vote: 'Yes', count: yesCount },
+  { vote: 'No', count: noCount },
+].map(({ vote, count }) => ({
+  vote,
+  id: `ga-highlights-${vote.toLowerCase()}`,
+  color: TONE_COLORS[voteTone(vote)],
+  items: highlights.filter((h) => h.vote.toLowerCase() === vote.toLowerCase()),
+  emptyNote: emptyNote(vote, count),
+}));
 // The stacked layout shows two per side (see the container query), so the link to
 // all rationales has to stay whenever a third one is hidden there.
 const hidesOnNarrow = sides.some((side) => side.items.length > 2);
-const votedHow = sides.length === 1 ? `voted ${sides[0].vote}` : 'voted for and against';
 ---
 
 {highlights.length > 0 && (
   <section class="ga-highlights" aria-labelledby="ga-highlights-title">
     <p class="ga-highlights__label" id="ga-highlights-title">Rationale highlights</p>
-    <p class="ga-highlights__sub">Why some of the largest DReps {votedHow}, in their own words. <a class="quiet-link" href="/help/writing-a-vote-rationale/">About vote rationales</a></p>
+    <p class="ga-highlights__sub">Why some of the largest DReps voted the way they did, in their own words. <a class="quiet-link" href="/help/writing-a-vote-rationale/">About vote rationales</a></p>
 
-    <div class:list={['ga-highlights__sides', { 'ga-highlights__sides--both': sides.length > 1 }]}>
+    <div class="ga-highlights__sides">
       {sides.map((side) => (
         <div class="ga-highlights__side">
           <p class="ga-highlights__vote" id={side.id} style={`color:${side.color}`}>Voted {side.vote}</p>
-          <ul class="ga-highlights__list" aria-labelledby={side.id}>
+          {side.items.length === 0 && <p class="ga-highlights__empty">{side.emptyNote}</p>}
+          {side.items.length > 0 && <ul class="ga-highlights__list" aria-labelledby={side.id}>
             {side.items.map((h) => {
               const descriptor = voterDescriptor(h, dreps);
               const ada = formatAdaCompact(h.voting_power);
@@ -102,7 +117,7 @@ const votedHow = sides.length === 1 ? `voted ${sides[0].vote}` : 'voted for and 
                 </li>
               );
             })}
-          </ul>
+          </ul>}
         </div>
       ))}
     </div>
@@ -141,7 +156,7 @@ const votedHow = sides.length === 1 ? `voted ${sides[0].vote}` : 'voted for and 
     align-items: start;
   }
   @container (min-width: 40rem) {
-    .ga-highlights__sides--both {
+    .ga-highlights__sides {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
@@ -157,6 +172,14 @@ const votedHow = sides.length === 1 ? `voted ${sides[0].vote}` : 'voted for and 
     border-bottom: 2px solid currentColor;
     font-size: 0.875rem;
     font-weight: 600;
+  }
+  .ga-highlights__empty {
+    margin: 0;
+    padding: 0.9rem 1rem;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius);
+    font-size: 0.875rem;
+    color: var(--muted);
   }
   .ga-highlights__list {
     list-style: none;

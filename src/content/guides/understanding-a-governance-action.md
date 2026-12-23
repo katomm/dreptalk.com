@@ -45,8 +45,9 @@ want to understand what is actually being decided.
 
 Below the proposal text, **Rationale highlights** shows a balanced selection
 of vote rationales: the strongest Yes and No positions by voting power, side by
-side where the screen is wide enough, each expandable in place. It is a quick way to hear the best argument from both
-sides without reading every vote.
+side where the screen is wide enough, each expandable in place. A side without a
+rationale says so. It is a quick way to hear the best argument from both sides
+without reading every vote.
 
 The sidebar next to the content answers the status questions:
 
