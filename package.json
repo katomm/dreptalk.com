@@ -115,6 +115,7 @@
     "http-cache-semantics": "^4.3.0",
     "source-map-js": "^1.2.2",
     "smol-toml": "^1.9.0",
+    "domutils": "^4.1.0",
     "cip-179": {
       "@evolution-sdk/evolution": "$@evolution-sdk/evolution"
     }
