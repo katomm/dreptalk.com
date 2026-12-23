@@ -82,10 +82,9 @@ function paramLookup(): { byName: ReadonlyMap<string, ArchiveEntry>; token: RegE
 
 /**
  * Display-time pass: turn each parameter name in already-sanitized stored HTML
- * into a link to its archive page. Every mention links here, data-param marks
- * the slug so the client pass in firstMentions.ts can keep only the first link
- * per parameter on the page. The text stays the name the author wrote, always
- * as inline code, the title carries the plain name. Names inside a tag's attributes or inside
+ * into a link to its archive page. Every mention links, so a post reached by a
+ * direct link has its links too. The text stays the name the author wrote,
+ * always as inline code, the title carries the plain name. Names inside a tag's attributes or inside
  * <a>/<code>/<pre>/<h1> to <h6> are left as they are, except an inline <code>
  * that holds exactly one name, which links as a whole. Idempotent, since a
  * second pass sees the names inside the links it made and skips them.
@@ -105,7 +104,7 @@ export function linkifyParameters(html: string): string {
       return token;
     }
     // A bare name renders as inline code too, so minPoolCost and `minPoolCost`
-    // look the same, linked or (after the first mention) unlinked.
+    // look the same.
     const entry = skipDepth > 0 ? undefined : byName.get(token);
     return entry ? link(entry, `<code>${token}</code>`) : token;
   });
@@ -113,5 +112,5 @@ export function linkifyParameters(html: string): string {
 
 function link(entry: ArchiveEntry, inner: string): string {
   const title = escapeHtml(PARAM_PLAIN_NAMES[entry.slug] ?? entry.ledgerKey);
-  return `<a class="chainid" data-param="${entry.slug}" href="${archivePath(entry.slug)}" rel="noopener" title="${title}">${inner}</a>`;
+  return `<a class="chainid" href="${archivePath(entry.slug)}" rel="noopener" title="${title}">${inner}</a>`;
 }

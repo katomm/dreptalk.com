@@ -43,7 +43,6 @@ describe('POST /api/preview, forum bodyMd path', () => {
     const res = await call({ bodyMd: 'Raise stakePoolTargetNum, see [docs](https://example.com).' });
     expect(res.status).toBe(200);
     const { html } = (await res.json()) as { html: string };
-    expect(html).toContain('data-param="stake-pool-target-num"');
     expect(html).toContain('href="/protocol-parameters/stake-pool-target-num/"');
     expect(html).toContain('target="_blank"');
   });

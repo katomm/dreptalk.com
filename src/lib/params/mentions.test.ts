@@ -3,7 +3,7 @@ import { ARCHIVE } from './archive.js';
 import { linkifyParameters, PARAM_PLAIN_NAMES } from './mentions.js';
 
 const chip = (slug: string, title: string, name: string) =>
-  `<a class="chainid" data-param="${slug}" href="/protocol-parameters/${slug}/" rel="noopener" title="${title}"><code>${name}</code></a>`;
+  `<a class="chainid" href="/protocol-parameters/${slug}/" rel="noopener" title="${title}"><code>${name}</code></a>`;
 
 describe('linkifyParameters', () => {
   it('links a ledger key in a paragraph to its archive page', () => {
@@ -67,8 +67,8 @@ describe('linkifyParameters', () => {
     const html = '<p>&lt;script&gt;minPoolCost&lt;/script&gt; &quot;maxTxSize&quot;</p>';
     const out = linkifyParameters(html);
     expect(out).not.toMatch(/<script/i);
-    expect(out).toContain('&lt;script&gt;<a class="chainid" data-param="min-pool-cost"');
-    expect(out).toContain('&quot;<a class="chainid" data-param="max-tx-size" href="/protocol-parameters/max-tx-size/"');
+    expect(out).toContain('&lt;script&gt;<a class="chainid" href="/protocol-parameters/min-pool-cost/"');
+    expect(out).toContain('&quot;<a class="chainid" href="/protocol-parameters/max-tx-size/"');
   });
 
   it('is idempotent', () => {
