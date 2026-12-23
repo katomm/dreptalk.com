@@ -1224,6 +1224,9 @@ if (isDraftTopic && db && topic) {
                   dreps={drepsMap}
                   slug={topic.slug}
                   totalRationales={rationaleCount}
+                  yesCount={govAction.drepYes}
+                  noCount={govAction.drepNo}
+                  open={govAction.status === 'active'}
                 />
                 <GaJoinDiscussion
                   slug={topic.slug}
