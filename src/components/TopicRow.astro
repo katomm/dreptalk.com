@@ -10,6 +10,7 @@ import type { GovernanceAction } from '@/lib/db/governance.js';
 import type { AuthorDescriptor } from '@/lib/forum/author.js';
 import type { Category } from '../../config/categories.js';
 import Avatar from './Avatar.astro';
+import LeadBadge from './LeadBadge.astro';
 import LogoMark from './LogoMark.astro';
 import TallyBar from './TallyBar.astro';
 import { authorProfileHref } from '@/lib/forum/author.js';
@@ -59,8 +60,18 @@ const gaCountdown = governance
   : null;
 ---
 
-<div class="topic-row">
-  {isSystem ? (
+<div class:list={['topic-row', { 'topic-row--wide': variant === 'discussions' }]}>
+  {variant === 'discussions' ? (
+    <LeadBadge path={topicTypeIconPath(governance ? 'governance' : topic.source)}>
+      {isSystem ? (
+        <span class="topic-row__tile" aria-hidden="true">
+          <LogoMark style="width:22px;height:22px;color:var(--muted);" />
+        </span>
+      ) : (
+        <Avatar seed={seed} imageHash={author?.imageHash} imageSrc={author?.imageSrc} size={AVATAR_SIZE.rowLead} href={profileHref} />
+      )}
+    </LeadBadge>
+  ) : isSystem ? (
     <span class="topic-row__tile" aria-hidden="true">
       <LogoMark style="width:22px;height:22px;color:var(--muted);" />
     </span>
@@ -81,11 +92,6 @@ const gaCountdown = governance
           <svg class="topic-row__glyph" aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>Locked</title><path d={LOCK_PATH} /></svg>
           <span class="sr-only">Locked. </span>
         </>
-      )}
-      {variant === 'discussions' && (
-        <svg class="topic-row__type-icon" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d={topicTypeIconPath(governance ? 'governance' : topic.source)} />
-        </svg>
       )}
       <a class="topic-row__title" href={`/t/${topic.slug}/`}>{topic.title}</a>
       {category && (
@@ -169,6 +175,8 @@ const gaCountdown = governance
     padding: 0.875rem 0;
     border-bottom: 1px solid var(--border);
   }
+  /* Room for the badge that overhangs the avatar, same gap as ActivityRow. */
+  .topic-row--wide { gap: 1rem; }
   /* System tile: neutral rounded square carrying the grey DRepTalk mark. */
   .topic-row__tile {
     display: inline-flex;
@@ -260,13 +268,6 @@ const gaCountdown = governance
     max-width: 320px;
   }
   .topic-row__tally-label { font-size: 0.6875rem; color: var(--muted); flex-shrink: 0; }
-  /* Discussions-variant leading type icon, inline before the title. */
-  .topic-row__type-icon {
-    flex-shrink: 0;
-    color: var(--muted);
-    align-self: flex-start;
-    margin-top: calc((1lh - 15px) / 2);
-  }
   /* Discussions-variant excerpt: muted single line, ellipsized rather than wrapped. */
   .topic-row__excerpt {
     margin: 0.3rem 0 0;
