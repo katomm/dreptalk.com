@@ -69,9 +69,6 @@ const proposerIcon = pv.kind === 'known' ? (pv.icon ?? undefined) : undefined;
 // Co-signed actions: name the first author and count the rest, so the row stays
 // one line whether it carries one name or five.
 const proposerExtra = pv.kind === 'declared' && pv.extra > 0 ? `+${pv.extra}` : null;
-// Whether the meta line carries a readable name rather than a bare address; drives
-// the mobile rule below.
-const hasProposerName = pv.kind === 'known' || pv.kind === 'declared';
 // No bundled logo: fall back to the identicon, seeded by the reward address
 // (decodes stake1... natively), so the list mirrors the detail page rather than
 // showing a bare name. Skipped when there is no address (renders as "Unknown").
@@ -140,7 +137,7 @@ const hasControls = isDashboard && Astro.slots.has('controls');
 const Root = hasControls ? 'div' : 'a';
 ---
 <Root
-  class:list={['garow', { 'garow--dashboard': isDashboard, 'garow--controls': hasControls, 'garow--named': hasProposerName }]}
+  class:list={['garow', { 'garow--dashboard': isDashboard, 'garow--controls': hasControls }]}
   href={hasControls ? undefined : href}
   {...rowAttrs}
 >
@@ -415,15 +412,6 @@ const Root = hasControls ? 'div' : 'a';
     }
     .garow__main { grid-column:1 / -1; min-width:0; }
     .garow__voting { grid-column:1 / -1; min-width:0; }
-    /* Drop the proposer/epoch line on mobile only when it carries a bare stake
-       address, which reads as noise on a small screen. Rows that resolve to a
-       name (curated or declared in the anchor document) keep it, and the epoch
-       comes back with it. */
-    .garow__meta { display:none; }
-    .garow--named .garow__meta { display:flex; }
-    /* The dashboard card has no footer, so keep its meta line: it carries the
-       time-left the dropped Time Left column would otherwise show. */
-    .garow--dashboard .garow__meta { display:flex; }
     /* Vote CTA spans the card full width at the bottom. */
     .garow--dashboard .garow__vote { grid-column:1 / -1; }
     .garow--dashboard .garow__votebtn { padding:0.6rem; }
