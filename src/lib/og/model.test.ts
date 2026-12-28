@@ -135,6 +135,12 @@ describe('drepCardModel', () => {
 
   const cardOpts = { avatarDataUrl: 'data:,', influencePct: null, votesCast: 0, participation: null };
 
+  it('labels inactive and retired DReps the way the profile and the list do', () => {
+    const label = (d: Partial<typeof drep>) => drepCardModel({ ...drep, ...d }, cardOpts).stats.at(-1);
+    expect(label({ active: false })).toEqual({ value: 'Epoch 432', label: 'Inactive', icon: 'epoch' });
+    expect(label({ active: false, status: 'deregistered' })?.label).toBe('Retired');
+  });
+
   it('shows the drep.link short link instead of the truncated id when the DRep has a handle', () => {
     const m = drepCardModel({ ...drep, handle: 'lido-nation' }, cardOpts);
     expect(m.handle).toBe('lido-nation');
