@@ -93,7 +93,7 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "cip30-test-wallet": "0.9.1",
+    "cip30-test-wallet": "1.0.0",
     "es-module-lexer": "^3.0.6",
     "happy-dom": "^21.0.4",
     "patch-package": "^8.0.1",
