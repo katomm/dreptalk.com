@@ -326,7 +326,7 @@ export default function GroupWizard({ network, viewer, serverSlot }: GroupWizard
           </ul>
           {keys.mandatory.length > 1 && <p style={muted}>Every founder signs the founding transaction, also when the threshold is lower.</p>}
           <p style={muted}>
-            {solo ? 'You found the group alone and sign it in one wallet step.' : 'After you sign, share the signing link with everyone else who must sign.'}
+            {solo ? 'You found the group alone and sign it in one wallet step.' : 'Next you get a signing link. Sign there yourself and share it with everyone else who must sign.'}
           </p>
         </DraftPanel>
       )}

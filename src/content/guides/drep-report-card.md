@@ -4,7 +4,7 @@ description: "What the participation percentile, rationale coverage, vote timing
 cardLabel: "Governance record"
 category: "Understanding governance"
 order: 92
-updated: 2026-11-30
+updated: 2026-12-30
 faqs:
   - q: "Why does one DRep show percentiles and another none?"
     a: "Percentiles need a fair comparison basis. A DRep with fewer than five eligible actions, or one that is not currently active, has no cohort to be measured against, so the card shows its plain numbers without a percentile rather than one drawn from too small or too uneven a group."
@@ -28,7 +28,7 @@ Percentiles are recomputed several times a day from the same cohort, while the p
 
 A vote can carry a rationale, a linked document explaining the decision. Coverage here follows the same anchor-presence definition as the [analytics page](/help/governance-analytics/): a vote counts as carrying a rationale when it has that link attached, not whether the linked document can actually be retrieved or whether its reasoning holds up. A DRep with no rationale on a vote is not judged as having reasoned any less, some DReps explain their votes elsewhere.
 
-The rationale percentile uses the same active, five-eligible-action cohort as participation, with one more requirement: only DReps who cast at least one vote get a rationale percentile, since coverage is only meaningful once there is something to cover. A cohort member with zero votes still shows a participation row, just no rationale figures.
+The rationale percentile uses the same active, five-eligible-action cohort as participation, with one more requirement: only DReps who cast at least one vote get a rationale percentile, since coverage is only meaningful once there is something to cover. A DRep without any recorded vote shows neither figure, the card then reads "No recorded on-chain votes."
 
 ## Voting pattern
 

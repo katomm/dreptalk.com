@@ -39,7 +39,7 @@ npm run lint        # Biome lint
 npm test            # Vitest unit and integration tests
 ```
 
-CI also runs `npm audit --omit=dev --audit-level=high` and fails on high or critical vulnerabilities in production dependencies.
+CI also typechecks the browser tests (`npm run typecheck:e2e`), builds the site and checks the build output, runs the browser tests (`npm run test:e2e`, see the [README](README.md)), and fails on high or critical vulnerabilities in production dependencies. `npm run preflight` runs all of this locally except the browser tests.
 
 ### Code style
 
@@ -56,7 +56,7 @@ Write code comments and commit messages in English.
 
 ### Tests
 
-Add or update tests for behavior you change. Use `npm run test:watch` while developing. Tests live next to the code they cover and run on the Cloudflare Workers test pool.
+Add or update tests for behavior you change. Use `npm run test:watch` while developing. Tests live next to the code they cover and run in Node, or on the Cloudflare Workers test pool when the file is named `*.workers.test.ts`.
 
 ## Commit and pull request conventions
 

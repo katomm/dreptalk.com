@@ -4,14 +4,14 @@ description: "How an ada holder signs in to DRepTalk as a delegator to follow th
 cardLabel: "Tracking your delegation"
 category: "Start here"
 order: 3
-updated: 2026-11-30
+updated: 2026-12-30
 faqs:
   - q: "Does signing in as a delegator cost anything?"
     a: "No. Signing in is a free message signature, not a transaction."
   - q: "Can I change my delegation on DRepTalk?"
     a: "Yes, with the Delegate button on any DRep profile that is not retired. Your wallet signs the certificate."
   - q: "Can delegators post or vote on DRepTalk?"
-    a: "No. A delegator sign-in is read-only, posting and voting need an on-chain governance role. The one exception is a co-proposer, who can write in the threads a proposer opened to them."
+    a: "No. A delegator sign-in is read-only, posting and voting need an on-chain governance role. There are two exceptions: a co-proposer can write in the threads a proposer opened to them, and someone with a draft invite can open one proposal draft and write in it."
 ---
 
 If you have delegated your voting power to a DRep, the natural next question
@@ -38,7 +38,8 @@ and links your sign-in to it. A delegator account is read-only: you can
 browse everything, but posting and voting stay reserved for on-chain
 governance roles. If a proposer has made you a
 [co-proposer](/help/proposers/), you can still write in the threads that
-invitation covers.
+invitation covers. With a [draft invite](/help/get-feedback-on-a-proposal/) you
+can open one proposal draft and write in it.
 
 ## Your delegation dashboard
 

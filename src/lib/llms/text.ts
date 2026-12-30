@@ -158,7 +158,7 @@ export function renderLlmsText(origin: string, input: LlmsInput): string {
       origin,
       '/sitemap-cip100.xml',
       'CIP-100 sitemap',
-      'Machine-readable thread manifests in the CIP-100 governance metadata format.',
+      'Machine-readable thread manifests that lead to the CIP-100 documents of the posts.',
     ),
     item(origin, '/register-drep/', 'Register as a DRep', 'Client-side DRep registration and metadata management.'),
     item(origin, '/badges/', 'Badges', 'Achievement badges for governance participation.'),

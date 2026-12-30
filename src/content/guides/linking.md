@@ -4,7 +4,7 @@ description: "How to link to any Cardano DRep, governance action, or individual 
 cardLabel: "Linking to pages"
 category: "About DRepTalk"
 order: 5
-updated: 2026-12-08
+updated: 2026-12-30
 faqs:
   - q: "How do I link to a governance action without knowing its DRepTalk URL?"
     a: "Put the action id after `dreptalk.com/ga/`, in bech32 or hex form, and DRepTalk redirects to its page."
@@ -13,7 +13,7 @@ faqs:
   - q: "What happens when a governance action id is unknown?"
     a: "DRepTalk opens search with the id filled in. An unknown DRep ID shows a not-found page instead."
   - q: "Can I link to one specific vote?"
-    a: "Yes, with the Share button in an expanded row on the Votes tab. Votes with a rationale also have their own page."
+    a: "Yes, with the Share button in an expanded row on the Votes tab. DRep and SPO votes with a rationale also have their own page."
   - q: "Can another site link to the discussion for every governance action?"
     a: "Yes. Build `dreptalk.com/ga/` plus the action id, with no key and no lookup. Until the discussion page opens, the link leads to search."
 ---
@@ -58,10 +58,11 @@ Sometimes you want to point at one specific vote rather than a whole
 action. On an action's **Votes** tab, rows with a rationale or a vote
 history expand, and the expanded part has a **Share** button that gives you
 a direct link to that vote. Rows without either do not expand and have no
-**Share** button. For votes with a rationale, the link
+**Share** button. For DRep and SPO votes with a rationale, the link
 leads to the vote's own page showing the vote, the full rationale, and the
 on-chain reference, and it renders a rich preview card when shared on
-social platforms and in messengers.
+social platforms and in messengers. For all other votes, including those of
+Constitutional Committee members, the link opens the Votes tab at that vote.
 
 DReps sharing their own votes: this is the best link to circulate when you
 explain a decision, since readers see your reasoning first and can delegate

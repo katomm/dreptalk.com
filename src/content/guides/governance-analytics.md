@@ -4,7 +4,7 @@ description: "What the governance analytics page shows, where its numbers come f
 cardLabel: "Analytics page"
 category: "Understanding governance"
 order: 90
-updated: 2026-12-19
+updated: 2026-12-30
 faqs:
   - q: "Why do some charts start later than others?"
     a: "Each chart starts at the first epoch its metric can be measured. Delegator counts, for example, exist only from when DRepTalk began recording them."
@@ -42,7 +42,7 @@ The silent counterpart uses the same window but a different base: it counts the 
 
 The default options also get a share chart: the two predefined options together, as a percentage of everything delegated to them and to representative DReps. It is the per-epoch version of the bar under the two option cards, which splits the current delegated total into representative DReps, always abstain and always no confidence.
 
-The "DRep activity" section reads the current registrations rather than a trend. Two bars split all registered DReps by registration state, active against inactive or retired, and by voting history, ever voted on chain against never voted, with a note on how many active registrations hold delegated power. Below them the section states how much stake is still delegated to inactive DReps, how many of them hold it, how much of it the ten largest hold, and lists the largest inactive DReps by voting power. A retired DRep holds no voting power, so this stake sits entirely with DReps that are still registered but stopped voting.
+The "DRep activity" section reads the current registrations rather than a trend. Two bars split all registered DReps by registration state, active against inactive or retired, and by voting history, ever voted on chain against never voted, with a note on how many active registrations hold delegated power. Below them the section states how much stake is still delegated to inactive DReps, how many of them hold it, how much of it the ten largest hold, and lists the largest inactive DReps by voting power. Retired DReps count with no voting power in this section, so this stake sits entirely with DReps that are still registered but stopped voting.
 
 ## Voting concentration in practice
 
@@ -72,7 +72,7 @@ None of this is a quality measure. Timing describes when votes arrive, not how c
 
 ## The Constitutional Committee
 
-The committee panel shows how the Constitutional Committee participates: the median share of members voting on decided actions, how often the committee split rather than voting one way, how many actions finished below its approval threshold, and each member's participation by name. Eligibility follows the committee's actual membership at the epoch boundary that decided each action, so resignations, term expirations and hot-key rotations are accounted for, and only a member's final vote on an action counts.
+The committee panel shows how the Constitutional Committee participates: the median share of members voting on decided actions, how often the committee split rather than voting one way, how many actions finished below its approval threshold, and the members with the highest and lowest participation by name. [All members](/cc/) have a record page of their own. Eligibility follows the committee's actual membership at the epoch boundary that decided each action, so resignations, term expirations and hot-key rotations are accounted for, and only a member's final vote on an action counts.
 
 A committee vote against an action expresses that the member did not find it consistent with the constitution in force at the time. The panel reports these outcomes as numbers and takes no position on any individual judgment.
 
@@ -86,7 +86,7 @@ A pool is on a default stance when its reward account delegates to always abstai
 
 Both figures only cover actions with a complete reading. An action whose stake tally is missing or unparseable is left out of the turnout median rather than folded in as a guess, and the panel states how many actions that affected.
 
-An enacted action counts as meeting both bodies' thresholds because the chain could not have enacted it otherwise. The stored SPO percentage for every action type other than hard forks still reflects the reading from before the Plomin hard fork, where a pool that did not vote counted as No rather than Abstain, so it can understate a real pass, which is why the chain outcome takes precedence over that stored figure.
+An enacted action counts as meeting both bodies' thresholds because the chain could not have enacted it otherwise. The same goes for a ratified action. The chain outcome therefore takes precedence over the stored percentages.
 
 ## Concentration of delegated power
 

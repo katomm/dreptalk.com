@@ -192,9 +192,7 @@ export function buildSpoSnapshot(rows: DecidedOutcomeRow[]): SpoSnapshot {
 
     // An enacted or ratified action proves both bodies met their threshold by the chain
     // outcome itself, since the action could not have passed otherwise, so chain proof
-    // overrides the stored SPO percentage here, which for every action type but hard
-    // forks still reflects the pre-Plomin reading where a non-voting pool counts as No
-    // and can understate a real pass.
+    // overrides the stored percentages here.
     const chainProven = row.status === 'enacted' || row.status === 'ratified';
     const drepVerdict = chainProven && snapshot?.drep != null ? true : verdict(snapshot?.drep, row.drepYesPct);
     const spoVerdict = chainProven && snapshot?.spo != null ? true : verdict(snapshot?.spo, row.spoYesPct);
