@@ -6,7 +6,7 @@ import { getLegalInfo } from '@/lib/legal';
 export const prerender = false;
 
 const legal = getLegalInfo();
-const lastUpdated = '18 December 2026';
+const lastUpdated = '30 December 2026';
 Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600');
 ---
 <Layout
@@ -49,12 +49,17 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600'
       described below. When you delegate through this site, we also store the DRep you
       delegated to and the transaction hash while the chain confirms the delegation, so the
       dashboard can show it as pending. We stop using that record after 60 hours and delete
-      it with the next daily refresh. When an account is created, we store one coarse word
+      it with the next daily refresh. If you delegate from a DRep's yearly recap page, we
+      store the transaction hash and the DRep you chose, without your account or stake
+      address, to count these delegations. Reports the chain does not confirm are deleted
+      after about two days, confirmed ones are kept. When an account is created, we store one coarse word
       describing where it came from, for example the delegation dialog or the DRep match
       quiz, to understand which parts of the site bring new members. That word is set once
       and never updated, and we store no referrer, no advertising identifiers and no
-      tracking cookie. For every account we also keep the time of its last activity, which
-      only feeds aggregate participation counts.
+      tracking cookie. For every account we also keep the time of its last activity. It feeds
+      participation counts, and for DReps and SPOs it is also visible to everyone: the
+      site shows recently active DReps and SPOs with their name, a link to their profile
+      and how long ago they were active, and drep.link picks its example profiles by it.
       Legal basis: Art. 6(1)(b) GDPR (providing the service you request) and (f)
       (legitimate interest in operating a forum with verifiable on-chain roles, and in
       understanding how new members find the site).
@@ -63,7 +68,15 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600'
     <h3>Content you publish</h3>
     <p>
       Topics, posts, and reactions you create are public and are stored, attributed to
-      your public on-chain identifier. Legal basis: Art. 6(1)(b) and (f) GDPR.
+      your public on-chain identifier. A vote rationale you write here is hosted by us and
+      publicly readable at its own address. It is kept as long as a vote on chain links to
+      it, otherwise it is deleted after about 30 days.
+    </p>
+    <p>
+      We also store your answer to a temperature check on a proposal draft, any report you
+      make about a post, and the invitations you send or accept as a co-proposer or for a
+      proposal draft, including the stake addresses of the people involved. Used and
+      revoked invitations are kept, so it stays clear who was allowed to write. Legal basis: Art. 6(1)(b) and (f) GDPR.
     </p>
 
     <h3>Session cookie and signed-in devices</h3>
@@ -73,9 +86,19 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600'
       store a coarse label derived from your browser's User-Agent header (for example the
       browser and operating system), the sign-in time, and the last time the session was
       used, so you can review and revoke your sessions on the devices page. When you pair
-      a new device, the pairing request holds that device's User-Agent for at most ten
-      minutes. We set no advertising or tracking cookies, so no consent banner is required.
+      a new device, the pairing request is valid for ten minutes and holds that
+      device's User-Agent. It is deleted when the next pairing on this site starts. We set no advertising or tracking cookies, so no consent banner is required.
       Legal basis: Art. 6(1)(f) GDPR and &sect; 25(2) TDDDG (strictly necessary).
+    </p>
+
+    <h3>Storage in your browser</h3>
+    <p>
+      Some things are kept only in your browser's local storage: drafts of votes and
+      governance actions you are writing, the wallet you used last, your theme and sort
+      order, a pairing in progress, and a delegation from a recap page until it has been
+      reported to us. They stay on your device until the site or you remove them, and they
+      are not used for tracking. Legal basis: &sect; 25(2) TDDDG (strictly necessary for
+      functions you use).
     </p>
 
     <h3>Notifications (optional)</h3>
@@ -108,7 +131,8 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600'
     <p>
       The bot also moderates the public DRepTalk Telegram group against spam. For
       accounts that have just joined, it keeps the Telegram user ID together with a
-      count of messages for up to 24 hours, then deletes it. Messages from such an
+      count of messages. This watch lasts 24 hours by default, and the entry is deleted when
+      the watch ends early or when the next person joins the group after it has ended. Messages from such an
       account that contain links, mentions or forwards are removed, and an account
       that repeats this is removed from the group. Message contents are not stored.
       Legal basis: Art. 6(1)(f) GDPR (legitimate interest in keeping the group free
@@ -151,8 +175,11 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600'
     <h3>Public blockchain data</h3>
     <p>
       To verify your role and to show governance information and DRep profiles, we read
-      public data from the Cardano blockchain through the Koios API. We do not transmit
-      personal data to Koios beyond public on-chain identifiers. Profile details (name,
+      public data from the Cardano blockchain through the Koios API. We send
+      Koios public on-chain identifiers. When you prepare a treasury withdrawal or a
+      parameter change, we also send it the unsigned transaction, including the wallet
+      addresses and inputs in it, so the constitution's guardrails script can be checked
+      before you sign. Profile details (name,
       description, image) that DReps publish on-chain via CIP-119 are displayed here;
       profile images are served through our own cache, so your browser never contacts
       the third-party hosts these images come from and your IP address is not revealed
@@ -181,7 +208,8 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600'
     </p>
     <ul>
       <li>Cloudflare, Inc.: hosting, content delivery, security, cookieless analytics, and delivery of contact form emails and the contact form spam check (Turnstile), under a data processing agreement.</li>
-      <li>Koios: a public, read-only Cardano data API; we send only public on-chain identifiers.</li>
+      <li>Koios: a public, read-only Cardano data API; we send public on-chain identifiers and, for the guardrails check of a governance action, the unsigned transaction.</li>
+      <li>Pinata: publishes the documents of governance actions you submit here to IPFS; it receives what you enter in the submit form, not your IP address.</li>
       <li>Browser push services (Google, Mozilla, or Apple, depending on your browser): deliver the push notifications you enable; content is end-to-end encrypted, so they handle only delivery metadata.</li>
       <li>Telegram: delivers notifications if you link a Telegram account; these messages are readable by Telegram.</li>
     </ul>
@@ -219,6 +247,12 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600'
       for good, since the chain keeps referring to it. A hosted group profile that no
       transaction on chain points to is deleted about 7 days after it was stored, once
       no open group action uses it any more.
+    </p>
+    <p>
+      For votes of a multisig DRep, we store the unsigned transaction, the signatures added
+      so far and the account that started the vote while signatures are collected. A vote
+      that is never submitted is deleted after it expires (36 hours). The record of a
+      submitted vote is kept.
     </p>
 
     <h2>Your rights</h2>
