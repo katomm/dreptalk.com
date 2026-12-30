@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { resolveNetwork } from '../config/network.js';
+import type { StoredContractName } from '../db/treasuryContractNames.js';
 import type { TreasuryActionRow } from './recipients.js';
 import { buildRecipientsPage, proposersLine, recipientsCsv } from './recipientsPage.js';
 import { runwayResultText } from './runwayText.js';
@@ -266,5 +267,23 @@ describe('contract names', () => {
     const addr = buildRecipientsPage({ rows, balances: [], currentEpoch: null, cfg, nowSec: now, labels: [] }).summaries[0].address as string;
     const t = recipientsTeaser(rows, cfg, [], new Map([[addr, contract(addr)]]));
     expect(t).toMatchObject({ topName: 'Hlabs Treasury', topNamed: true });
+  });
+});
+
+describe('flow links', () => {
+  it('names every recipient with a snapshot, also one that is folded in the bar', async () => {
+    const { findRecipient, recipientsTeaser } = await import('./recipientsPage.js');
+    const hashes = ['a', 'b', 'c'].map((c) => c.repeat(56));
+    const rows = [row('enacted', pay([hashes[0], 900], [hashes[1], 90], [hashes[2], 1]))];
+    const addresses = buildRecipientsPage({ rows, balances: [], currentEpoch: null, cfg, nowSec: now, labels: [] }).summaries.map((s) => s.address as string);
+    const small: StoredContractName = { stakeAddress: addresses[2], status: 'named', instance: 'i3', label: 'Small one', publishTx: 't', checkedAt: 0 };
+    const contractNames = new Map([[addresses[2], small]]);
+    const withFlows = new Set([addresses[2], 'stake17unknown']);
+    const link = { name: 'Small one', href: `/treasury/recipients/${addresses[2]}/` };
+    const page = buildRecipientsPage({ rows, balances: [], currentEpoch: null, cfg, nowSec: now, labels: [], contractNames, withFlows });
+    expect(page.segments.some((s) => s.summary?.address === addresses[2])).toBe(false);
+    expect(page.flowLinks).toEqual([link]);
+    expect(recipientsTeaser(rows, cfg, [], contractNames, withFlows)?.flowLinks).toEqual([link]);
+    expect(findRecipient(rows, cfg, addresses[0], [], contractNames)?.contracts).toEqual(new Map([['i3', { name: 'Small one', address: addresses[2] }]]));
   });
 });
