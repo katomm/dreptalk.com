@@ -39,9 +39,9 @@ function rowToDrepMetadata(row: DrepMetadataRow): DrepMetadata {
 
 /**
  * Inserts the content-addressed metadata row for a DRep.
- * Uses INSERT OR IGNORE keyed by (drep_id, hash): re-posting identical content
- * is an idempotent no-op, and a different document is a new row that never
- * overwrites the existing one. All values are bound; no string-interpolated SQL.
+ * Keyed by (drep_id, hash): re-posting identical content only restarts its
+ * grace period in gcDrepMetadata, and a different document is a new row that
+ * never overwrites the existing one. All values are bound; no string-interpolated SQL.
  */
 export async function putDrepMetadata(
   db: D1Database,
@@ -55,8 +55,9 @@ export async function putDrepMetadata(
 ): Promise<void> {
   await db
     .prepare(
-      `INSERT OR IGNORE INTO drep_metadata (drep_id, body, hash, name, created_at)
-       VALUES (?, ?, ?, ?, ?)`,
+      `INSERT INTO drep_metadata (drep_id, body, hash, name, created_at)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(drep_id, hash) DO UPDATE SET created_at = MAX(created_at, excluded.created_at)`,
     )
     .bind(args.drepId, args.body, args.hash, args.name, args.createdAt)
     .run();

@@ -1,6 +1,6 @@
 ---
 title: "DRep groups: found a new group or DRep party and manage it together"
-description: "How DRep groups work on DRepTalk: open and permissioned groups, founding alone or with other DReps, joining and leaving, approving requests, removing members, keeping the management policy in step with the members, signing links, cancelling, dissolving and resigning as admin."
+description: "How DRep groups work on DRepTalk: open and permissioned groups, founding alone or with other DReps, inviting DReps, joining and leaving, approving requests, removing members, keeping the management policy in step with the members, signing links, cancelling, dissolving and resigning as admin."
 cardLabel: "DRep groups"
 category: "For DReps"
 order: 7
@@ -24,6 +24,8 @@ faqs:
     a: "Yes. Sign in with your DRep key as usual. While your key is in a policy of an active group, DRepTalk signs you in as a group signer, which opens group pages and signing links and nothing else."
   - q: "Where can I use DRep groups?"
     a: "On mainnet at dreptalk.com/groups, and for testing on the preprod test network at preprod.dreptalk.com/groups."
+  - q: "How do I invite another DRep to my group?"
+    a: "Open the group page as an active member, use Copy invite link and send the link. It opens the group page with an invitation at the top. In a permissioned group the admins still approve the request."
 ---
 
 A DRep group is an on-chain record of which DReps belong together. Every change
@@ -127,6 +129,27 @@ is still pending and whatever the group's policies say. An admin who leaves
 stays in the management policy until the group updates it. When the remaining
 admins could no longer reach the threshold without you, the page warns you and
 offers to update the policy first. Leaving stays possible either way.
+
+## Invite other DReps
+
+Every active member of a group sees **Copy invite link** on the group page.
+Send that link to a DRep you want to bring in. It opens the group page with
+"You are invited to join" and the group's name at the top, together with the
+button to join or, in a permissioned group, to request to join. A visitor who
+is not signed in gets **Log in as a DRep** first and returns to the invitation
+afterwards.
+
+The link is the same for everyone and does not expire. It carries no
+permission of its own: only registered DReps can join, and in a permissioned
+group the admins still approve every request. You can post it in public.
+
+## Where your groups are shown
+
+In the [DRep list](/dreps/), small group images follow the name of each DRep
+who is an active member. Two are shown, further groups are counted as "+1" or
+more, and pointing at an image shows the group's name. The DRep's profile and
+[My DRep](/my-drep/), the page delegators see for their own DRep, show the
+groups by name with a link to each group page.
 
 ## Approve requests
 

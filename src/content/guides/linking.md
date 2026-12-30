@@ -52,6 +52,12 @@ goes stale. An id that matches no registered DRep shows a not-found page.
 You can copy a DRep ID from any wallet, from an explorer, or
 with the copy button on the profile itself.
 
+For a link people can remember or type, use **drep.link**. Most DReps with a
+name have a short link such as `drep.link/yourname` that redirects to their
+profile, and `drep.link/` followed by a DRep ID works for every DRep. It covers
+mainnet only. How to pick your own name is in [Managing your
+DRep](/help/managing-your-drep/#your-dreplink).
+
 ## Individual votes
 
 Sometimes you want to point at one specific vote rather than a whole

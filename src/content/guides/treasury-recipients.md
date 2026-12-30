@@ -40,6 +40,10 @@ Anything else is shown as a shortened address. A name that someone attached to a
 
 Names from proposal texts and known proposers only exist on mainnet. Contract names are read on both networks.
 
+## Finding an address
+
+The table "Recipient addresses" shows the first ten addresses, the rest open with the line below it. The search field above the table looks through names, addresses and proposers, including the addresses that are still folded away. **Sort by** offers four orders: most paid, most requested but not paid, most withdrawals, and latest payout. Search and order apply to the table only, the charts and the CSV file always cover all recipients.
+
 ## Reading the charts
 
 The bar under "Where the paid ada went" shows each recipient's share of everything paid so far. The two largest recipients always get their own segment, and so does every recipient with at least 5 percent. All others are folded into one segment, and its label says how many addresses it holds.
