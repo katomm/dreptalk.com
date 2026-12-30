@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { resolveNetwork } from '../config/network.js';
+import type { StoredContractName } from '../db/treasuryContractNames.js';
 import type { TreasuryActionRow } from './recipients.js';
 import { buildRecipientsPage, proposersLine, recipientsCsv } from './recipientsPage.js';
 import { runwayResultText } from './runwayText.js';
@@ -49,7 +50,8 @@ describe('buildRecipientsPage', () => {
       labels: [],
     });
     expect(d.totalPaid).toBe(10_000_000n);
-    expect(d.addressCount).toBe(2);
+    expect(d.paidAddressCount).toBe(2);
+    expect(d.requestedOnlyCount).toBe(0);
     expect(d.paidLast12).toBe(10_000_000n);
     expect(d.segments.map((s) => s.lovelace)).toEqual([7_000_000n, 3_000_000n]);
     expect(d.runway?.presets[0].lovelacePerYear).toBe(d.paidLast12);
@@ -62,6 +64,20 @@ describe('buildRecipientsPage', () => {
     expect(d.treasuryEpoch).toBe(670);
     expect(d.runway?.history.at(-1)?.epoch).toBe(670);
     expect(d.treasury).toBe(d.runway?.inputs.treasury);
+  });
+
+  it('counts paid and only-requested addresses apart', () => {
+    const rows = [row('enacted', pay([A, 5])), row('active', pay([B, 3]))];
+    const d = buildRecipientsPage({ rows, balances: [], currentEpoch: null, cfg, nowSec: now, labels: [] });
+    expect([d.paidAddressCount, d.requestedOnlyCount]).toEqual([1, 1]);
+  });
+
+  it('shows the newest synced balance on the tile and keeps the runway at the closed epoch', () => {
+    const d = buildRecipientsPage({
+      rows: [], balances: balances(500, 670), currentEpoch: 671, latestTreasury: { epoch: 671, treasury: 9n }, cfg, nowSec: now, labels: [],
+    });
+    expect([d.treasury, d.treasuryEpoch]).toEqual([9n, 671]);
+    expect(d.runway?.inputs.lastClosedEpoch).toBe(670);
   });
 
   it('renders a zero state without bar, chart or runway', () => {
@@ -127,8 +143,8 @@ describe('page copy', () => {
   it('writes one CSV row per address with lovelace amounts', () => {
     const d = buildRecipientsPage({ rows: [row('enacted', pay([A, 7_000_000]))], balances: [], currentEpoch: null, cfg, nowSec: now, labels: [] });
     const lines = recipientsCsv(d).trim().split('\n');
-    expect(lines[0]).toBe('stake_address,credential_type,label,paid_lovelace,requested_not_paid_lovelace,withdrawals,first_payout,last_payout,contract_name');
-    expect(lines[1]).toMatch(/^stake17\w+,scriptHash,,7000000,0,1,\d{4}-\d{2}-\d{2},\d{4}-\d{2}-\d{2},$/);
+    expect(lines[0]).toBe('stake_address,credential_type,label,paid_lovelace,requested_not_paid_lovelace,withdrawals,first_payout,last_payout,contract_name,still_open_lovelace');
+    expect(lines[1]).toMatch(/^stake17\w+,scriptHash,,7000000,0,1,\d{4}-\d{2}-\d{2},\d{4}-\d{2}-\d{2},,0$/);
   });
 });
 
@@ -151,8 +167,15 @@ describe('recipientsTeaser', () => {
     const { recipientsTeaser } = await import('./recipientsPage.js');
     const rows = [row('enacted', pay([A, 708_000_000], [B, 292_000_000])), row('expired', pay([B, 5]))];
     const t = recipientsTeaser(rows, cfg, [{ credType: 'scriptHash', hash: A, label: 'Big contract', sourceActionId: 'x#0', sourceQuote: A }]);
-    expect(t).toEqual({ totalPaid: 1_000_000_000n, addressCount: 2, topName: 'Big contract', topNamed: true, topPct: 70.8 });
+    expect(t).toMatchObject({ totalPaid: 1_000_000_000n, addressCount: 2, topName: 'Big contract', topNamed: true, topPct: 70.8 });
+    expect(t?.segments.map((s) => s.lovelace)).toEqual([708_000_000n, 292_000_000n]);
+    expect(t?.labels.size).toBe(2);
     expect(recipientsTeaser(rows, cfg, [])?.topNamed).toBe(false);
+  });
+
+  it('leaves addresses without a payout out of the count', async () => {
+    const { recipientsTeaser } = await import('./recipientsPage.js');
+    expect(recipientsTeaser([row('enacted', pay([A, 5])), row('expired', pay([B, 5]))], cfg, [])?.addressCount).toBe(1);
   });
 
   it('returns null when nothing is paid', async () => {
@@ -224,9 +247,12 @@ describe('contract names', () => {
     const { recipientRowView } = await import('./recipientsPage.js');
     const d = buildRecipientsPage({ rows: [row('enacted', pay([A, 1]))], balances: [], currentEpoch: null, cfg, nowSec: now, labels: [] });
     const s = d.summaries[0];
-    const v = recipientRowView(s, null, contract(s.address as string), 'mainnet');
-    expect(v).toMatchObject({ name: 'Hlabs Treasury', showAddress: true, badge: { kind: 'contract', href: expect.stringContaining('p'.repeat(64)) } });
-    expect(recipientRowView(s, null, undefined, 'mainnet')).toMatchObject({ showAddress: false, badge: null });
+    const v = recipientRowView(s, null, contract(s.address as string));
+    expect(v).toEqual({ name: 'Hlabs Treasury', showAddress: true, proposerNote: null });
+    expect(recipientRowView(s, null, undefined)).toMatchObject({ showAddress: false, proposerNote: null });
+    const proposer = { kind: 'proposer' as const, name: 'Intersect' };
+    expect(recipientRowView(s, proposer, undefined).proposerNote).toBe('Same address as the proposer, Intersect');
+    expect(recipientRowView(s, proposer, contract(s.address as string)).proposerNote).toBeNull();
   });
 
   it('writes contract_name in the CSV', () => {
@@ -234,8 +260,8 @@ describe('contract names', () => {
     const addr = buildRecipientsPage({ rows, balances: [], currentEpoch: null, cfg, nowSec: now, labels: [] }).summaries[0].address as string;
     const d = buildRecipientsPage({ rows, balances: [], currentEpoch: null, cfg, nowSec: now, labels: [], contractNames: new Map([[addr, contract(addr, '=evil')]]) });
     const lines = recipientsCsv(d).trim().split('\n');
-    expect(lines[0]).toBe('stake_address,credential_type,label,paid_lovelace,requested_not_paid_lovelace,withdrawals,first_payout,last_payout,contract_name');
-    expect(lines[1]).toMatch(/,'=evil,.*,'=evil$/);
+    expect(lines[0]).toBe('stake_address,credential_type,label,paid_lovelace,requested_not_paid_lovelace,withdrawals,first_payout,last_payout,contract_name,still_open_lovelace');
+    expect(lines[1]).toMatch(/,'=evil,.*,'=evil,0$/);
   });
 
   it('says the for a contract-named top recipient in the teaser', async () => {
@@ -244,5 +270,23 @@ describe('contract names', () => {
     const addr = buildRecipientsPage({ rows, balances: [], currentEpoch: null, cfg, nowSec: now, labels: [] }).summaries[0].address as string;
     const t = recipientsTeaser(rows, cfg, [], new Map([[addr, contract(addr)]]));
     expect(t).toMatchObject({ topName: 'Hlabs Treasury', topNamed: true });
+  });
+});
+
+describe('flow links', () => {
+  it('names every recipient with a snapshot, also one that is folded in the bar', async () => {
+    const { findRecipient, recipientsTeaser } = await import('./recipientsPage.js');
+    const hashes = ['a', 'b', 'c'].map((c) => c.repeat(56));
+    const rows = [row('enacted', pay([hashes[0], 900], [hashes[1], 90], [hashes[2], 1]))];
+    const addresses = buildRecipientsPage({ rows, balances: [], currentEpoch: null, cfg, nowSec: now, labels: [] }).summaries.map((s) => s.address as string);
+    const small: StoredContractName = { stakeAddress: addresses[2], status: 'named', instance: 'i3', label: 'Small one', publishTx: 't', checkedAt: 0 };
+    const contractNames = new Map([[addresses[2], small]]);
+    const withFlows = new Set([addresses[2], 'stake17unknown']);
+    const link = { name: 'Small one', href: `/treasury/recipients/${addresses[2]}/` };
+    const page = buildRecipientsPage({ rows, balances: [], currentEpoch: null, cfg, nowSec: now, labels: [], contractNames, withFlows });
+    expect(page.segments.some((s) => s.summary?.address === addresses[2])).toBe(false);
+    expect(page.flowLinks).toEqual([link]);
+    expect(recipientsTeaser(rows, cfg, [], contractNames, withFlows)?.flowLinks).toEqual([link]);
+    expect(findRecipient(rows, cfg, addresses[0], [], contractNames)?.contracts).toEqual(new Map([['i3', { name: 'Small one', address: addresses[2] }]]));
   });
 });

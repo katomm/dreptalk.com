@@ -66,4 +66,31 @@ describe('treasury contract Koios calls', () => {
     expect(body._withdrawals).toBe(true);
     expect(body._inputs).toBe(false);
   });
+
+  it('reads contract balances', async () => {
+    const { fetchImpl, koios } = client([{ stake_address: 's', utxo: '5', rewards_available: 7 }]);
+    expect(await koios.accountBalances(['s'])).toEqual([{ stakeAddress: 's', utxo: '5', rewards: '7' }]);
+    expect(call(fetchImpl)).toEqual({ url: 'https://k.test/api/v1/account_info?select=stake_address,utxo,rewards_available', method: 'POST', body: { _stake_addresses: ['s'] } });
+  });
+
+  it('asks only for the given policies', async () => {
+    const { fetchImpl, koios } = client([{ stake_address: 's', policy_id: 'a', asset_name: '01', quantity: '9' }, { stake_address: 's', policy_id: 'b', asset_name: null, quantity: '1' }]);
+    expect(await koios.accountAssetsOf(['s'], ['a', 'b'])).toEqual([
+      { stakeAddress: 's', assetId: 'a.01', quantity: '9' },
+      { stakeAddress: 's', assetId: 'b.', quantity: '1' },
+    ]);
+    expect(call(fetchImpl)).toEqual({ url: 'https://k.test/api/v1/account_assets?policy_id=in.(a,b)&select=stake_address,policy_id,asset_name,quantity', method: 'POST', body: { _stake_addresses: ['s'] } });
+  });
+
+  it('reads treasury donations and asks nothing for no transactions', async () => {
+    const { fetchImpl, koios } = client([{ tx_hash: 't', treasury_donation: '3' }, { tx_hash: 'u', treasury_donation: null }]);
+    expect(await koios.txDonations([])).toEqual([]);
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(await koios.txDonations(['t', 'u'])).toEqual([{ txHash: 't', donation: '3' }, { txHash: 'u', donation: '0' }]);
+    const c = call(fetchImpl);
+    expect(c.url).toBe('https://k.test/api/v1/tx_info?select=tx_hash,treasury_donation');
+    expect(c.body).toEqual({
+      _tx_hashes: ['t', 'u'], _inputs: false, _metadata: false, _assets: false, _withdrawals: false, _certs: false, _scripts: false, _bytecode: false,
+    });
+  });
 });

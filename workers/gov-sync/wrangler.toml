@@ -80,6 +80,11 @@ TESSERA_BACKEND_URL = "https://tessera-backend-mainnet.matthieu-pizenberg.worker
 # Held equal to the app's copy by src/lib/deployVars.test.ts.
 PINATA_GOV_GROUP_ID = "d07e6e80-916c-4c2b-bf9d-9663d91fc485"
 
+# SundaeSwap's treasury API, read by the treasury-flows phase of this worker
+# only. Empty switches the phase off, the pages then keep the last checked
+# state. Not set on preprod: the source knows mainnet contracts only.
+SUNDAE_TREASURY_URL = "https://api.treasury.sundae.fi/graphql"
+
 # ---------------------------------------------------------------------------
 # Preprod cron worker (dreptalk-gov-sync-preprod): mirrors the mainnet sync but
 # polls preprod Koios and writes to the preprod D1, feeding preprod.dreptalk.com.

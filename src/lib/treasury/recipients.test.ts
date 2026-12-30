@@ -81,8 +81,17 @@ describe('groupRecipients', () => {
     const [s] = groupRecipients([row('enacted', pay([A, 1 * ADA])), row('expired', pay([A, 2 * ADA]))], cfg);
     expect(s.paid).toBe(1_000_000n);
     expect(s.notPaid).toBe(2_000_000n);
-    expect(s.notPaidByStatus).toEqual([{ status: 'expired', lovelace: 2_000_000n }]);
+    expect(s.open).toBe(0n);
     expect(s.withdrawals).toBe(2);
+  });
+
+  it('keeps requests that can still be paid apart from dead ones', () => {
+    const [s] = groupRecipients(
+      ['active', 'pending', 'ratified', 'expired', 'dropped'].map((status) => row(status, pay([A, 1 * ADA]))),
+      cfg,
+    );
+    expect(s.notPaid).toBe(5_000_000n);
+    expect(s.open).toBe(3_000_000n);
   });
 
   it('counts proposers by return address', () => {
