@@ -2,15 +2,16 @@
 // "Where the money went next" on a treasury contract's page. Renders the
 // finished view model, or one neutral line when nothing is known.
 import type { FlowPartKey, FlowProjectRow, FlowsView } from '@/lib/treasury/contractFlowsView.js';
-import { segmentColor } from '@/lib/treasury/segmentColors.js';
+import { OTHER_COLOR, segmentColor } from '@/lib/treasury/segmentColors.js';
 
 interface Props {
   view: FlowsView | null;
 }
 const { view } = Astro.props;
 const FIRST_PROJECTS = 10;
-const COLOR_ORDER: FlowPartKey[] = ['withdrawn', 'open', 'direct', 'returned', 'held'];
-const color = (key: FlowPartKey) => segmentColor(key, COLOR_ORDER.indexOf(key));
+const COLOR_ORDER: FlowPartKey[] = ['withdrawn', 'open', 'direct', 'returned'];
+// What is left in the contract is the muted rest of the bar.
+const color = (key: FlowPartKey) => (key === 'held' ? OTHER_COLOR : segmentColor(key, COLOR_ORDER.indexOf(key)));
 const first = view?.projects.slice(0, FIRST_PROJECTS) ?? [];
 const rest: FlowProjectRow[] = view?.projects.slice(FIRST_PROJECTS) ?? [];
 const groups = rest.length > 0 ? [first, rest] : [first];
