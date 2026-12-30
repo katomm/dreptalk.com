@@ -145,6 +145,18 @@ describe('gcVoteRationale', () => {
     expect(await stored()).toEqual([h('9')]);
   });
 
+  it('keeps what an earlier batch deleted when a later lookup fails', async () => {
+    const hashes = Array.from({ length: 101 }, (_, i) => i.toString(16).padStart(64, '0'));
+    for (const hash of hashes) await seedDoc(hash, OLD);
+    let calls = 0;
+    const anchoredOnChain = async () => {
+      if (++calls > 1) throw new Error('koios down');
+      return new Set<string>();
+    };
+    await expect(gcVoteRationale(env.DB, { olderThanSec: CUTOFF, anchoredOnChain })).rejects.toThrow('koios down');
+    expect(await stored()).toHaveLength(1);
+  });
+
   it('restarts the grace period when the same document is hosted again', async () => {
     await seedDoc(h('a'), OLD);
     await seedDoc(h('a'), RECENT);

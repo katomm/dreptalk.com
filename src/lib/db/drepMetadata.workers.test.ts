@@ -36,17 +36,17 @@ describe('putDrepMetadata + getDrepMetadataByHash', () => {
     expect(await getDrepMetadataByHash(db(), '9'.repeat(64))).toBeNull();
   });
 
-  it('is content-addressed: re-posting identical content is an idempotent no-op', async () => {
+  it('is content-addressed: re-posting identical content only moves its timestamp forward', async () => {
     const drepId = `${DREP_ID}-idem`;
     const hash = '5'.repeat(64);
     await putDrepMetadata(db(), { drepId, body: BODY, hash, name: NAME, createdAt: NOW });
-    // A second write of the SAME content (same hash) must not overwrite or error,
-    // and must not change the stored created_at.
+    // A second write of the SAME content (same hash) must not overwrite or error.
+    // It restarts the grace period of the cleanup.
     await putDrepMetadata(db(), { drepId, body: BODY, hash, name: 'Tampered', createdAt: NOW + 9999 });
 
     const result = await getDrepMetadataByHash(db(), hash);
-    expect(result!.name).toBe(NAME); // original kept (INSERT OR IGNORE)
-    expect(result!.createdAt).toBe(NOW);
+    expect(result!.name).toBe(NAME); // original kept
+    expect(result!.createdAt).toBe(NOW + 9999);
   });
 
   it('lets two different documents for the same drep id coexist (no clobber)', async () => {
@@ -64,6 +64,14 @@ describe('putDrepMetadata + getDrepMetadataByHash', () => {
 });
 
 describe('gcDrepMetadata', () => {
+  it('restarts the grace period when the same profile is hosted again', async () => {
+    const doc = { drepId: 'gc-returning-drep', body: '{}', hash: '9'.repeat(64), name: 'R' };
+    await putDrepMetadata(db(), { ...doc, createdAt: 1000 });
+    await putDrepMetadata(db(), { ...doc, createdAt: 1_000_000 });
+    await gcDrepMetadata(db(), { registeredIds: new Set(['someone-else']), keepHashes: new Set(), olderThanSec: 500_000 });
+    expect(await getDrepMetadataByHash(db(), doc.hash)).not.toBeNull();
+  });
+
   it('deletes only old rows that are neither a registered drep nor a referenced hash', async () => {
     const OLD = 1000;
     const RECENT = 1_000_000;

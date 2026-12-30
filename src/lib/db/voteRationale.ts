@@ -37,7 +37,7 @@ const HOSTED_URL_HASH_RE = /\/vote-rationale\/([0-9a-f]{64})\.json$/i;
  * The local tables are only a first filter. A vote replaced before the sync saw
  * it (a quick second vote, or a re-vote cast here) never reaches them, while its
  * anchor stays on chain for good. So `anchoredOnChain` has the last word on
- * whatever is left, and if it throws nothing is deleted.
+ * whatever is left, and what it could not check is not deleted.
  *
  * The grace period must outlast the time from hosting to the vote reaching the
  * sync, multisig collection included.
@@ -75,13 +75,17 @@ export async function gcVoteRationale(
   }
 
   const unlinked = candidates.map((c) => c.hash).filter((h) => !anchored.has(h.toLowerCase()));
-  if (unlinked.length === 0) return { scanned: candidates.length, deleted: 0 };
-  const onChain = await args.anchoredOnChain(unlinked);
-  const doomed = unlinked.filter((h) => !onChain.has(h.toLowerCase()));
-  for (const ids of chunked(doomed, D1_MAX_BINDS)) {
-    await db.prepare(`DELETE FROM vote_rationale WHERE hash IN (${sqlPlaceholders(ids)})`).bind(...ids).run();
+  let deleted = 0;
+  // Asked and deleted batch by batch, so a lookup failing late in a large
+  // backlog keeps the progress made before it.
+  for (const batch of chunked(unlinked, D1_MAX_BINDS)) {
+    const onChain = await args.anchoredOnChain(batch);
+    const doomed = batch.filter((h) => !onChain.has(h.toLowerCase()));
+    if (doomed.length === 0) continue;
+    await db.prepare(`DELETE FROM vote_rationale WHERE hash IN (${sqlPlaceholders(doomed)})`).bind(...doomed).run();
+    deleted += doomed.length;
   }
-  return { scanned: candidates.length, deleted: doomed.length };
+  return { scanned: candidates.length, deleted };
 }
 
 /** Returns the canonical JSON body for a hash, or null. */

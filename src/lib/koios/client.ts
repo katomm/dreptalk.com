@@ -40,9 +40,8 @@ function parseRetryAfter(header: string | null): number | null {
 // Koios caps the /drep_info POST body. Send sub-batches under that cap; the
 // client halves and retries on a 413, so even a lower cap still completes.
 const DREP_INFO_MAX = 50;
-// 50 hashes keep the vote_list query URL near 3 KB. The page is Koios' row cap.
+// 50 hashes keep the vote_list query URL near 3 KB.
 const VOTE_ANCHOR_BATCH = 50;
-const VOTE_ANCHOR_PAGE = 1000;
 
 // A lovelace amount. Koios sends it as a decimal string today and as a JSON
 // number from v1.5. parseKoiosJson already turned any number above 2^53 into
@@ -954,11 +953,11 @@ export function createKoiosClient(opts: KoiosClientOptions) {
       const wanted = hashes.filter((h) => /^[0-9a-f]{64}$/.test(h));
       for (const batch of chunked(wanted, VOTE_ANCHOR_BATCH)) {
         const data = await request(
-          `/vote_list?select=meta_hash&meta_hash=in.(${batch.join(',')})&limit=${VOTE_ANCHOR_PAGE}`,
+          `/vote_list?select=meta_hash&meta_hash=in.(${batch.join(',')})&limit=${KOIOS_PAGE_CAP}`,
           { method: 'GET' },
         );
         const rows = z.array(z.object({ meta_hash: z.string() })).parse(data);
-        const cutOff = rows.length >= VOTE_ANCHOR_PAGE;
+        const cutOff = rows.length >= KOIOS_PAGE_CAP;
         for (const hash of cutOff ? batch : rows.map((r) => r.meta_hash.toLowerCase())) found.add(hash);
       }
       return found;
