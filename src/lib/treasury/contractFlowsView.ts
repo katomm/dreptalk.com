@@ -108,6 +108,20 @@ export interface FlowsViewInput {
   contracts: Map<string, { name: string; address: string }>;
 }
 
+/**
+ * Whether an uncollected amount is possible: collecting always empties the
+ * account, so only the latest payouts together can be waiting. Koios has
+ * reported other amounts for a moment.
+ */
+function isLatestPayouts(uncollected: bigint, payouts: FlowsViewInput['payouts']): boolean {
+  let sum = 0n;
+  for (const p of [...payouts].sort((a, b) => (b.at ?? 0) - (a.at ?? 0))) {
+    sum += p.lovelace;
+    if (sum >= uncollected) break;
+  }
+  return sum === uncollected;
+}
+
 function buildBlocks({ snapshot: s, payouts, verifiedAt }: FlowsViewInput): FlowBlock[] {
   const milestones = s.projects.flatMap((p) => p.milestones);
   const sums: Record<FlowPartKey, Map<AssetKey, bigint>> = {
@@ -134,8 +148,8 @@ function buildBlocks({ snapshot: s, payouts, verifiedAt }: FlowsViewInput): Flow
       // missing, so there is no comparison at all.
       const paid = payouts.filter((p) => p.at == null || p.at * 1000 <= verifiedAt).reduce((n, p) => n + p.lovelace, 0n);
       const elsewhere = received - paid;
-      if (uncollected > UNIT) notes.push(`Paid by the treasury, not collected by the contract yet: ${flowAmount(asset, uncollected).title}.`);
-      else if (elsewhere > UNIT) notes.push(`${flowAmount(asset, elsewhere).title} of this did not come directly from the treasury.`);
+      if (uncollected > UNIT && isLatestPayouts(uncollected, payouts)) notes.push(`Paid by the treasury, not collected by the contract yet: ${flowAmount(asset, uncollected).title}.`);
+      if (uncollected <= UNIT && elsewhere > UNIT) notes.push(`${flowAmount(asset, elsewhere).title} of this did not come directly from the treasury.`);
     }
     const diff = received > total ? received - total : total - received;
     if (diff > UNIT) notes.push(`The two sources differ by ${flowAmount(asset, diff).title} here.`);

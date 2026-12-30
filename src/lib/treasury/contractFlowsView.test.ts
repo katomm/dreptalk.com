@@ -81,7 +81,7 @@ describe('buildFlowsView', () => {
   });
 
   it('names uncollected rewards and hides a negative remainder', () => {
-    const v = view(DEFI, (s) => { s.uncollected = '5000000000'; }, { payouts: [{ lovelace: 900_000n * ADA, at: null }] });
+    const v = view(DEFI, (s) => { s.uncollected = '5000000000'; }, { payouts: [{ lovelace: 895_000n * ADA, at: 1 }, { lovelace: 5_000n * ADA, at: 2 }] });
     expect(v.blocks[0].notes).toEqual(['Paid by the treasury, not collected by the contract yet: 5,000 ₳.']);
   });
 
@@ -92,8 +92,17 @@ describe('buildFlowsView', () => {
   });
 
   it('leaves the comparison out while a payout is not collected yet', () => {
-    const v = view(C2, (s) => { s.uncollected = String(30_000_000n * ADA); });
+    const payouts = [{ lovelace: 30_000_000n * ADA, at: 2 }, { lovelace: PAID[C2], at: 1 }];
+    const v = view(C2, (s) => { s.uncollected = String(30_000_000n * ADA); }, { payouts });
     expect(v.blocks[0].notes).toEqual(['Paid by the treasury, not collected by the contract yet: 30,000,000 ₳.', 'The two sources differ by 17 ₳ here.']);
+  });
+
+  it('shows no uncollected amount that is not the sum of the latest payouts', () => {
+    // Koios once reported twice an older payout for contract 1, although all of it was collected.
+    const payouts = [32_916_000n, 23_000_000n, 10_000_000n].map((ada, i) => ({ lovelace: ada * ADA, at: i + 1 }));
+    const notes = (uncollected: bigint) => view(C1, (s) => { s.uncollected = String(uncollected * ADA); }, { payouts }).blocks[0].notes;
+    expect(notes(65_832_000n)).toEqual(['The two sources differ by 61,010 ₳ here.']);
+    expect(notes(33_000_000n)[0]).toBe('Paid by the treasury, not collected by the contract yet: 33,000,000 ₳.');
   });
 
   it('says when an entry also holds unknown tokens', () => {
