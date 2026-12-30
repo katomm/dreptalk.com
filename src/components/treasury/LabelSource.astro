@@ -1,0 +1,33 @@
+---
+// Where an address name comes from, as quiet text: named in a proposal text (linked to the
+// citing action when it has a live topic), named by its contract on chain
+// (linked to the publish transaction), or the proposer's own address.
+import type { AddressLabel } from '@/lib/treasury/labels.js';
+
+interface Props {
+  label: AddressLabel | null;
+  /** Live topic slug of the citing action, for 'proposal' labels. */
+  sourceSlug?: string | null;
+  /** Show the label text in front of the source, where the address itself is the heading. */
+  showName?: boolean;
+  /** Explorer link to the contract's publish transaction, when the contract name is the display name. */
+  contractHref?: string | null;
+}
+const { label, sourceSlug = null, showName = false, contractHref = null } = Astro.props;
+---
+
+{showName && label?.kind === 'proposal' && <span class="lname">{label.label}</span>}
+{label?.kind === 'proposal' && (sourceSlug ? <a class="lsource" href={`/t/${sourceSlug}/`}>Named in proposal</a> : <span class="lsource">Named in proposal</span>)}
+{label?.kind !== 'proposal' && contractHref && <a class="lsource" href={contractHref}>Named by its contract</a>}
+{label?.kind === 'proposer' && !contractHref && <span class="lsource">Same address as the proposer, {label.name}</span>}
+
+<style>
+  .lname {
+    color: var(--fg);
+    font-weight: 600;
+  }
+  .lsource {
+    font-size: 0.8125rem;
+    color: var(--muted);
+  }
+</style>

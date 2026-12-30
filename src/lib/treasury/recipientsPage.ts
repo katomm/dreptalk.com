@@ -3,15 +3,17 @@
 // bar, chart, table, CSV and share card all read one result. The loader only
 // does the three reads.
 import type { RecipientLabel } from '../../../config/treasury-recipients.js';
-import { txExplorerUrl, type CardanoNetwork, type NetworkConfig } from '../config/network.js';
+import type { NetworkConfig } from '../config/network.js';
 import { listEpochBalances } from '../db/governanceEpochStats.js';
 import { getProtocolParams } from '../db/protocolParams.js';
 import { countEnactedWithoutPayload, listAllTreasuryRows } from '../db/treasury.js';
+import { getContractFlow, listFlowAddresses } from '../db/treasuryContractFlows.js';
 import { listContractNames, type StoredContractName } from '../db/treasuryContractNames.js';
 import { csvField } from '../format/csv.js';
 import { isoDate } from '../format/date.js';
 import { recipientKeyId } from '../governance/onchain.js';
 import { parseStakeAddress } from '../governance/treasuryWithdrawals.js';
+import { buildFlowsView, type FlowsView } from './contractFlowsView.js';
 import { labelFor, type AddressLabel } from './labels.js';
 import { proposerShortLabel } from './recipientHistory.js';
 import {
@@ -52,13 +54,12 @@ export interface RunwaySection {
 }
 
 export interface RecipientsPageData {
-  network: CardanoNetwork;
   summaries: RecipientSummary[];
   labels: Map<string, AddressLabel | null>;
   /** Stored contract names by stake address, any status. */
   contractNames: Map<string, StoredContractName>;
-  /** Live topic slug by action id, for label source links. */
-  slugs: Map<string, string | null>;
+  /** Recipients whose page shows where the money went next. */
+  flowLinks: FlowLink[];
   totalPaid: bigint;
   /** Addresses that received a payout. */
   paidAddressCount: number;
@@ -88,6 +89,8 @@ export interface BuildInput {
   enactedWithoutPayload?: number;
   /** Stored contract names by stake address. */
   contractNames?: Map<string, StoredContractName>;
+  /** Stake addresses with a checked flow snapshot. */
+  withFlows?: Set<string>;
 }
 
 /** Known addresses with a payout, and those only ever requested for. */
@@ -101,6 +104,7 @@ export function buildRecipientsPage(inp: BuildInput): RecipientsPageData {
   const summaries = groupRecipients(inp.rows, inp.cfg);
   const counts = addressCounts(summaries);
   const labels = new Map(summaries.map((s) => [s.id, labelFor(s, inp.cfg.network, inp.labels)]));
+  const contractNames = inp.contractNames ?? new Map<string, StoredContractName>();
   const segments = concentrationSegments(summaries);
   const L = inp.currentEpoch != null ? inp.currentEpoch - 1 : null;
   // Fallback of the tile. Without protocol params the newest stored epoch may
@@ -131,11 +135,10 @@ export function buildRecipientsPage(inp: BuildInput): RecipientsPageData {
   }
 
   return {
-    network: inp.cfg.network,
     summaries,
     labels,
-    contractNames: inp.contractNames ?? new Map(),
-    slugs: new Map(inp.rows.map((r) => [r.id, r.slug])),
+    contractNames,
+    flowLinks: flowLinks(summaries, labels, contractNames, inp.withFlows ?? new Set()),
     totalPaid: sumPaid(summaries),
     paidAddressCount: counts.paid,
     requestedOnlyCount: counts.requestedOnly,
@@ -150,18 +153,19 @@ export function buildRecipientsPage(inp: BuildInput): RecipientsPageData {
 }
 
 export async function loadRecipientsPage(db: D1Database, cfg: NetworkConfig, nowSec: number): Promise<RecipientsPageData> {
-  const [rows, balances, params, enactedWithoutPayload, contractNames] = await Promise.all([
+  const [rows, balances, params, enactedWithoutPayload, contractNames, withFlows] = await Promise.all([
     listAllTreasuryRows(db),
     listEpochBalances(db, 0),
     getProtocolParams(db),
     countEnactedWithoutPayload(db),
     listContractNames(db),
+    listFlowAddresses(db),
   ]);
   const latestTreasury =
     params?.treasuryLovelace && params.treasuryEpoch != null
       ? { epoch: params.treasuryEpoch, treasury: BigInt(params.treasuryLovelace) }
       : null;
-  return buildRecipientsPage({ rows, balances, currentEpoch: params?.epoch ?? null, latestTreasury, cfg, nowSec, enactedWithoutPayload, contractNames });
+  return buildRecipientsPage({ rows, balances, currentEpoch: params?.epoch ?? null, latestTreasury, cfg, nowSec, enactedWithoutPayload, contractNames, withFlows });
 }
 
 export interface RecipientPageData {
@@ -171,6 +175,8 @@ export interface RecipientPageData {
   contract: StoredContractName | undefined;
   /** Live topic slug by action id, for the label source link. */
   slugs: Map<string, string | null>;
+  /** Every named contract among the recipients by instance id, for links between contracts. */
+  contracts: Map<string, { name: string; address: string }>;
 }
 
 /** The summary of one stake address on this network, null when it is malformed or never a recipient. */
@@ -185,15 +191,49 @@ export function findRecipient(
   if (!parsed.ok) return null;
   const { kind, hashHex } = parsed.value.credential;
   const id = recipientKeyId({ credType: kind === 'script' ? 'scriptHash' : 'keyHash', hash: hashHex.toLowerCase() });
-  const summary = groupRecipients(rows, cfg).find((s) => s.id === id);
+  const summaries = groupRecipients(rows, cfg);
+  const summary = summaries.find((s) => s.id === id);
   if (!summary) return null;
+  const contracts: RecipientPageData['contracts'] = new Map();
+  for (const s of summaries) {
+    const named = contractNames?.get(s.address ?? '');
+    if (s.address && named?.status === 'named' && named.instance) {
+      contracts.set(named.instance, { name: addressName(s, labelFor(s, cfg.network, labels), named), address: s.address });
+    }
+  }
   const slugs = new Map(rows.map((r) => [r.id, r.slug]));
-  return { summary, label: labelFor(summary, cfg.network, labels), contract: contractNames?.get(summary.address ?? ''), slugs };
+  return { summary, label: labelFor(summary, cfg.network, labels), contract: contractNames?.get(summary.address ?? ''), slugs, contracts };
 }
 
 export async function loadRecipientPage(db: D1Database, cfg: NetworkConfig, address: string): Promise<RecipientPageData | null> {
   const [rows, contractNames] = await Promise.all([listAllTreasuryRows(db), listContractNames(db)]);
   return findRecipient(rows, cfg, address, undefined, contractNames);
+}
+
+/** What the contract behind a recipient address did with the money, null without a checked snapshot. */
+export async function loadContractFlows(db: D1Database, cfg: NetworkConfig, page: RecipientPageData, now: number): Promise<FlowsView | null> {
+  const { address, shares, key } = page.summary;
+  if (!address || key?.credType !== 'scriptHash') return null;
+  const flow = await getContractFlow(db, address);
+  const payouts = shares.filter((s) => s.action.status === 'enacted').map((s) => ({ lovelace: s.lovelace, at: s.paidAt }));
+  return flow ? buildFlowsView({ ...flow, payouts, now, network: cfg.network, contracts: page.contracts }) : null;
+}
+
+export interface FlowLink {
+  name: string;
+  href: string;
+}
+
+/** Links to the recipients whose page shows where the money went next, in the order of the summaries. */
+export function flowLinks(
+  summaries: RecipientSummary[],
+  labels: Map<string, AddressLabel | null>,
+  contractNames: Map<string, StoredContractName>,
+  withFlows: Set<string>,
+): FlowLink[] {
+  return summaries
+    .filter((s) => s.address != null && withFlows.has(s.address))
+    .map((s) => ({ name: addressName(s, labels.get(s.id) ?? null, contractNames.get(s.address ?? '')), href: `/treasury/recipients/${s.address}/` }));
 }
 
 export interface RecipientsTeaser {
@@ -207,6 +247,7 @@ export interface RecipientsTeaser {
   segments: BarSegment[];
   labels: Map<string, AddressLabel | null>;
   contractNames: Map<string, StoredContractName>;
+  flowLinks: FlowLink[];
 }
 
 /** What the /treasury page teases: total paid, the largest recipient and the concentration bar. Null when nothing is paid. */
@@ -214,7 +255,8 @@ export function recipientsTeaser(
   rows: TreasuryActionRow[],
   cfg: NetworkConfig,
   labels?: readonly RecipientLabel[],
-  contractNames?: Map<string, StoredContractName>,
+  contractNames: Map<string, StoredContractName> = new Map(),
+  withFlows: Set<string> = new Set(),
 ): RecipientsTeaser | null {
   const summaries = groupRecipients(rows, cfg);
   const segments = concentrationSegments(summaries);
@@ -222,7 +264,7 @@ export function recipientsTeaser(
   if (!top?.summary) return null;
   const labelById = new Map(summaries.map((s) => [s.id, labelFor(s, cfg.network, labels)]));
   const label = labelById.get(top.id) ?? null;
-  const name = displayName(top.summary, label, contractNames?.get(top.summary.address ?? ''));
+  const name = displayName(top.summary, label, contractNames.get(top.summary.address ?? ''));
   return {
     totalPaid: sumPaid(summaries),
     addressCount: addressCounts(summaries).paid,
@@ -231,13 +273,14 @@ export function recipientsTeaser(
     topPct: top.pct,
     segments,
     labels: labelById,
-    contractNames: contractNames ?? new Map(),
+    contractNames,
+    flowLinks: flowLinks(summaries, labelById, contractNames, withFlows),
   };
 }
 
 export async function loadRecipientsTeaser(db: D1Database, cfg: NetworkConfig): Promise<RecipientsTeaser | null> {
-  const [rows, contractNames] = await Promise.all([listAllTreasuryRows(db), listContractNames(db)]);
-  return recipientsTeaser(rows, cfg, undefined, contractNames);
+  const [rows, contractNames, withFlows] = await Promise.all([listAllTreasuryRows(db), listContractNames(db), listFlowAddresses(db)]);
+  return recipientsTeaser(rows, cfg, undefined, contractNames, withFlows);
 }
 
 /** "stake17x3n2kr…qmvjw": first 12 and last 6 characters. */
@@ -256,7 +299,7 @@ export interface DisplayName {
 /**
  * How an address is named everywhere: the proposal-text label, else the name
  * its contract published on chain, else the shortened stake address. The
- * proposer relation is a badge, never a name.
+ * proposer relation is a note, never a name.
  */
 export function displayName(s: RecipientSummary, label: AddressLabel | null, contract: StoredContractName | undefined): DisplayName {
   const named = contract?.status === 'named' && contract.label ? contract : null;
@@ -276,23 +319,18 @@ export interface RecipientRowView {
   name: string;
   /** Full stake address under the name whenever the name is not the address itself. */
   showAddress: boolean;
-  badge: { kind: 'proposal' | 'contract' | 'proposer'; text: string; href: string | null } | null;
+  /** Set when nothing names the address but the proposer of an action owns it. */
+  proposerNote: string | null;
 }
 
-/** One row of the recipient table. */
-export function recipientRowView(
-  s: RecipientSummary,
-  label: AddressLabel | null,
-  contract: StoredContractName | undefined,
-  network: CardanoNetwork,
-  sourceSlug: string | null = null,
-): RecipientRowView {
+/** One row of the recipient table. Where a name comes from is shown on the address page. */
+export function recipientRowView(s: RecipientSummary, label: AddressLabel | null, contract: StoredContractName | undefined): RecipientRowView {
   const n = displayName(s, label, contract);
-  let badge: RecipientRowView['badge'] = null;
-  if (n.source === 'proposal') badge = { kind: 'proposal', text: 'Named in proposal', href: sourceSlug ? `/t/${sourceSlug}/` : null };
-  else if (n.source === 'contract' && n.publishTx) badge = { kind: 'contract', text: 'Named by its contract', href: txExplorerUrl(network, n.publishTx) };
-  else if (label?.kind === 'proposer') badge = { kind: 'proposer', text: `Same address as the proposer, ${label.name}`, href: null };
-  return { name: n.text, showAddress: n.source !== 'address' && s.address != null, badge };
+  return {
+    name: n.text,
+    showAddress: n.source !== 'address' && s.address != null,
+    proposerNote: n.source === 'address' && label?.kind === 'proposer' ? `Same address as the proposer, ${label.name}` : null,
+  };
 }
 
 /** "Submitted by Intersect (46), Input Output (11) and 3 more". */

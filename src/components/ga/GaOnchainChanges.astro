@@ -6,7 +6,7 @@ import { truncateIdMiddle } from '@/lib/forum/view.js';
 import type { CardanoNetwork } from '@/lib/config/network.js';
 import { payoutVerb, type RecipientHistory } from '@/lib/treasury/recipientHistory.js';
 import RecipientHistoryList from './RecipientHistoryList.astro';
-import LabelBadge from '@/components/treasury/LabelBadge.astro';
+import LabelSource from '@/components/treasury/LabelSource.astro';
 import { payoutRowView } from '@/lib/treasury/labels.js';
 import { resolveAnchorUrl } from '@/lib/governance/metadata.js';
 import CopyButton from '@/components/CopyButton.astro';
@@ -109,7 +109,7 @@ const show =
               ) : (
                 <span class="ocx__payaddr mono" title={r.address}>{truncateIdMiddle(r.address)}</span>
               )}<CopyButton value={r.address} label="Copy address" />
-              <LabelBadge label={label} showName />
+              <LabelSource label={label} showName />
               {notes.map((n) => <span class="ocx__paynote">{n}</span>)}
               {history && <RecipientHistoryList history={history} network={network} overviewLink />}
             </li>
