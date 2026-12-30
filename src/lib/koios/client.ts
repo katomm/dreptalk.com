@@ -1176,6 +1176,56 @@ export function createKoiosClient(opts: KoiosClientOptions) {
       return row?.value ?? null;
     },
 
+    // Lovelace in the UTxOs and uncollected rewards per stake address. An
+    // address Koios does not know is absent from the result.
+    async accountBalances(stakeAddresses: string[]): Promise<{ stakeAddress: string; utxo: string; rewards: string }[]> {
+      const data = await request('/account_info?select=stake_address,utxo,rewards_available', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ _stake_addresses: stakeAddresses }),
+      });
+      return z
+        .array(z.object({ stake_address: z.string(), utxo: lovelace, rewards_available: lovelace }))
+        .parse(data)
+        .map((r) => ({ stakeAddress: r.stake_address, utxo: r.utxo, rewards: r.rewards_available }));
+    },
+
+    // Token quantities of the given policies only: anyone can send tokens to
+    // an address, so an unfiltered list has no useful upper bound.
+    async accountAssetsOf(stakeAddresses: string[], policyIds: string[]): Promise<{ stakeAddress: string; assetId: string; quantity: string }[]> {
+      const data = await request(
+        `/account_assets?policy_id=in.(${policyIds.join(',')})&select=stake_address,policy_id,asset_name,quantity`,
+        { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ _stake_addresses: stakeAddresses }) },
+      );
+      return z
+        .array(z.object({ stake_address: z.string(), policy_id: z.string(), asset_name: z.string().nullable(), quantity: lovelace }))
+        .parse(data)
+        .map((r) => ({ stakeAddress: r.stake_address, assetId: `${r.policy_id}.${r.asset_name ?? ''}`, quantity: r.quantity }));
+    },
+
+    // Lovelace each transaction donates to the treasury.
+    async txDonations(txHashes: string[]): Promise<{ txHash: string; donation: string }[]> {
+      if (txHashes.length === 0) return [];
+      const data = await request('/tx_info?select=tx_hash,treasury_donation', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          _tx_hashes: txHashes,
+          _inputs: false,
+          _metadata: false,
+          _assets: false,
+          _withdrawals: false,
+          _certs: false,
+          _scripts: false,
+          _bytecode: false,
+        }),
+      });
+      return z
+        .array(z.object({ tx_hash: z.string(), treasury_donation: lovelace.nullable() }))
+        .parse(data)
+        .map((r) => ({ txHash: r.tx_hash, donation: r.treasury_donation ?? '0' }));
+    },
+
     // Which stake accounts each transaction withdraws rewards from. Everything
     // else tx_info could return is switched off to keep the response small.
     async txWithdrawals(txHashes: string[]): Promise<{ tx_hash: string; stakeAddresses: string[] }[]> {
