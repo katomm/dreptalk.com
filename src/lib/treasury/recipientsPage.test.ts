@@ -49,7 +49,8 @@ describe('buildRecipientsPage', () => {
       labels: [],
     });
     expect(d.totalPaid).toBe(10_000_000n);
-    expect(d.addressCount).toBe(2);
+    expect(d.paidAddressCount).toBe(2);
+    expect(d.requestedOnlyCount).toBe(0);
     expect(d.paidLast12).toBe(10_000_000n);
     expect(d.segments.map((s) => s.lovelace)).toEqual([7_000_000n, 3_000_000n]);
     expect(d.runway?.presets[0].lovelacePerYear).toBe(d.paidLast12);
@@ -62,6 +63,20 @@ describe('buildRecipientsPage', () => {
     expect(d.treasuryEpoch).toBe(670);
     expect(d.runway?.history.at(-1)?.epoch).toBe(670);
     expect(d.treasury).toBe(d.runway?.inputs.treasury);
+  });
+
+  it('counts paid and only-requested addresses apart', () => {
+    const rows = [row('enacted', pay([A, 5])), row('active', pay([B, 3]))];
+    const d = buildRecipientsPage({ rows, balances: [], currentEpoch: null, cfg, nowSec: now, labels: [] });
+    expect([d.paidAddressCount, d.requestedOnlyCount]).toEqual([1, 1]);
+  });
+
+  it('shows the newest synced balance on the tile and keeps the runway at the closed epoch', () => {
+    const d = buildRecipientsPage({
+      rows: [], balances: balances(500, 670), currentEpoch: 671, latestTreasury: { epoch: 671, lovelace: 9n }, cfg, nowSec: now, labels: [],
+    });
+    expect([d.treasury, d.treasuryEpoch]).toEqual([9n, 671]);
+    expect(d.runway?.inputs.lastClosedEpoch).toBe(670);
   });
 
   it('renders a zero state without bar, chart or runway', () => {
@@ -127,8 +142,8 @@ describe('page copy', () => {
   it('writes one CSV row per address with lovelace amounts', () => {
     const d = buildRecipientsPage({ rows: [row('enacted', pay([A, 7_000_000]))], balances: [], currentEpoch: null, cfg, nowSec: now, labels: [] });
     const lines = recipientsCsv(d).trim().split('\n');
-    expect(lines[0]).toBe('stake_address,credential_type,label,paid_lovelace,requested_not_paid_lovelace,withdrawals,first_payout,last_payout,contract_name');
-    expect(lines[1]).toMatch(/^stake17\w+,scriptHash,,7000000,0,1,\d{4}-\d{2}-\d{2},\d{4}-\d{2}-\d{2},$/);
+    expect(lines[0]).toBe('stake_address,credential_type,label,paid_lovelace,requested_not_paid_lovelace,withdrawals,first_payout,last_payout,contract_name,still_open_lovelace');
+    expect(lines[1]).toMatch(/^stake17\w+,scriptHash,,7000000,0,1,\d{4}-\d{2}-\d{2},\d{4}-\d{2}-\d{2},,0$/);
   });
 });
 
@@ -151,8 +166,15 @@ describe('recipientsTeaser', () => {
     const { recipientsTeaser } = await import('./recipientsPage.js');
     const rows = [row('enacted', pay([A, 708_000_000], [B, 292_000_000])), row('expired', pay([B, 5]))];
     const t = recipientsTeaser(rows, cfg, [{ credType: 'scriptHash', hash: A, label: 'Big contract', sourceActionId: 'x#0', sourceQuote: A }]);
-    expect(t).toEqual({ totalPaid: 1_000_000_000n, addressCount: 2, topName: 'Big contract', topNamed: true, topPct: 70.8 });
+    expect(t).toMatchObject({ totalPaid: 1_000_000_000n, addressCount: 2, topName: 'Big contract', topNamed: true, topPct: 70.8 });
+    expect(t?.segments.map((s) => s.lovelace)).toEqual([708_000_000n, 292_000_000n]);
+    expect(t?.labels.size).toBe(2);
     expect(recipientsTeaser(rows, cfg, [])?.topNamed).toBe(false);
+  });
+
+  it('leaves addresses without a payout out of the count', async () => {
+    const { recipientsTeaser } = await import('./recipientsPage.js');
+    expect(recipientsTeaser([row('enacted', pay([A, 5])), row('expired', pay([B, 5]))], cfg, [])?.addressCount).toBe(1);
   });
 
   it('returns null when nothing is paid', async () => {
@@ -234,8 +256,8 @@ describe('contract names', () => {
     const addr = buildRecipientsPage({ rows, balances: [], currentEpoch: null, cfg, nowSec: now, labels: [] }).summaries[0].address as string;
     const d = buildRecipientsPage({ rows, balances: [], currentEpoch: null, cfg, nowSec: now, labels: [], contractNames: new Map([[addr, contract(addr, '=evil')]]) });
     const lines = recipientsCsv(d).trim().split('\n');
-    expect(lines[0]).toBe('stake_address,credential_type,label,paid_lovelace,requested_not_paid_lovelace,withdrawals,first_payout,last_payout,contract_name');
-    expect(lines[1]).toMatch(/,'=evil,.*,'=evil$/);
+    expect(lines[0]).toBe('stake_address,credential_type,label,paid_lovelace,requested_not_paid_lovelace,withdrawals,first_payout,last_payout,contract_name,still_open_lovelace');
+    expect(lines[1]).toMatch(/,'=evil,.*,'=evil,0$/);
   });
 
   it('says the for a contract-named top recipient in the teaser', async () => {

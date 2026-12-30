@@ -11,13 +11,15 @@ interface Props {
   segments: BarSegment[];
   labels: Map<string, AddressLabel | null>;
   contractNames: Map<string, StoredContractName>;
+  /** Target of the folded segment, the recipient table. */
+  tableHref?: string;
 }
-const { segments, labels, contractNames } = Astro.props;
+const { segments, labels, contractNames, tableHref = '#recipients' } = Astro.props;
 const items = segments.map((s, i) => ({
   ...s,
   color: segmentColor(s.id, i),
   name: s.summary ? addressName(s.summary, labels.get(s.id) ?? null, contractNames.get(s.summary.address ?? '')) : `${s.folded} other addresses`,
-  href: s.summary?.address ? `/treasury/recipients/${s.summary.address}/` : '#recipients',
+  href: s.summary?.address ? `/treasury/recipients/${s.summary.address}/` : tableHref,
 }));
 ---
 

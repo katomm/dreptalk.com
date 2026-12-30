@@ -48,7 +48,8 @@ export const NAV: readonly NavEntry[] = [
       { label: 'Analytics', href: '/analytics/', hint: 'Health and decentralization of governance' },
       { label: 'Constitutional Committee', href: '/cc/', hint: 'Who sits on the committee and how each member voted' },
       { label: 'Governance Review', href: '/governance-review/', hint: 'Regular recap of decisions and numbers' },
-      { label: 'Treasury', href: '/treasury/', hint: 'Net Change Limit, recipients and runway' },
+      { label: 'Treasury', href: '/treasury/', hint: 'Balance and Net Change Limit' },
+      { label: 'Treasury recipients', href: '/treasury/recipients/', hint: 'Where the ada went and how long the treasury lasts' },
     ],
   },
   {

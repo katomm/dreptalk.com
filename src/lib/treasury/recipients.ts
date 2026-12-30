@@ -37,8 +37,10 @@ export interface RecipientSummary {
   id: string;
   address: string | null;
   paid: bigint;
+  /** Requested and not enacted, whatever became of it. Includes `open`. */
   notPaid: bigint;
-  notPaidByStatus: { status: string; lovelace: bigint }[];
+  /** The part of notPaid that can still be paid: in voting, or ratified and waiting for enactment. */
+  open: bigint;
   /** Distinct actions naming this address. */
   withdrawals: number;
   /** Newest submission first. */
@@ -49,6 +51,8 @@ export interface RecipientSummary {
 }
 
 export const UNKNOWN_RECIPIENT_ID = 'unknown';
+
+const OPEN_STATUSES = new Set(['active', 'pending', 'ratified']);
 
 function parsePayload(text: string): unknown {
   try {
@@ -95,7 +99,7 @@ export function groupRecipients(rows: TreasuryActionRow[], cfg: NetworkConfig): 
     const shares = [...g.shares.values()].sort((a, b) => (b.requestedAt ?? -1) - (a.requestedAt ?? -1));
     let paid = 0n;
     let notPaid = 0n;
-    const byStatus = new Map<string, bigint>();
+    let open = 0n;
     const proposers = new Map<string | null, number>();
     let firstPaidAt: number | null = null;
     let lastPaidAt: number | null = null;
@@ -108,7 +112,7 @@ export function groupRecipients(rows: TreasuryActionRow[], cfg: NetworkConfig): 
         }
       } else {
         notPaid += s.lovelace;
-        byStatus.set(s.action.status, (byStatus.get(s.action.status) ?? 0n) + s.lovelace);
+        if (OPEN_STATUSES.has(s.action.status)) open += s.lovelace;
       }
       proposers.set(s.action.returnAddress, (proposers.get(s.action.returnAddress) ?? 0) + 1);
     }
@@ -118,7 +122,7 @@ export function groupRecipients(rows: TreasuryActionRow[], cfg: NetworkConfig): 
       address: g.key ? recipientKeyToBech32(g.key, cfg.network) : null,
       paid,
       notPaid,
-      notPaidByStatus: [...byStatus].map(([status, lovelace]) => ({ status, lovelace })),
+      open,
       withdrawals: shares.length,
       shares,
       firstPaidAt,
