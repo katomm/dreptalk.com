@@ -24,7 +24,10 @@ const tile = (v: bigint | null) => (v == null ? { value: 'none' } : adaFigure(v)
 const statCards: VitalCard[] = data
   ? [
       { label: 'Paid from the treasury', icon: 'coins', ...tile(data.totalPaid) },
-      { label: 'Recipient addresses', icon: 'wallet', value: String(data.addressCount) },
+      {
+        label: 'Paid addresses', icon: 'wallet', value: String(data.paidAddressCount),
+        sub: data.requestedOnlyCount > 0 ? `${data.requestedOnlyCount} more requested, not paid` : undefined,
+      },
       {
         label: 'Treasury balance', icon: 'bank', ...tile(data.treasury),
         sub: data.treasuryEpoch != null ? `epoch ${data.treasuryEpoch}` : undefined,

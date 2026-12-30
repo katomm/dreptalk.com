@@ -45,7 +45,10 @@ const day = (sec: number | null) => (sec == null ? 'none' : formatEpochDate(sec)
 const statCards: VitalCard[] = s
   ? [
       { label: 'Paid', icon: 'coins', ...adaFigure(s.paid) },
-      { label: 'Requested, not paid', icon: 'clock', ...adaFigure(s.notPaid) },
+      {
+        label: 'Requested, not paid', icon: 'clock', ...adaFigure(s.notPaid),
+        sub: s.open > 0n ? `${formatAda(String(s.open))} still open` : undefined,
+      },
       { label: 'Withdrawals', icon: 'list', value: String(s.withdrawals) },
       {
         label: 'First and last payout', icon: 'calendar', value: day(s.firstPaidAt),

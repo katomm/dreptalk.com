@@ -4,6 +4,7 @@ export const prerender = false;
 import { requestDb } from '@/lib/db/requestDb.js';
 import Layout from '@/layouts/Layout.astro';
 import TreasuryDonut from '@/components/ncl/TreasuryDonut.astro';
+import ConcentrationBar from '@/components/treasury/ConcentrationBar.astro';
 import NclPeriodsTable from '@/components/ncl/NclPeriodsTable.astro';
 import Breadcrumbs from '@/components/Breadcrumbs.astro';
 import { loadTreasuryOverview } from '@/lib/treasury/overview.js';
@@ -58,13 +59,20 @@ const ogImage = cur
   )}
 
   {teaser && (
-    <div class="treasury-recipients">
+    <section class="treasury-recipients">
+      <h2>Where the treasury money went</h2>
       <p>
-        <strong>{formatAda(String(teaser.totalPaid))}</strong> paid from the treasury so far, to {teaser.addressCount} addresses.{' '}
+        <strong>{formatAda(String(teaser.totalPaid))}</strong> paid from the treasury so far, to {teaser.addressCount} {teaser.addressCount === 1 ? 'address' : 'addresses'}.{' '}
         {teaser.topPct.toFixed(1)} % went to {teaser.topNamed ? `the ${teaser.topName}` : teaser.topName}.
       </p>
-      <a href="/treasury/recipients/">See where the money went and how long the Cardano treasury lasts</a>
-    </div>
+      <ConcentrationBar
+        segments={teaser.segments}
+        labels={teaser.labels}
+        contractNames={teaser.contractNames}
+        tableHref="/treasury/recipients/#recipients"
+      />
+      <a href="/treasury/recipients/" class="btn btn-primary treasury-recipients__cta">See all treasury recipients</a>
+    </section>
   )}
 
   {data && (
@@ -83,14 +91,21 @@ const ogImage = cur
   .treasury-recipients {
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    padding: 1rem 1.25rem;
+    padding: 1.25rem;
     margin: 0 0 1rem;
     background: var(--surface-2);
     font-size: 0.9375rem;
     line-height: 1.6;
   }
   .treasury-recipients p {
+    margin: 0 0 0.9rem;
+  }
+  .treasury-recipients h2 {
+    font-size: 1.125rem;
     margin: 0 0 0.4rem;
+  }
+  .treasury-recipients__cta {
+    margin-top: 1rem;
   }
   .treasury-summary {
     border: 1px solid var(--border);
