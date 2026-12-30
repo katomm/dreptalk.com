@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { chunked } from '../db/sql';
 import { KOIOS_BATCH_CONCURRENCY, mapLimit } from './concurrency';
 import { parseKoiosJson } from './json';
 
@@ -39,6 +40,8 @@ function parseRetryAfter(header: string | null): number | null {
 // Koios caps the /drep_info POST body. Send sub-batches under that cap; the
 // client halves and retries on a 413, so even a lower cap still completes.
 const DREP_INFO_MAX = 50;
+// 50 hashes keep the vote_list query URL near 3 KB.
+const VOTE_ANCHOR_BATCH = 50;
 
 // A lovelace amount. Koios sends it as a decimal string today and as a JSON
 // number from v1.5. parseKoiosJson already turned any number above 2^53 into
@@ -941,6 +944,25 @@ export function createKoiosClient(opts: KoiosClientOptions) {
       return found;
     },
 
+    // Which of the given document hashes any vote ever cast on chain anchors,
+    // superseded votes and every voter role included. The rationale cleanup asks
+    // this before it deletes. A full page may be cut off, so then every hash of
+    // that batch counts as anchored.
+    async voteAnchoredHashes(hashes: readonly string[]): Promise<Set<string>> {
+      const found = new Set<string>();
+      const wanted = hashes.filter((h) => /^[0-9a-f]{64}$/.test(h));
+      for (const batch of chunked(wanted, VOTE_ANCHOR_BATCH)) {
+        const data = await request(
+          `/vote_list?select=meta_hash&meta_hash=in.(${batch.join(',')})&limit=${KOIOS_PAGE_CAP}`,
+          { method: 'GET' },
+        );
+        const rows = z.array(z.object({ meta_hash: z.string() })).parse(data);
+        const cutOff = rows.length >= KOIOS_PAGE_CAP;
+        for (const hash of cutOff ? batch : rows.map((r) => r.meta_hash.toLowerCase())) found.add(hash);
+      }
+      return found;
+    },
+
     // The current root of a purpose chain (CIP-1694): the most recently
     // ratified proposal among the given Koios proposal_type names. At most
     // one row (limit 1, newest ratified_epoch first). Used by the /ga/new
@@ -1174,6 +1196,44 @@ export function createKoiosClient(opts: KoiosClientOptions) {
     async datumValue(datumHash: string): Promise<unknown | null> {
       const row = await postSingleRow('/datum_info', '_datum_hashes', datumHash, z.object({ value: z.unknown().optional() }).passthrough());
       return row?.value ?? null;
+    },
+
+    // Lovelace in the UTxOs and uncollected rewards per stake address. An
+    // address Koios does not know is absent from the result.
+    async accountBalances(stakeAddresses: string[]): Promise<{ stakeAddress: string; utxo: string; rewards: string }[]> {
+      const data = await request('/account_info?select=stake_address,utxo,rewards_available', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ _stake_addresses: stakeAddresses }),
+      });
+      return z
+        .array(z.object({ stake_address: z.string(), utxo: lovelace, rewards_available: lovelace }))
+        .parse(data)
+        .map((r) => ({ stakeAddress: r.stake_address, utxo: r.utxo, rewards: r.rewards_available }));
+    },
+
+    // Token quantities of the given policies only: anyone can send tokens to
+    // an address, so an unfiltered list has no useful upper bound.
+    async accountAssetsOf(stakeAddresses: string[], policyIds: string[]): Promise<{ stakeAddress: string; assetId: string; quantity: string }[]> {
+      const data = await request(
+        `/account_assets?policy_id=in.(${policyIds.join(',')})&select=stake_address,policy_id,asset_name,quantity`,
+        { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ _stake_addresses: stakeAddresses }) },
+      );
+      return z
+        .array(z.object({ stake_address: z.string(), policy_id: z.string(), asset_name: z.string().nullable(), quantity: lovelace }))
+        .parse(data)
+        .map((r) => ({ stakeAddress: r.stake_address, assetId: `${r.policy_id}.${r.asset_name ?? ''}`, quantity: r.quantity }));
+    },
+
+    // Lovelace each transaction donates to the treasury.
+    async txDonations(txHashes: string[]): Promise<{ txHash: string; donation: string }[]> {
+      const rows = await postHashChunks(
+        '/tx_info?select=tx_hash,treasury_donation',
+        { _inputs: false, _metadata: false, _assets: false, _withdrawals: false, _certs: false, _scripts: false, _bytecode: false },
+        z.object({ tx_hash: z.string(), treasury_donation: lovelace.nullable() }),
+        txHashes,
+      );
+      return rows.map((r) => ({ txHash: r.tx_hash, donation: r.treasury_donation ?? '0' }));
     },
 
     // Which stake accounts each transaction withdraws rewards from. Everything

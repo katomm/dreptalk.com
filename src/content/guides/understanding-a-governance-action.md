@@ -4,7 +4,7 @@ description: "A tour of a Cardano governance action page on DRepTalk: the Overvi
 cardLabel: "Reading a governance action"
 category: "Understanding governance"
 order: 1
-updated: 2026-12-08
+updated: 2026-12-30
 faqs:
   - q: "Who can post in a governance action's discussion?"
     a: "Anyone can read. Posting needs a sign-in with an on-chain governance role, and delegators can only read."
@@ -55,10 +55,11 @@ The sidebar next to the content answers the status questions:
   and, while it is open, when the voting window ends. The labels are
   explained in [Governance action statuses](/help/governance-statuses/).
 - **Voting information.** One row per voting body (DReps, SPOs, the
-  Constitutional Committee). The DRep and SPO rows read "X% yes of the
-  counted stake": the same basis the chain uses for ratification, where
+  Constitutional Committee). The DRep and SPO rows show the Yes share
+  of the counted stake: the same basis the chain uses for ratification, where
   abstaining stake is excluded and stake that did not vote is folded into the
-  No side. The Constitutional Committee row counts seats instead and reads
+  No side. In the SPO vote on a hard fork, pools whose reward account delegates
+  to Always Abstain count as No too, unless they vote. The Constitutional Committee row counts seats instead and reads
   "of the counted seats". Actions with an on-chain approval threshold show
   the threshold as a marker on the bar and a Met or Not met verdict. Where a
   stake breakdown is available, an "excluded" line under the bar expands to
@@ -148,26 +149,28 @@ tab](https://dreptalk.com/t/net-change-limit-cardano-treasury-epochs-613-713-7ac
 including the earlier vote it replaced.
 
 Rows that expand, because they carry a rationale or earlier votes, have a
-**Share** button. For a vote with a rationale it shares the vote's own page,
+**Share** button. For a DRep or SPO vote with a rationale it shares the vote's own page,
 otherwise it shares a link that opens this tab at that vote. See [Linking
 to DReps,
 governance actions, and votes](/help/linking/).
 
 ## On-chain Data
 
-The On-chain Data tab shows the action's raw on-chain fields: ids, deposit,
-return address, anchor URL and hash, and the type-specific values the action
-would set. It is the reference tab when you want the exact values rather
-than the narrative.
+The On-chain Data tab shows the action's raw on-chain fields: ids, type,
+deposit, return address, epochs, and the anchor URL and hash. The changes the
+action would make, such as parameter values or withdrawal amounts, are on the
+Overview tab.
 
 ## History
 
 The History tab shows the action's lifecycle as a timeline: when it was
 submitted, how support developed over the voting window, and how it ended.
-A chart tracks cumulative Yes support per voting body across the window, so
+A chart tracks cumulative Yes support per voting body across the window, with
+explicit No votes drawn below the zero line, so
 you can see whether an action cleared its threshold early or crossed the
 line late. Epochs are shown with their calendar dates. A **Compare with**
-picker overlays a second, concluded action of the same type on the chart,
+picker overlays a second, concluded action on the chart, with actions of the
+same type listed first,
 both curves aligned on day 0 of their own voting window.
 
 ## Related

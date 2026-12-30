@@ -4,14 +4,14 @@ description: "Where Cardano treasury withdrawals were paid, how DRepTalk names r
 cardLabel: "Treasury recipients"
 category: "Understanding governance"
 order: 94
-updated: 2026-11-29
+updated: 2026-12-30
 faqs:
   - q: "Does paid mean the money was spent?"
-    a: "No. Paid means the treasury sent the ada to the recipient address. Many recipients are treasury contracts that hold the funds and pay vendors later, so the money can still sit there."
+    a: "No. Paid means the treasury sent the ada to the recipient address. Many recipients are treasury contracts that hold the funds and pay vendors later, so the money can still sit there. Where project data is public, the address page shows how much has been withdrawn since."
   - q: "Why do ratified withdrawals not count as paid?"
     a: "A withdrawal moves ada only when it is enacted. A ratified action waits for the next epoch boundary, and the page counts it once the chain has carried it out."
   - q: "Who decides the names of the addresses?"
-    a: "Nobody at DRepTalk invents them. A name comes from the text of a governance action that cited the address, from the contract's own on-chain registration, or from a proposer that both submitted and received every withdrawal."
+    a: "Nobody at DRepTalk invents them. A name comes from the text of a governance action that cited the address, or from the contract's own on-chain registration. When a known proposer both submitted and received every withdrawal, the page adds that as a note."
   - q: "Why does an address I know have no name?"
     a: "Every name needs proof that ties it to this exact address. Without that proof the page shows the shortened address rather than a guess."
   - q: "Is the runway a forecast?"
@@ -22,23 +22,27 @@ The [treasury recipients page](/treasury/recipients/) follows the ada that left 
 
 ## What counts as paid
 
-Paid counts enacted withdrawals only. A treasury withdrawal moves ada once the chain enacts it, at the epoch boundary after ratification. Actions that are still open, ratified but not yet enacted, expired or dropped never moved any ada, so they appear in an address's history with their status but add nothing to its paid total.
+Paid counts enacted withdrawals only. A treasury withdrawal moves ada once the chain enacts it, at the epoch boundary after ratification. Actions that are still open, ratified but not yet enacted, expired or dropped never moved any ada, so they appear in an address's history with their status but add nothing to its paid total. The table marks requests that can still be paid as "still open", separate from the ones that ended without a payout.
 
-Paid also describes the treasury side only. Several recipients are treasury contracts, smart contracts that receive a budget in one withdrawal and pay vendors and milestones from it over time. The page shows what the treasury sent to such a contract. What the contract has paid out since is not part of these figures. A large share for a contract address means a large budget was entrusted to it, the spending behind it happens later and further down the line.
+Paid also describes the treasury side only. Several recipients are treasury contracts, smart contracts that receive a budget in one withdrawal and pay vendors and milestones from it over time. The paid figures show what the treasury sent to such a contract. For contracts with public project data, the address page also shows where the money went next: withdrawn by projects, still committed, paid directly, returned to the treasury or still held. Withdrawn means a project took the payment out of its contract. It does not say whether the work was accepted. A large share for a contract address means a large budget was entrusted to it, the spending behind it happens later and further down the line.
 
 ## How addresses get their names
 
-A stake address carries no name on chain, so every name on the page comes with a source, shown as a small badge next to it. DRepTalk only uses sources that tie a name to one exact address.
+A stake address carries no name on chain, so every name on the page comes with a source, shown under the heading of the address page. DRepTalk only uses sources that tie a name to one exact address.
 
-**Named in proposal.** The proposer of a governance action wrote this exact address into the action's text and said what it is, for example the budget address of a named project. DRepTalk keeps a curated list of these, each entry with the quoted passage from the action, and the badge links to that action's discussion.
+**Named in proposal.** The proposer of a governance action wrote this exact address into the action's text and said what it is, for example the budget address of a named project. DRepTalk keeps a curated list of these, each entry with the quoted passage from the action, and the source links to that action's discussion.
 
-**Named by its contract.** Treasury contracts built on the open TOM metadata standard publish a name for themselves on chain when they are registered. DRepTalk only accepts that name when the contract has proven it controls the address: one of its own transactions withdrew from this stake account, which only the contract itself can authorize, and its registry names the same script. The badge links to the transaction that published the name. When an address already has a name from a proposal, the contract's own name appears as a second line, "On chain", under the heading of the address page.
+**Named by its contract.** Treasury contracts built on the open TOM metadata standard publish a name for themselves on chain when they are registered. DRepTalk only accepts that name when the contract has proven it controls the address: one of its own transactions withdrew from this stake account, which only the contract itself can authorize, and its registry names the same script. The source links to the transaction that published the name. When an address already has a name from a proposal, the contract's own name appears as a second line, "On chain", under the heading of the address page.
 
-**Same address as the proposer.** When every withdrawal naming an address was submitted by that same address, and the address belongs to a [known proposer](/help/proposers/), the page shows the proposer's name. That is a weaker statement than the other two: it says who asked for the money and received it, not what the budget is for.
+**Same address as the proposer.** When every withdrawal naming an address was submitted by that same address, and the address belongs to a [known proposer](/help/proposers/), the address page notes the proposer's name under the shortened address. That is a weaker statement than the other two: it says who asked for the money and received it, not what the budget is for.
 
 Anything else is shown as a shortened address. A name that someone attached to an address elsewhere, in a forum post, a website or a transaction that the contract did not sign, is not enough. That is why an address can stay unnamed here even if an explorer shows a name for it.
 
 Names from proposal texts and known proposers only exist on mainnet. Contract names are read on both networks.
+
+## Finding an address
+
+The table "Recipient addresses" shows the first ten addresses, the rest open with the line below it. The search field above the table looks through names, addresses and proposers, including the addresses that are still folded away. **Sort by** offers four orders: most paid, most requested but not paid, most withdrawals, and latest payout. Search and order apply to the table only, the charts and the CSV file always cover all recipients.
 
 ## Reading the charts
 

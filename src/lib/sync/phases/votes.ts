@@ -19,6 +19,7 @@ import { recomputeCommitteePct } from '../../db/committee.js';
 import { deleteExpiredPending } from '../../db/pendingMultisigTx.js';
 import { drepGroupsAvailable } from '../../groups/gate.js';
 import { gcVoteRationale } from '../../db/voteRationale.js';
+import { deleteExpiredShortLivedRows } from '../../db/shortLivedRows.js';
 import { awardBadges } from '../../badges/engine.js';
 import type { CoreSyncContext } from './context.js';
 import type { SyncPhaseDef } from './registry.js';
@@ -158,9 +159,21 @@ export const votePhases: readonly SyncPhaseDef<VoteSyncContext>[] = [
     run: async (ctx) => {
       const gc = await gcVoteRationale(ctx.db, {
         olderThanSec: Math.floor(Date.now() / 1000) - VOTE_RATIONALE_GC_GRACE_SEC,
+        anchoredOnChain: (hashes) => ctx.koios.voteAnchoredHashes(hashes),
       });
       if (gc.deleted > 0) console.log(`[vote-rationale-gc] scanned=${gc.scanned} deleted=${gc.deleted}`);
       return { items: gc.deleted };
+    },
+  },
+  {
+    // Expired device pairings and Telegram newcomer watches. Hourly, the
+    // privacy policy states how long both are kept.
+    name: 'short-lived-rows-gc',
+    when: (ctx) => ctx.hourly,
+    run: async (ctx) => {
+      const deleted = await deleteExpiredShortLivedRows(ctx.db, Date.now());
+      if (deleted > 0) console.log(`[short-lived-rows-gc] deleted=${deleted}`);
+      return { items: deleted };
     },
   },
   {

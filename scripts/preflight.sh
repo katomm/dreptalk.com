@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Local mirror of the CI `check` job (.github/workflows/ci.yml), so a PR is
 # verified against the same gates before it is pushed. Runs the gates in the
-# same order and fails fast on the first one, exactly like CI. The only step
-# CI runs that this omits is `npm ci`: locally the dependencies are already
-# installed, and a clean reinstall would be slow and destructive.
+# same order and fails fast on the first one, exactly like CI. It omits
+# `npm ci` (locally the dependencies are already installed, and a clean
+# reinstall would be slow and destructive) and the browser tests of the `e2e`
+# job, which need their own local setup (see README.md).
 #
 # Run it with `npm run preflight` from the repo root before opening a PR.
 set -euo pipefail
@@ -23,6 +24,9 @@ fi
 
 step 'Typecheck (astro check)'
 npm run typecheck
+
+step 'Typecheck (e2e)'
+npm run typecheck:e2e
 
 step 'Lint (biome)'
 npm run lint
@@ -49,10 +53,14 @@ if grep -rl 'URDNA2015' dist/client; then
   exit 1
 fi
 
+# Gate: no static import cycles between chunks, server or browser.
+step 'Chunk cycle guard'
+npm run check:chunks
+
 # Gate: production dependencies must be free of high and critical vulnerabilities.
 # This is the gate that silently reds every open PR when a fresh advisory lands
 # against a build-tree dependency, so mirror it here to catch it before pushing.
 step 'Audit production deps (gate on high)'
 npm audit --omit=dev --audit-level=high
 
-printf '\n\033[1;32mPreflight passed: all CI gates green.\033[0m\n'
+printf '\n\033[1;32mPreflight passed: all gates of the CI check job green.\033[0m\n'

@@ -1,10 +1,10 @@
 ---
 title: "DRep groups: found a new group or DRep party and manage it together"
-description: "How DRep groups work on DRepTalk: open and permissioned groups, founding alone or with other DReps, joining and leaving, approving requests, removing members, keeping the management policy in step with the members, signing links, cancelling, dissolving and resigning as admin."
+description: "How DRep groups work on DRepTalk: open and permissioned groups, founding alone or with other DReps, inviting DReps, joining and leaving, approving requests, removing members, keeping the management policy in step with the members, signing links, cancelling, dissolving and resigning as admin."
 cardLabel: "DRep groups"
 category: "For DReps"
 order: 7
-updated: 2026-12-10
+updated: 2026-12-30
 faqs:
   - q: "Does a DRep group vote?"
     a: "No. A group records which DReps belong together. Every member votes with their own DRep and their own rationale, and joining or leaving a group changes no delegation."
@@ -24,6 +24,8 @@ faqs:
     a: "Yes. Sign in with your DRep key as usual. While your key is in a policy of an active group, DRepTalk signs you in as a group signer, which opens group pages and signing links and nothing else."
   - q: "Where can I use DRep groups?"
     a: "On mainnet at dreptalk.com/groups, and for testing on the preprod test network at preprod.dreptalk.com/groups."
+  - q: "How do I invite another DRep to my group?"
+    a: "Open the group page as an active member, use Copy invite link and send the link. It opens the group page with an invitation at the top. In a permissioned group the admins still approve the request."
 ---
 
 A DRep group is an on-chain record of which DReps belong together. Every change
@@ -45,12 +47,11 @@ DReps, and joining or leaving a group changes no delegation. Where DRepTalk adds
 numbers up for a group, it labels them as the voting power of affiliated DReps.
 
 The [group directory](/groups/) lists groups once they
-have enough active members, ranked by the voting power of affiliated DReps. For
+have at least one active member, ranked by the voting power of affiliated DReps. For
 the directory each DRep counts toward its oldest group only, and toward its next
 oldest once that membership ends, so one DRep cannot fill the directory with
 groups of its own. Member counts and member lists still show every membership,
-and every group has its own page from its first member, so a founder can share
-the link right away.
+and every group has its own page, so a founder can share the link right away.
 
 ## Open and permissioned groups
 
@@ -90,8 +91,8 @@ profile, then shows a review of who has to sign.
   In a permissioned group the same transaction also approves your own
   membership. The group grows through admissions, and each admission can bring
   the new member into the policy (see below).
-- **Found together:** you are on the list of founders already. Add the DRep
-  id of each other founder, one at a time. DRepTalk checks that each one is a
+- **Found together:** you are on the list of founders already. Add each
+  other founder by name or DRep id, one at a time. DRepTalk checks that each one is a
   registered key DRep. Then pick the threshold, which starts at
   more than half of the founders. Every founder becomes a member and an admin.
 
@@ -100,8 +101,9 @@ three founders and a threshold of 2 of 3, all three still sign the founding
 transaction. The protocol requires this so that nobody can be listed as an
 admin of a group without having agreed to it. The threshold counts for every
 change after the founding. Keys of a separate admission policy that are not
-founders also sign the founding, without becoming members. After you sign,
-DRepTalk gives you a signing link to share with the other founders.
+founders also sign the founding, without becoming members. DRepTalk first
+creates a signing link, at that point nobody has signed yet. Open the link to
+sign yourself, and share it with the other founders so they can sign there too.
 
 The profile needs a name, a description and an image (JPG or PNG, up to
 256 KB). A website and a link to the group's charter are optional. A website
@@ -127,6 +129,27 @@ is still pending and whatever the group's policies say. An admin who leaves
 stays in the management policy until the group updates it. When the remaining
 admins could no longer reach the threshold without you, the page warns you and
 offers to update the policy first. Leaving stays possible either way.
+
+## Invite other DReps
+
+Every active member of a group sees **Copy invite link** on the group page.
+Send that link to a DRep you want to bring in. It opens the group page with
+"You are invited to join" and the group's name at the top, together with the
+button to join or, in a permissioned group, to request to join. A visitor who
+is not signed in gets **Log in as a DRep** first and returns to the invitation
+afterwards.
+
+The link is the same for everyone and does not expire. It carries no
+permission of its own: only registered DReps can join, and in a permissioned
+group the admins still approve every request. You can post it in public.
+
+## Where your groups are shown
+
+In the [DRep list](/dreps/), small group images follow the name of each DRep
+who is an active member. Two are shown, further groups are counted as "+1" or
+more, and pointing at an image shows the group's name. The DRep's profile and
+[My DRep](/my-drep/), the page delegators see for their own DRep, show the
+groups by name with a link to each group page.
 
 ## Approve requests
 
@@ -186,7 +209,7 @@ you approve alone, the policy stays as it was,
 and the group page shows a notice to members and admins in permissioned groups:
 "The group is still managed by: Alice, Bob, Carol, Dave. Members not in the
 policy: Erin." Its **Update the policy** button starts an update with every
-active key DRep member, at the carried ratio. Untick members who cannot sign
+active key DRep member who has not resigned as admin, at the carried ratio. Untick members who cannot sign
 right now, they stay out of this update. Each member who is newly listed has to
 sign. Open groups get no such notice, since anyone can join them and their
 members and admins differ by design.
@@ -194,8 +217,10 @@ members and admins differ by design.
 ## Signing links
 
 When an action needs more than your own signature, DRepTalk builds the
-transaction in your browser, your wallet pays the fee and signs the fee input,
-and the transaction gets a signing link. Share it with the other signers.
+transaction in your browser with the fee paid from your wallet, and gives it a
+signing link. Nobody has signed at that point. Open the link and sign with your
+wallet, also when your key is not one of the signers, since the fee needs your
+signature. Share the same link with the other signers.
 Signers with a DRepTalk account also get a notification.
 
 - Only keys that may sign this action can open the link.

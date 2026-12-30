@@ -543,6 +543,26 @@ describe('createKoiosClient.anchoredHashes', () => {
   });
 });
 
+describe('createKoiosClient.voteAnchoredHashes', () => {
+  const A = 'a'.repeat(64);
+  const B = 'b'.repeat(64);
+
+  it('returns the hashes any vote on chain anchors', async () => {
+    const fetchImpl = vi.fn(async (_url: RequestInfo | URL) => jsonResponse([{ meta_hash: A }, { meta_hash: A }]));
+    const client = createKoiosClient({ baseUrl: 'https://api.koios.rest/api/v1', fetchImpl });
+    expect([...(await client.voteAnchoredHashes([A, B, 'x),or(1.eq.1']))]).toEqual([A]);
+    expect(fetchImpl.mock.calls.map((c) => c[0])).toEqual([
+      `https://api.koios.rest/api/v1/vote_list?select=meta_hash&meta_hash=in.(${A},${B})&limit=1000`,
+    ]);
+  });
+
+  it('counts the whole batch as anchored when the answer may be cut off', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse(Array.from({ length: 1000 }, () => ({ meta_hash: A }))));
+    const client = createKoiosClient({ baseUrl: 'https://api.koios.rest/api/v1', fetchImpl });
+    expect([...(await client.voteAnchoredHashes([A, B]))].sort()).toEqual([A, B]);
+  });
+});
+
 describe('createKoiosClient.openProposals', () => {
   it('GETs /proposal_list with the exact open-chain query and parses rows', async () => {
     const rows = [

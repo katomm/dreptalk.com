@@ -17,11 +17,14 @@ function toAda(lovelace: string | number | null | undefined): number | null {
   return n / 1_000_000;
 }
 
-/** Full ada from lovelace: "100,000 ₳" (rounded). Null when absent/non-numeric. */
-export function formatAda(lovelace: string | number | null | undefined): string | null {
+/**
+ * Full ada from lovelace: "100,000 ₳" (rounded). Null when absent/non-numeric.
+ * Pass a symbol for another token with six decimals.
+ */
+export function formatAda(lovelace: string | number | null | undefined, symbol = SYMBOL): string | null {
   const ada = toAda(lovelace);
   if (ada === null) return null;
-  return `${Math.round(ada).toLocaleString('en-US')} ${SYMBOL}`;
+  return `${Math.round(ada).toLocaleString('en-US')} ${symbol}`;
 }
 
 /**
@@ -50,6 +53,7 @@ export function formatAdaPlain(lovelace: bigint | string | number): string {
 export function formatAdaCompact(
   lovelace: string | number | null | undefined,
   maximumFractionDigits = 1,
+  symbol = SYMBOL,
 ): string | null {
   const ada = toAda(lovelace);
   if (ada === null) return null;
@@ -57,7 +61,7 @@ export function formatAdaCompact(
     notation: 'compact',
     maximumFractionDigits,
   }).format(ada);
-  return `${short} ${SYMBOL}`;
+  return `${short} ${symbol}`;
 }
 
 /**

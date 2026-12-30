@@ -24,7 +24,10 @@ const tile = (v: bigint | null) => (v == null ? { value: 'none' } : adaFigure(v)
 const statCards: VitalCard[] = data
   ? [
       { label: 'Paid from the treasury', icon: 'coins', ...tile(data.totalPaid) },
-      { label: 'Recipient addresses', icon: 'wallet', value: String(data.addressCount) },
+      {
+        label: 'Paid addresses', icon: 'wallet', value: String(data.paidAddressCount),
+        sub: data.requestedOnlyCount > 0 ? `${data.requestedOnlyCount} more requested, not paid` : undefined,
+      },
       {
         label: 'Treasury balance', icon: 'bank', ...tile(data.treasury),
         sub: data.treasuryEpoch != null ? `epoch ${data.treasuryEpoch}` : undefined,
@@ -63,7 +66,7 @@ const statCards: VitalCard[] = data
       {data.segments.length > 0 && (
         <section>
           <h2 class="tr-h2">Where the paid ada went</h2>
-          <ConcentrationBar segments={data.segments} labels={data.labels} contractNames={data.contractNames} />
+          <ConcentrationBar segments={data.segments} labels={data.labels} contractNames={data.contractNames} flowLinks={data.flowLinks} />
         </section>
       )}
 
@@ -88,7 +91,7 @@ const statCards: VitalCard[] = data
             <h2 class="tr-h2">Recipient addresses</h2>
             <a href="/treasury/recipients.csv" class="tr-csv">CSV</a>
           </div>
-          <RecipientTable summaries={data.summaries} labels={data.labels} slugs={data.slugs} contractNames={data.contractNames} network={data.network} />
+          <RecipientTable summaries={data.summaries} labels={data.labels} contractNames={data.contractNames}/>
         </section>
       )}
     </>

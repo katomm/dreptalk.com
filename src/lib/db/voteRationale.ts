@@ -3,14 +3,20 @@
 
 import { chunked, D1_MAX_BINDS, sqlPlaceholders } from './sql.js';
 
+/**
+ * Stores a document under its hash. Hosting the same text again restarts its
+ * grace period, otherwise the next cleanup could take an old unused copy away
+ * between this request and the vote that is about to link it.
+ */
 export async function putVoteRationale(
   db: D1Database,
   rec: { hash: string; body: string; drepId: string; gaId: string; createdAt: number },
 ): Promise<void> {
   await db
     .prepare(
-      `INSERT OR IGNORE INTO vote_rationale (hash, body, drep_id, ga_id, created_at)
-       VALUES (?, ?, ?, ?, ?)`,
+      `INSERT INTO vote_rationale (hash, body, drep_id, ga_id, created_at)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(hash) DO UPDATE SET created_at = MAX(created_at, excluded.created_at)`,
     )
     .bind(rec.hash, rec.body, rec.drepId, rec.gaId, rec.createdAt)
     .run();
@@ -27,12 +33,18 @@ const HOSTED_URL_HASH_RE = /\/vote-rationale\/([0-9a-f]{64})\.json$/i;
  * before meta_hash capture, by the hosted URL. Superseded votes count too, the
  * vote history still links their rationale. One pass over each vote table finds
  * every anchored hash, the store itself is small, so nothing scans per document.
+ *
+ * The local tables are only a first filter. A vote replaced before the sync saw
+ * it (a quick second vote, or a re-vote cast here) never reaches them, while its
+ * anchor stays on chain for good. So `anchoredOnChain` has the last word on
+ * whatever is left, and what it could not check is not deleted.
+ *
  * The grace period must outlast the time from hosting to the vote reaching the
  * sync, multisig collection included.
  */
 export async function gcVoteRationale(
   db: D1Database,
-  args: { olderThanSec: number },
+  args: { olderThanSec: number; anchoredOnChain: (hashes: string[]) => Promise<Set<string>> },
 ): Promise<{ scanned: number; deleted: number }> {
   const candidates =
     (
@@ -62,11 +74,18 @@ export async function gcVoteRationale(
     }
   }
 
-  const doomed = candidates.map((c) => c.hash).filter((h) => !anchored.has(h.toLowerCase()));
-  for (const ids of chunked(doomed, D1_MAX_BINDS)) {
-    await db.prepare(`DELETE FROM vote_rationale WHERE hash IN (${sqlPlaceholders(ids)})`).bind(...ids).run();
+  const unlinked = candidates.map((c) => c.hash).filter((h) => !anchored.has(h.toLowerCase()));
+  let deleted = 0;
+  // Asked and deleted batch by batch, so a lookup failing late in a large
+  // backlog keeps the progress made before it.
+  for (const batch of chunked(unlinked, D1_MAX_BINDS)) {
+    const onChain = await args.anchoredOnChain(batch);
+    const doomed = batch.filter((h) => !onChain.has(h.toLowerCase()));
+    if (doomed.length === 0) continue;
+    await db.prepare(`DELETE FROM vote_rationale WHERE hash IN (${sqlPlaceholders(doomed)})`).bind(...doomed).run();
+    deleted += doomed.length;
   }
-  return { scanned: candidates.length, deleted: doomed.length };
+  return { scanned: candidates.length, deleted };
 }
 
 /** Returns the canonical JSON body for a hash, or null. */

@@ -13,6 +13,7 @@ import { isoDate } from '../format/date.js';
 import { getCategory } from '../../../config/categories.js';
 import { RECENT_VOTING_WINDOW_EPOCHS } from '../analytics/epochStatsContract.js';
 import type { NclStatus } from '../governance/ncl.js';
+import { offDutyLabel } from '../delegation/delegationView.js';
 import { voteDisplay } from '../governance/voteStatement.js';
 import { accentForType, BRAND_ACCENT, statusColor, tint, TALLY, MUTED } from './theme.js';
 import { sparklinePaths } from './sparkline.js';
@@ -166,7 +167,7 @@ export function drepCardModel(
 ): DrepCardModel {
   const hasName = !!d.name?.trim();
   const idShort = truncateIdMiddle(d.drepId);
-  const statusLabel = d.active ? 'Active DRep' : d.status === 'deregistered' ? 'Retired' : d.status;
+  const statusLabel = offDutyLabel(d) ?? 'Active DRep';
 
   const stats: DrepStat[] = [
     {

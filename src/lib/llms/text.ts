@@ -78,6 +78,11 @@ const HUBS: ReadonlyArray<{ path: string; label: string; note: string }> = [
     note: 'How much of the treasury Net Change Limit enacted withdrawals have consumed, and which actions set the limit.',
   },
   {
+    path: '/treasury/recipients/',
+    label: 'Treasury recipients',
+    note: 'Which addresses received ada from the treasury, how much was paid and requested, and how long the treasury lasts at a chosen spending rate.',
+  },
+  {
     path: '/match/',
     label: 'DRep matching',
     note: 'Answer real governance votes and find a DRep whose record matches, then delegate.',
@@ -153,7 +158,7 @@ export function renderLlmsText(origin: string, input: LlmsInput): string {
       origin,
       '/sitemap-cip100.xml',
       'CIP-100 sitemap',
-      'Machine-readable thread manifests in the CIP-100 governance metadata format.',
+      'Machine-readable thread manifests that lead to the CIP-100 documents of the posts.',
     ),
     item(origin, '/register-drep/', 'Register as a DRep', 'Client-side DRep registration and metadata management.'),
     item(origin, '/badges/', 'Badges', 'Achievement badges for governance participation.'),

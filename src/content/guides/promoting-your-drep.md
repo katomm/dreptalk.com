@@ -4,7 +4,7 @@ description: "Practical ways for a Cardano DRep to become more visible: a comple
 cardLabel: "Promoting your DRep"
 category: "For DReps"
 order: 4
-updated: 2026-11-30
+updated: 2026-12-30
 faqs:
   - q: "Can I pay to promote my DRep on DRepTalk?"
     a: "No. There is no paid placement on DRepTalk."
@@ -26,6 +26,17 @@ your objectives, contact links, and a picture in your on-chain metadata:
 that is what the directory and your profile page display, and a filled-out
 profile is also what people can find through a web search. How to set or change
 the metadata is covered in [Managing your DRep](/help/managing-your-drep/).
+
+## Get into the first group of the DRep list
+
+The [DRep list](/dreps/) opens with DReps who vote regularly, in an order that
+changes every day, so a smaller DRep has the same chance of the top spot as a
+large one. To be in this first group you need a name in your metadata, at least
+25,000 ada of voting power and a vote on at least 70% of the governance actions
+you could vote on. When you are signed in as a DRep, your own card above the
+list tells you whether you are in the group and, if not, what is missing. The full
+rules are in [How the DRep list is
+ordered](/help/delegate-to-a-drep/#how-the-drep-list-is-ordered).
 
 ## Vote on every action, and vote early
 

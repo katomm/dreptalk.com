@@ -607,6 +607,7 @@ describe('vote-history-sweep phase', () => {
   it('reports failed actions as failed items, so the recap readiness sees them', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     await seedAction('ga_sweep_bad');
+    await env.DB.prepare(`UPDATE governance_actions SET proposal_id = 'gov_action1bad' WHERE id = 'ga_sweep_bad'`).run();
     const koios = {
       actionVoteList: async () => {
         throw new Error('koios down');

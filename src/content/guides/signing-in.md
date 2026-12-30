@@ -4,7 +4,7 @@ description: "Who can sign in to DRepTalk and with which Cardano keys: DReps (CI
 cardLabel: "Signing in"
 category: "Start here"
 order: 4
-updated: 2026-11-30
+updated: 2026-12-30
 ---
 
 DRepTalk has no passwords and no accounts to create. You sign in with your Cardano
@@ -78,7 +78,8 @@ CIP-30 wallet works. No governance features are required. You sign with your wal
 **reward (stake) address**, and DRepTalk reads your delegation from the chain. A
 delegator sign-in is **read-only**: you can follow your DRep's votes on your start
 page and get notified, but posting and voting stay reserved for the writer roles
-above. Signing in also records when your delegation started and unlocks the private
+above. A [draft invite](/help/get-feedback-on-a-proposal/) is the exception, it lets you
+open one proposal draft and write in it. Signing in also records when your delegation started and unlocks the private
 [My DRep](/my-drep/) page, which shows what your DRep has done since then. See
 [Tracking your delegation](/help/for-delegators/) for what you get and
 [Following your own DRep](/help/my-drep/) for that page.

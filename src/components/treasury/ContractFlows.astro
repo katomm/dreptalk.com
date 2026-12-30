@@ -1,0 +1,253 @@
+---
+// "Where the money went next" on a treasury contract's page. Renders the
+// finished view model, or one neutral line when nothing is known.
+import type { FlowPartKey, FlowProjectRow, FlowsView } from '@/lib/treasury/contractFlowsView.js';
+import { OTHER_COLOR, segmentColor } from '@/lib/treasury/segmentColors.js';
+
+interface Props {
+  view: FlowsView | null;
+}
+const { view } = Astro.props;
+const FIRST_PROJECTS = 10;
+const COLOR_ORDER: FlowPartKey[] = ['withdrawn', 'open', 'direct', 'returned'];
+// What is left in the contract is the muted rest of the bar.
+const color = (key: FlowPartKey) => (key === 'held' ? OTHER_COLOR : segmentColor(key, COLOR_ORDER.indexOf(key)));
+const first = view?.projects.slice(0, FIRST_PROJECTS) ?? [];
+const rest: FlowProjectRow[] = view?.projects.slice(FIRST_PROJECTS) ?? [];
+const groups = rest.length > 0 ? [first, rest] : [first];
+---
+
+<section id="flows" class="cf">
+  <h2 class="cf__h2">Where the money went next</h2>
+  {!view ? (
+    <p class="cf__note">There is no data here on what happened to the money after it reached this script address.</p>
+  ) : (
+    <>
+      <p class="cf__note">Checked {view.checked}.</p>
+      {view.stale && <p class="cf__stale">{view.stale}</p>}
+
+      {view.blocks.map((b) => (
+        <div class="cf__block">
+          {b.asset === 'ada' && (
+            <div class="cf__bar" role="img" aria-label={b.parts.map((p) => `${p.label} ${p.amount.title}`).join(', ')}>
+              {b.parts.map((p) => <span style={`flex:${p.pct} 1 0;background:${color(p.key)}`} title={`${p.label} ${p.amount.title}`}></span>)}
+            </div>
+          )}
+          <dl class="cf__parts">
+            <div class="cf__total"><dt>Received by the contract</dt><dd title={b.received.title}>{b.received.text}</dd></div>
+            {b.parts.map((p) => (
+              <div class="cf__part">
+                <dt><span class="cf__swatch" style={`background:${color(p.key)}`}></span>{p.label}</dt>
+                <dd title={p.amount.title}>{p.amount.text}</dd>
+              </div>
+            ))}
+          </dl>
+          {b.notes.map((n) => <p class="cf__note">{n}</p>)}
+        </div>
+      ))}
+      {view.otherAssets && <p class="cf__note">The contract also holds or paid other tokens, which are not shown.</p>}
+
+      {(view.projects.length > 0 || view.hiddenProjects) && (
+        <>
+          <h3 class="cf__h3">Projects ({view.projects.length})</h3>
+          {groups.map((group, i) => {
+            const list = (
+              <ul class="cf__list">
+                {group.map((p) => (
+                  <li>
+                    <details class="cf__project">
+                      <summary>
+                        <span class="cf__label">{p.label}</span>
+                        <span class="cf__figures"><span>{p.withdrawn}</span><span class="cf__muted">{p.progress}</span></span>
+                      </summary>
+                      <ul class="cf__milestones">
+                        {p.milestones.map((m) => (
+                          <li>
+                            <span class="cf__label">{m.label}</span>
+                            <span>{m.amounts}</span>
+                            <span class="cf__muted">{m.state}</span>
+                            {m.href && <a href={m.href} aria-label={`Transaction of ${m.label}`}>Transaction</a>}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  </li>
+                ))}
+              </ul>
+            );
+            return i === 0 ? list : (
+              <details class="cf__more">
+                <summary>Show all {view.projects.length} projects</summary>
+                {list}
+              </details>
+            );
+          })}
+          {view.hiddenProjects && <p class="cf__note">{view.hiddenProjects}</p>}
+          <p class="cf__note">Withdrawn means a project took the payment out of its contract. It does not say whether the work was accepted or the money was spent.</p>
+        </>
+      )}
+
+      {(view.payments.length > 0 || view.hiddenPayments) && (
+        <>
+          <h3 class="cf__h3">Direct payments ({view.payments.length})</h3>
+          <ul class="cf__list">
+            {view.payments.map((p) => (
+              <li class="cf__row">
+                <span class="cf__label">{p.label}{p.to && <span class="cf__to">to <a href={p.to.href}>{p.to.name}</a></span>}</span>
+                <span>{p.amounts}</span>
+                <span class="cf__muted">{p.date}</span>
+                <a href={p.href} aria-label={`Transaction of ${p.label}`}>Transaction</a>
+              </li>
+            ))}
+          </ul>
+          {view.hiddenPayments && <p class="cf__note">{view.hiddenPayments}</p>}
+          <p class="cf__note">DRepTalk does not follow direct payments any further.</p>
+        </>
+      )}
+
+      {view.returns.length > 0 && (
+        <>
+          <h3 class="cf__h3">Returned to the treasury ({view.returns.length})</h3>
+          <ul class="cf__list">
+            {view.returns.map((r) => (
+              <li class="cf__row">
+                <span class="cf__label">{r.amount}</span>
+                <span class="cf__muted">{r.date}</span>
+                <a href={r.href} aria-label={`Transaction of the return on ${r.date}`}>Transaction</a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      <p class="cf__note">Project data from SundaeSwap's treasury API. DRepTalk checks the balance and the returns against the chain, not each project.</p>
+    </>
+  )}
+</section>
+
+<style>
+  .cf {
+    margin-top: 2rem;
+    font-size: 0.875rem;
+  }
+  .cf__h2 {
+    font-size: 1.125rem;
+    margin: 0 0 0.5rem;
+  }
+  .cf__h3 {
+    font-size: 1rem;
+    margin: 1.5rem 0 0.5rem;
+  }
+  .cf__note,
+  .cf__muted {
+    color: var(--muted);
+  }
+  .cf__note,
+  .cf__stale {
+    font-size: 0.8125rem;
+    margin: 0.5rem 0 0;
+  }
+  .cf__stale {
+    font-weight: 600;
+  }
+  .cf__block {
+    margin-top: 1rem;
+  }
+  .cf__bar {
+    display: flex;
+    gap: 2px;
+    height: 28px;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+  }
+  .cf__bar span {
+    min-width: 3px;
+  }
+  .cf__parts {
+    margin: 0.75rem 0 0;
+    max-width: 30rem;
+  }
+  .cf__parts > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.35rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .cf__total {
+    font-weight: 600;
+  }
+  .cf__parts dt {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .cf__parts dd {
+    margin: 0;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .cf__swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    flex: none;
+  }
+  .cf__list,
+  .cf__milestones {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .cf__list > li {
+    border-top: 1px solid var(--border);
+  }
+  .cf summary {
+    cursor: pointer;
+  }
+  .cf__project > summary,
+  .cf__row,
+  .cf__milestones > li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.15rem 1rem;
+    padding: 0.5rem 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .cf__project > summary::before {
+    content: '+';
+    width: 0.75rem;
+    margin-right: -0.5rem;
+    color: var(--muted);
+  }
+  .cf__project[open] > summary::before {
+    content: '-';
+  }
+  .cf__label {
+    flex: 1 1 14rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .cf__figures {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem 1rem;
+  }
+  .cf__to {
+    display: block;
+    color: var(--muted);
+  }
+  .cf__milestones {
+    padding: 0 0 0.5rem 1.25rem;
+    font-size: 0.8125rem;
+  }
+  .cf__milestones > li {
+    padding: 0.25rem 0;
+  }
+  .cf__more > summary {
+    padding: 0.6rem 0;
+    border-top: 1px solid var(--border);
+    color: var(--accent);
+  }
+</style>

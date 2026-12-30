@@ -4,7 +4,7 @@ description: "How a Constitutional Committee member casts a vote with a CIP-136 
 cardLabel: "Voting as a committee member"
 category: "Understanding governance"
 order: 9
-updated: 2026-12-15
+updated: 2026-12-30
 faqs:
   - q: "Does DRepTalk ever see my hot key?"
     a: "No. You sign the transaction's body hash on your own machine and paste only the signature and the public key."
@@ -20,13 +20,13 @@ A committee vote is signed with the seat's **hot key**. Browser wallets do not h
 
 ## Which seats can vote here
 
-The [voting page](/cc/vote/) lists every seat of the current committee. A seat whose hot credential is a single key can vote from DRepTalk. A seat whose hot credential is a script (several keys, or a smart contract such as a credential manager) is listed with a note. DRepTalk does not build those votes yet, use the seat's own tooling.
+The [voting page](/cc/vote/) lists the seats of the current committee that have an authorized hot credential. A seat whose hot credential is a single key can vote from DRepTalk. A seat whose hot credential is a script (several keys, or a smart contract such as a credential manager) is listed with a note. DRepTalk does not build those votes yet, use the seat's own tooling.
 
 ## Step by step
 
 1. Open the [voting page](/cc/vote/), or follow "Committee member? Vote on this action" in the committee tab of an action.
 2. Pick your seat, the action and your vote: Constitutional, Unconstitutional or Abstain.
-3. Write your rationale. DRepTalk publishes it in the committee format (CIP-136): a summary of at most 300 characters, the rationale statement, and optionally a precedent discussion, a counterargument discussion, a conclusion and the relevant articles. Link articles and guardrails straight from the [constitution](/constitution/). The text is fixed by its hash on chain and can not be edited afterwards.
+3. Write your rationale. It is optional but recommended, and switched on by default. DRepTalk publishes it in the committee format (CIP-136): a summary of at most 300 characters, the rationale statement, and optionally a precedent discussion, a counterargument discussion, a conclusion and the relevant articles. Link articles and guardrails straight from the [constitution](/constitution/). The text is fixed by its hash on chain and can not be edited afterwards.
 4. Connect a wallet and build the vote. The wallet only pays the network fee, about 0.2 ada.
 5. Sign the body hash the page shows with your hot key, either with cardano-signer:
 

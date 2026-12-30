@@ -78,6 +78,7 @@ describe('gcVoteRationale', () => {
   const RECENT = 1_000_000;
   const CUTOFF = 500_000;
   const h = (c: string) => c.repeat(64);
+  const nothingOnChain = async () => new Set<string>();
 
   async function seedDoc(hash: string, createdAt: number) {
     await putVoteRationale(env.DB, { hash, body: `{"doc":"${hash}"}`, drepId: 'drep1gc', gaId: `${'a'.repeat(64)}#0`, createdAt });
@@ -110,14 +111,56 @@ describe('gcVoteRationale', () => {
     await seedVote('drep_votes', '2', `https://dreptalk.com/vote-rationale/${h('2')}.json`, null);
     await seedVote('drep_vote_history', '3', `https://preprod.dreptalk.com/vote-rationale/${h('3')}.json`, h('3'));
 
-    const res = await gcVoteRationale(env.DB, { olderThanSec: CUTOFF });
+    const res = await gcVoteRationale(env.DB, { olderThanSec: CUTOFF, anchoredOnChain: nothingOnChain });
     expect(res).toEqual({ scanned: 4, deleted: 1 });
     expect(await stored()).toEqual([h('1'), h('2'), h('3'), h('5')]);
   });
 
   it('is a no-op when nothing is past the grace period', async () => {
     await seedDoc(h('6'), RECENT);
-    expect(await gcVoteRationale(env.DB, { olderThanSec: CUTOFF })).toEqual({ scanned: 0, deleted: 0 });
+    expect(await gcVoteRationale(env.DB, { olderThanSec: CUTOFF, anchoredOnChain: nothingOnChain })).toEqual({ scanned: 0, deleted: 0 });
     expect(await stored()).toEqual([h('6')]);
+  });
+
+  it('keeps a document only the chain still links, such as the first of two votes', async () => {
+    await seedDoc(h('7'), OLD);
+    await seedDoc(h('8'), OLD);
+    const asked: string[][] = [];
+    const anchoredOnChain = async (hashes: string[]) => {
+      asked.push(hashes);
+      return new Set([h('7')]);
+    };
+    const res = await gcVoteRationale(env.DB, { olderThanSec: CUTOFF, anchoredOnChain });
+    expect(asked).toEqual([[h('7'), h('8')]]);
+    expect(res.deleted).toBe(1);
+    expect(await stored()).toEqual([h('7')]);
+  });
+
+  it('deletes nothing when the chain lookup fails', async () => {
+    await seedDoc(h('9'), OLD);
+    const anchoredOnChain = async () => {
+      throw new Error('koios down');
+    };
+    await expect(gcVoteRationale(env.DB, { olderThanSec: CUTOFF, anchoredOnChain })).rejects.toThrow('koios down');
+    expect(await stored()).toEqual([h('9')]);
+  });
+
+  it('keeps what an earlier batch deleted when a later lookup fails', async () => {
+    const hashes = Array.from({ length: 101 }, (_, i) => i.toString(16).padStart(64, '0'));
+    for (const hash of hashes) await seedDoc(hash, OLD);
+    let calls = 0;
+    const anchoredOnChain = async () => {
+      if (++calls > 1) throw new Error('koios down');
+      return new Set<string>();
+    };
+    await expect(gcVoteRationale(env.DB, { olderThanSec: CUTOFF, anchoredOnChain })).rejects.toThrow('koios down');
+    expect(await stored()).toHaveLength(1);
+  });
+
+  it('restarts the grace period when the same document is hosted again', async () => {
+    await seedDoc(h('a'), OLD);
+    await seedDoc(h('a'), RECENT);
+    await gcVoteRationale(env.DB, { olderThanSec: CUTOFF, anchoredOnChain: nothingOnChain });
+    expect(await stored()).toEqual([h('a')]);
   });
 });

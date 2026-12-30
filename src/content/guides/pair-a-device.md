@@ -4,7 +4,7 @@ description: "How to sign in to DRepTalk on a phone or tablet by approving a pai
 cardLabel: "Pair a device"
 category: "Start here"
 order: 5
-updated: 2026-12-08
+updated: 2026-12-30
 ---
 
 Signing in to DRepTalk normally means connecting a Cardano wallet or signing a
@@ -58,7 +58,7 @@ account, so you will always know if one was added.
 
 **Devices** lists every browser and phone signed in to your account, with
 the one you are reading on marked. Use **Sign out this device** on the row
-you no longer want, or **Sign out everywhere, including this device** to end
+you no longer want (the row of the device you are on reads **Sign out**), or **Sign out everywhere, including this device** to end
 every session at once. You can also just sign out on the device itself.
 Revocation can take a short moment to reach every device, because the change
 has to propagate to all of them rather than applying instantly everywhere.
