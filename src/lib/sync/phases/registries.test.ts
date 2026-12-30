@@ -26,7 +26,7 @@ const core: CoreSyncContext = {
 
 function govCtx(
   heavy: boolean,
-  opts: { tessera?: boolean; pinGc?: boolean; site?: boolean; network?: CardanoNetwork; meter?: QueryMeter } = {},
+  opts: { tessera?: boolean; pinGc?: boolean; site?: boolean; flows?: boolean; network?: CardanoNetwork; meter?: QueryMeter } = {},
 ): GovernanceSyncContext {
   return {
     ...core,
@@ -40,6 +40,7 @@ function govCtx(
       : null,
     site: opts.site ? { fetch: async () => new Response() } : null,
     contractNamesKoios: {} as GovernanceSyncContext['contractNamesKoios'],
+    flowSource: opts.flows ? { load: async () => null } : null,
   };
 }
 
@@ -92,7 +93,7 @@ function expectBefore(names: string[], first: string, later: string) {
 }
 
 describe('governancePhases', () => {
-  const allGates = govCtx(true, { tessera: true, pinGc: true, site: true, network: 'preprod' });
+  const allGates = govCtx(true, { tessera: true, pinGc: true, site: true, flows: true, network: 'preprod' });
 
   it('reaches every registered phase when all gates are open', () => {
     expect(activePhaseNames(governancePhases, allGates)).toEqual(governancePhases.map((d) => d.name));
@@ -167,6 +168,12 @@ describe('governancePhases', () => {
       expect(names).toContain('treasury-contract-names');
       expectBefore(names, 'treasury-contract-names', 'drep-groups');
     }
+  });
+
+  it('runs treasury-flows only on a heavy tick with a source, directly before drep-groups', () => {
+    expect(activePhaseNames(governancePhases, govCtx(true, { network: 'mainnet' }))).not.toContain('treasury-flows');
+    expect(activePhaseNames(governancePhases, govCtx(false, { network: 'mainnet', flows: true }))).not.toContain('treasury-flows');
+    expect(activePhaseNames(governancePhases, govCtx(true, { network: 'mainnet', flows: true })).at(-2)).toBe('treasury-flows');
   });
 
   it('runs drep-groups last on every tick where groups run', () => {

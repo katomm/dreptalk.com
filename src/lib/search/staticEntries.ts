@@ -18,6 +18,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
   '/analytics/': 'analytics stats governance health concentration abstain',
   '/governance-review/': 'review editions epochs articles analysis',
   '/treasury/': 'treasury ncl net change limit budget withdrawals ceiling',
+  '/treasury/recipients/': 'treasury recipients addresses payouts paid spending runway where did the money go',
   '/help/': 'documentation guide faq guides',
   '/glossary/': 'definitions terms vocabulary governance glossary',
   '/protocol-parameters/': 'protocol parameters fees deposits limits guardrails history',

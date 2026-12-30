@@ -6,7 +6,8 @@ import NotFound from '@/components/NotFound.astro';
 import CopyButton from '@/components/CopyButton.astro';
 import RecipientHistoryList from '@/components/ga/RecipientHistoryList.astro';
 import ActionStrip from '@/components/treasury/ActionStrip.astro';
-import LabelBadge from '@/components/treasury/LabelBadge.astro';
+import ContractFlows from '@/components/treasury/ContractFlows.astro';
+import LabelSource from '@/components/treasury/LabelSource.astro';
 import YearTable from '@/components/treasury/YearTable.astro';
 import DrepStatCard from '@/components/DrepStatCard.astro';
 import { adaFigure, type VitalCard } from '@/lib/statCard.js';
@@ -18,7 +19,7 @@ import { recipientCardModel } from '@/lib/og/recipientsCard.js';
 import { ogCardVersion } from '@/lib/og/version.js';
 import { addressHistorySentence, historyFromSummary } from '@/lib/treasury/recipientHistory.js';
 import { txExplorerUrl } from '@/lib/config/network.js';
-import { displayName, loadRecipientPage } from '@/lib/treasury/recipientsPage.js';
+import { displayName, loadContractFlows, loadRecipientPage } from '@/lib/treasury/recipientsPage.js';
 
 Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600');
 
@@ -30,6 +31,9 @@ if (!page) {
   Astro.response.headers.set('Cache-Control', 'no-store');
 }
 const s = page?.summary;
+const flows = db && page ? await loadContractFlows(db, netCfg, page, Date.now()) : null;
+// Every script address with a payout gets the section, with a neutral line when nothing is known.
+const showFlows = flows != null || (s?.key?.credType === 'scriptHash' && s.paid > 0n);
 const label = page?.label ?? null;
 const address = s?.address ?? '';
 const name = s ? displayName(s, label, page?.contract) : null;
@@ -45,7 +49,10 @@ const day = (sec: number | null) => (sec == null ? 'none' : formatEpochDate(sec)
 const statCards: VitalCard[] = s
   ? [
       { label: 'Paid', icon: 'coins', ...adaFigure(s.paid) },
-      { label: 'Requested, not paid', icon: 'clock', ...adaFigure(s.notPaid) },
+      {
+        label: 'Requested, not paid', icon: 'clock', ...adaFigure(s.notPaid),
+        sub: s.open > 0n ? `${formatAda(String(s.open))} still open` : undefined,
+      },
       { label: 'Withdrawals', icon: 'list', value: String(s.withdrawals) },
       {
         label: 'First and last payout', icon: 'calendar', value: day(s.firstPaidAt),
@@ -79,18 +86,22 @@ const ogImage = s ? `/og/treasury/recipients/${address}.png?v=${ogCardVersion([J
     <span class="mono">{address}</span>
     <CopyButton value={address} label="Copy address" />
     {s.key?.credType === 'scriptHash' && <span class="ra-note">Script address</span>}
-    <LabelBadge label={label} sourceSlug={sourceSlug} contractHref={name?.source === 'contract' ? publishHref : null} />
   </div>
   {name?.source === 'proposal' && name.contractName && (
     <p class="ra-onchain">
       On chain: {publishHref ? <a href={publishHref}>{name.contractName}</a> : name.contractName}
     </p>
   )}
-  <p class="ra-help"><a href="/help/treasury-recipients/#how-addresses-get-their-names">How addresses get their names</a></p>
+  <p class="ra-help">
+    <LabelSource label={label} sourceSlug={sourceSlug} contractHref={name?.source === 'contract' ? publishHref : null} />
+    <a href="/help/treasury-recipients/#how-addresses-get-their-names">How addresses get their names</a>
+  </p>
 
   <div class="drep-stats ra-stats">
     {statCards.map((c) => <DrepStatCard card={c} />)}
   </div>
+
+  {showFlows && <ContractFlows view={flows} />}
 
   <section>
     <h2 class="ra-h2">Per year</h2>
@@ -138,6 +149,11 @@ const ogImage = s ? `/og/treasury/recipients/${address}.png?v=${ogCardVersion([J
     margin: 0.4rem 0 0;
     font-size: 0.8125rem;
     color: var(--muted);
+  }
+  .ra-help {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem 1rem;
   }
   .ra-note {
     font-size: 0.75rem;

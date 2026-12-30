@@ -39,6 +39,7 @@ import { DREP_LINK_HOST, DREP_LINK_ORIGIN } from '@/lib/drepLink/handle.js';
 import { formatEpochDate } from '@/lib/governance/view.js';
 import { drepCredentialHexFromId } from '@/lib/cardano/identity.js';
 import { ogCardVersion } from '@/lib/og/version.js';
+import { offDutyLabel } from '@/lib/delegation/delegationView';
 import { currentNetwork } from '@/lib/api/response';
 import { drepGroupsAvailable } from '@/lib/groups/gate.js';
 import { groupIdentSeedOf } from '@/lib/groups/ids.js';
@@ -331,7 +332,7 @@ const profileSummary = drep
       influence,
       participation?.voted,
       participation?.eligible,
-      drep.active,
+      offDutyLabel(drep) ?? drep.active,
       drep.registeredEpoch,
       drep.imageContentHash,
       drepLinkHandle,

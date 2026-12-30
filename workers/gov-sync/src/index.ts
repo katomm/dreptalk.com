@@ -37,6 +37,7 @@ import { votePhases } from '../../../src/lib/sync/phases/votes.js';
 import { drepPhases, initialDrepSyncState } from '../../../src/lib/sync/phases/dreps.js';
 import { imagesDownscaler } from '../../../src/lib/dreps/avatarStore.js';
 import { createTesseraClient } from 'cardano-tessera-client';
+import { createFlowSource } from '../../../src/lib/treasury/contractFlowsSync.js';
 import { countingDb } from '../../../src/lib/sync/queryBudget.js';
 import { sendWebPush, type VapidConfig } from '../../../src/lib/push/webPush.js';
 import { sendTelegramMessage } from '../../../src/lib/push/telegram.js';
@@ -46,6 +47,8 @@ import { sendTelegramMessage } from '../../../src/lib/push/telegram.js';
 // since every phase needs the database.
 interface Env extends Cloudflare.Env {
   DB: D1Database;
+  /** SundaeSwap's treasury API. Empty or unset switches the treasury-flows phase off. */
+  SUNDAE_TREASURY_URL?: string;
 }
 
 /** R2 bucket for mirrored avatars/logos; a missing binding skips those phases (warned once per run). */
@@ -199,6 +202,7 @@ export default {
                 timeoutMs: 10_000,
                 retries: 0,
               }),
+              flowSource: env.SUNDAE_TREASURY_URL ? createFlowSource(env.SUNDAE_TREASURY_URL) : null,
               state: initialGovernanceSyncState(),
             };
             return runPhases(governancePhases, ctx, phase);

@@ -1,6 +1,7 @@
 # Default rules. Search engines and live answer engines (ClaudeBot,
-# PerplexityBot, Perplexity-User, OAI-SearchBot) are not named in the block
-# group below, so they fall through here and may crawl and cite public pages.
+# Perplexity-User, OAI-SearchBot) are not named in any group below, so they fall
+# through here and may crawl and cite public pages. PerplexityBot may too, it is
+# only asked to skip the share-preview cards.
 # Filtered and comparison views of a topic (a voter, a role, a second action)
 # show the same page as the topic itself, whose canonical URL carries no query,
 # so crawlers are pointed at that page instead of every combination.
@@ -30,6 +31,9 @@ User-agent: MJ12bot
 User-agent: DotBot
 User-agent: DataForSeoBot
 User-agent: Amzn-SearchBot
+User-agent: Applebot
+User-agent: PerplexityBot
+User-agent: meta-webindexer
 Disallow: /og/
 Disallow: /admin
 Disallow: /api

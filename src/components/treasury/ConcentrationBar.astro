@@ -4,20 +4,24 @@
 import type { StoredContractName } from '@/lib/db/treasuryContractNames.js';
 import type { AddressLabel } from '@/lib/treasury/labels.js';
 import type { BarSegment } from '@/lib/treasury/recipients.js';
-import { addressName, pctText } from '@/lib/treasury/recipientsPage.js';
+import { addressName, pctText, type FlowLink } from '@/lib/treasury/recipientsPage.js';
 import { segmentColor } from '@/lib/treasury/segmentColors.js';
 
 interface Props {
   segments: BarSegment[];
   labels: Map<string, AddressLabel | null>;
   contractNames: Map<string, StoredContractName>;
+  /** Recipients whose page shows where the money went next, also those folded in the bar. */
+  flowLinks: FlowLink[];
+  /** Target of the folded segment, the recipient table. */
+  tableHref?: string;
 }
-const { segments, labels, contractNames } = Astro.props;
+const { segments, labels, contractNames, flowLinks, tableHref = '#recipients' } = Astro.props;
 const items = segments.map((s, i) => ({
   ...s,
   color: segmentColor(s.id, i),
   name: s.summary ? addressName(s.summary, labels.get(s.id) ?? null, contractNames.get(s.summary.address ?? '')) : `${s.folded} other addresses`,
-  href: s.summary?.address ? `/treasury/recipients/${s.summary.address}/` : '#recipients',
+  href: s.summary?.address ? `/treasury/recipients/${s.summary.address}/` : tableHref,
 }));
 ---
 
@@ -35,6 +39,12 @@ const items = segments.map((s, i) => ({
     ))}
   </ul>
   <p class="cbar__note">A contract address passes the money on to vendors. Paid here means paid to the address, not received by the vendor.</p>
+  {flowLinks.length > 0 && (
+    <p class="cbar__note">
+      See what {flowLinks.length === 1 ? 'this contract' : 'these contracts'} did with the money:{' '}
+      {flowLinks.map((l, i) => <>{i === 0 ? '' : i === flowLinks.length - 1 ? ' and ' : ', '}<a href={l.href}>{l.name}</a></>)}.
+    </p>
+  )}
 </div>
 
 <style>

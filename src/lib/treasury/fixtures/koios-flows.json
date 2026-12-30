@@ -1,0 +1,51 @@
+{
+  "account_info": [
+    {
+      "stake_address": "stake17xzc8pt7fgf0lc0x7eq6z7z6puhsxmzktna7dluahrj6g6ghh5qjr",
+      "utxo": "7407757017160",
+      "rewards_available": "0"
+    },
+    {
+      "stake_address": "stake17x2x5cv4nlwptph8kxvnyw93pp2sp54dk54dpfp2ax7fkggaj3ty4",
+      "utxo": "154000000000",
+      "rewards_available": "0"
+    },
+    {
+      "stake_address": "stake1784sdxt6jjennmstphgdu7l7c2scf5d02a6cve2dgn5s2kq5u3j9v",
+      "utxo": "1773897107490",
+      "rewards_available": "0"
+    }
+  ],
+  "account_assets": [
+    {
+      "stake_address": "stake1784sdxt6jjennmstphgdu7l7c2scf5d02a6cve2dgn5s2kq5u3j9v",
+      "policy_id": "1f3aec8bfe7ea4fe14c5f121e2a92e301afe414147860d557cac7e34",
+      "asset_name": "5553444378",
+      "quantity": "14200"
+    },
+    {
+      "stake_address": "stake1784sdxt6jjennmstphgdu7l7c2scf5d02a6cve2dgn5s2kq5u3j9v",
+      "policy_id": "c48cbb3d5e57ed56e276bc45f99ab39abe94e6cd7ac39fb402da47ad",
+      "asset_name": "0014df105553444d",
+      "quantity": "5000400"
+    }
+  ],
+  "tx_info": [
+    {
+      "tx_hash": "3a1433f2c412c9d3b081ec8da27c29fd8d3c324726249610af4e84879a5ac1c9",
+      "treasury_donation": "55172000000"
+    },
+    {
+      "tx_hash": "81924bac490da4220a9a9e1354699b063abcb15812ef042b078783014fdb25e2",
+      "treasury_donation": "60000000000"
+    },
+    {
+      "tx_hash": "ce63f0c11391080ea89d50f84bd27f13ce56a591ea0cbb6b89ed097e3a4419d4",
+      "treasury_donation": "21000000000000"
+    },
+    {
+      "tx_hash": "c1a4d36ec88489fb834bb7d24e34bef518c0ea8901f82a06915f7427edc07555",
+      "treasury_donation": "2063600000000"
+    }
+  ]
+}
