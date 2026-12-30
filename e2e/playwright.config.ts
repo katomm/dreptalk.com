@@ -42,7 +42,7 @@ const koiosFixture = {
 export default defineConfig({
   testDir: tier === 'mock' ? 'tests' : 'tests/chain',
   testIgnore: tier === 'mock' ? 'chain/**' : undefined,
-  testMatch: tier === 'read' ? READ_SPECS.map((file) => `**/${file}`) : undefined,
+  testMatch: tier === 'read' ? READ_SPECS : undefined,
   timeout: 90_000,
   workers: 1,
   outputDir: '../test-results',
