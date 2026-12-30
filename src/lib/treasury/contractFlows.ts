@@ -5,6 +5,7 @@
 // Checked: the balance of every known asset and every return to the treasury.
 // Not checked one by one: project status, project amounts and labels.
 import { z } from 'zod';
+import { HEX_56_SOURCE, HEX_HASH_256_RE } from '../crypto/hex.js';
 import { cleanLabel } from './contractNames.js';
 
 export const FLOW_ASSETS = [
@@ -15,7 +16,9 @@ export const FLOW_ASSETS = [
 export type AssetKey = (typeof FLOW_ASSETS)[number]['key'];
 
 const KEY_BY_ASSET = new Map<string, AssetKey>(FLOW_ASSETS.map((a) => [a.assetId, a.key]));
-const MILESTONE_STATUSES = new Set(['Withdrawn', 'Cancelled', 'Paused', 'Active', 'Matured']);
+const milestoneStatus = z.enum(['Withdrawn', 'Cancelled', 'Paused', 'Active', 'Matured']);
+/** Raise it when the stored shape changes, older snapshots are then ignored until the next check. */
+export const SNAPSHOT_VERSION = 1;
 const OUTFLOW_KINDS = new Set(['Disburse', 'Sweep']);
 /** The balance may differ by 1,000 units or 0.05 % of what was received, whichever is larger. */
 const MIN_TOLERANCE = 1_000_000_000n;
@@ -32,8 +35,8 @@ export const FLOWS_QUERY = `query TreasuryFlows {
 }`;
 
 const digits = z.string().regex(/^\d+$/);
-const txHash = z.string().regex(/^[0-9a-f]{64}$/);
-const scriptHash = z.string().regex(/^[0-9a-f]{56}$/);
+const txHash = z.string().regex(HEX_HASH_256_RE);
+const scriptHash = z.string().regex(new RegExp(`^${HEX_56_SOURCE}$`));
 const text = z.string().nullish();
 const value = z.array(z.object({ assetId: z.string(), quantity: digits }));
 const time = z.object({ unixMilli: digits }).nullish().transform((t) => (t ? Math.floor(Number(t.unixMilli) / 1000) : null));
@@ -83,7 +86,7 @@ const label = z.string().nullable();
 /** Base units per known asset. All of them have six decimals. */
 const amounts = z.object({ ada: digits.optional(), usdcx: digits.optional(), usdm: digits.optional() });
 const snapshotSchema = z.object({
-  version: z.literal(1),
+  version: z.literal(SNAPSHOT_VERSION),
   received: amounts,
   held: amounts,
   uncollected: digits,
@@ -92,7 +95,7 @@ const snapshotSchema = z.object({
     z.object({
       id: z.string(),
       label,
-      milestones: z.array(z.object({ label, status: z.string(), amounts, otherAssets: z.boolean(), tx: txHash.nullable(), at: z.number().nullable() })),
+      milestones: z.array(z.object({ label, status: milestoneStatus, amounts, otherAssets: z.boolean(), tx: txHash.nullable(), at: z.number().nullable() })),
     }),
   ),
   payments: z.array(z.object({ label, amounts, otherAssets: z.boolean(), tx: txHash, at: z.number(), toInstance: scriptHash.nullable() })),
@@ -160,11 +163,12 @@ export function evaluateInstance(i: SourceInstance, chain: ChainFacts): FlowChec
   for (const p of i.projects) {
     const milestones: FlowMilestone[] = [];
     for (const m of p.milestones) {
-      if (!MILESTONE_STATUSES.has(m.status)) return fail(`milestone status ${m.status} in ${p.identifier}`);
+      const status = milestoneStatus.safeParse(m.status).data;
+      if (!status) return fail(`milestone status ${m.status} in ${p.identifier}`);
       if (m.status === 'Withdrawn' && (m.withdrawnTransaction == null || m.withdrawnAt == null)) {
         return fail(`withdrawn milestone without transaction or time in ${p.identifier}`);
       }
-      milestones.push({ label: clean(m.label), status: m.status, ...split(m.value), tx: m.withdrawnTransaction, at: m.withdrawnAt });
+      milestones.push({ label: clean(m.label), status, ...split(m.value), tx: m.withdrawnTransaction, at: m.withdrawnAt });
     }
     projects.push({ id: p.identifier, label: clean(p.label), milestones });
   }
@@ -210,5 +214,5 @@ export function evaluateInstance(i: SourceInstance, chain: ChainFacts): FlowChec
   }
 
   const otherAssets = received.otherAssets || payments.some((p) => p.otherAssets) || projects.some((p) => p.milestones.some((m) => m.otherAssets));
-  return { ok: true, snapshot: { version: 1, received: received.amounts, held, uncollected: chain.rewards, otherAssets, projects, payments, returns } };
+  return { ok: true, snapshot: { version: SNAPSHOT_VERSION, received: received.amounts, held, uncollected: chain.rewards, otherAssets, projects, payments, returns } };
 }

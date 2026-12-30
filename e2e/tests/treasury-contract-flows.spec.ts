@@ -2,10 +2,11 @@ import { expect, test } from './fixtures.js';
 
 // Seeded in e2e/seed.sql: one contract with a checked snapshot (12 projects, a
 // payment to the second contract, one return), one contract with only a name,
-// and a key address paid by the same action.
+// one contract with a single small payment and a key address paid by the same action.
 
 const FIRST = '/treasury/recipients/stake_test17rqurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qursg4qllme/';
 const SECOND = '/treasury/recipients/stake_test17rpv9skzctpv9skzctpv9skzctpv9skzctpv9skzctpv9ssxwrtu4/';
+const THIRD = '/treasury/recipients/stake_test17rzvf3xycnzvf3xycnzvf3xycnzvf3xycnzvf3xycnzvf3qfs7v9r/';
 const KEY = '/treasury/recipients/stake_test1urpu8s7rc0pu8s7rc0pu8s7rc0pu8s7rc0pu8s7rc0pu8sclnapd4/';
 const HEADING = 'Where the money went next';
 
@@ -44,10 +45,15 @@ test.describe('without JavaScript', () => {
     await expect(page.locator('#flows')).toHaveCount(0);
   });
 
-  test('both treasury pages link the contract with data', async ({ page }) => {
+  test('small payments that are not listed are still explained', async ({ page }) => {
+    await page.goto(THIRD);
+    await expect(page.locator('#flows')).toContainText('1 entry under 100 ₳ is not listed.');
+  });
+
+  test('both treasury pages link the contracts with data', async ({ page }) => {
     for (const path of ['/treasury/', '/treasury/recipients/']) {
       await page.goto(path);
-      const note = page.getByText('See what this contract did with the money:');
+      const note = page.getByText('See what these contracts did with the money:');
       await expect(note.getByRole('link', { name: 'E2E First Contract' })).toHaveAttribute('href', FIRST);
     }
   });

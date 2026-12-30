@@ -467,7 +467,7 @@ export const governancePhases: readonly SyncPhaseDef<GovernanceSyncContext>[] = 
   },
   {
     // What the treasury contracts did with their money, at most hourly: one
-    // request to the treasury API and three to Koios. Before drep-groups,
+    // request to the treasury API and at least three to Koios. Before drep-groups,
     // which must stay last.
     name: 'treasury-flows',
     when: (ctx) => ctx.heavy && ctx.flowSource != null,

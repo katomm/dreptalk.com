@@ -1,7 +1,7 @@
 /// <reference types="@cloudflare/workers-types" />
 // D1 access for treasury_contract_flows. A snapshot is replaced only by a
 // newer one that passed its checks, a failed run never removes it.
-import { parseSnapshot, type FlowSnapshot } from '../treasury/contractFlows.js';
+import { parseSnapshot, SNAPSHOT_VERSION, type FlowSnapshot } from '../treasury/contractFlows.js';
 
 const MAX_ERROR = 300;
 
@@ -47,8 +47,9 @@ export async function listFlowAddresses(db: D1Database): Promise<Set<string>> {
   const { results } = await db
     .prepare(
       `SELECT stake_address FROM treasury_contract_flows
-       WHERE CASE WHEN json_valid(snapshot) THEN json_extract(snapshot, '$.version') END = 1`,
+       WHERE CASE WHEN json_valid(snapshot) THEN json_extract(snapshot, '$.version') END = ?`,
     )
+    .bind(SNAPSHOT_VERSION)
     .all<{ stake_address: string }>();
   return new Set(results.map((r) => r.stake_address));
 }

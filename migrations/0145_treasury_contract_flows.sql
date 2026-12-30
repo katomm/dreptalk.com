@@ -6,8 +6,8 @@
 CREATE TABLE treasury_contract_flows (
   stake_address TEXT PRIMARY KEY,
   instance TEXT NOT NULL,
-  snapshot TEXT,
   verified_at INTEGER,
   attempted_at INTEGER NOT NULL,
-  last_error TEXT
+  last_error TEXT,
+  snapshot TEXT
 );

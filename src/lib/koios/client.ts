@@ -1205,25 +1205,13 @@ export function createKoiosClient(opts: KoiosClientOptions) {
 
     // Lovelace each transaction donates to the treasury.
     async txDonations(txHashes: string[]): Promise<{ txHash: string; donation: string }[]> {
-      if (txHashes.length === 0) return [];
-      const data = await request('/tx_info?select=tx_hash,treasury_donation', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          _tx_hashes: txHashes,
-          _inputs: false,
-          _metadata: false,
-          _assets: false,
-          _withdrawals: false,
-          _certs: false,
-          _scripts: false,
-          _bytecode: false,
-        }),
-      });
-      return z
-        .array(z.object({ tx_hash: z.string(), treasury_donation: lovelace.nullable() }))
-        .parse(data)
-        .map((r) => ({ txHash: r.tx_hash, donation: r.treasury_donation ?? '0' }));
+      const rows = await postHashChunks(
+        '/tx_info?select=tx_hash,treasury_donation',
+        { _inputs: false, _metadata: false, _assets: false, _withdrawals: false, _certs: false, _scripts: false, _bytecode: false },
+        z.object({ tx_hash: z.string(), treasury_donation: lovelace.nullable() }),
+        txHashes,
+      );
+      return rows.map((r) => ({ txHash: r.tx_hash, donation: r.treasury_donation ?? '0' }));
     },
 
     // Which stake accounts each transaction withdraws rewards from. Everything

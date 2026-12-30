@@ -12,7 +12,7 @@ const PAID: Record<string, bigint> = { [C1]: 569_625_624n * ADA, [C2]: 158_509_5
 function view(id: string, change: (s: FlowSnapshot) => void = () => {}, over: Partial<Parameters<typeof buildFlowsView>[0]> = {}) {
   const snapshot = snap(id);
   change(snapshot);
-  return buildFlowsView({ snapshot, verifiedAt: AT, paid: PAID[id], now: AT, network: 'mainnet', contracts, ...over });
+  return buildFlowsView({ snapshot, verifiedAt: AT, payouts: [{ lovelace: PAID[id], at: AT / 1000 - 86_400 }], now: AT, network: 'mainnet', contracts, ...over });
 }
 const parts = (v: ReturnType<typeof view>, block = 0) => Object.fromEntries(v.blocks[block].parts.map((p) => [p.key, p.amount.title]));
 
@@ -23,7 +23,7 @@ describe('buildFlowsView', () => {
     expect(v.blocks).toHaveLength(1);
     expect(v.blocks[0].received).toEqual({ text: '570.1M ₳', title: '570,140,818 ₳' });
     expect(parts(v)).toEqual({ withdrawn: '224,701,081 ₳', open: '9,749,770 ₳', direct: '305,164,448 ₳', returned: '23,178,772 ₳', held: '7,407,757 ₳' });
-    expect(v.blocks[0].parts.reduce((n, p) => n + p.pct, 0)).toBeCloseTo(100, 5);
+    expect(v.blocks[0].parts.reduce((n, p) => n + p.pct, 0)).toBeCloseTo(100, 2);
     expect(v.returns).toHaveLength(4);
   });
 
@@ -81,8 +81,29 @@ describe('buildFlowsView', () => {
   });
 
   it('names uncollected rewards and hides a negative remainder', () => {
-    const v = view(DEFI, (s) => { s.uncollected = '5000000000'; }, { paid: 900_000n * ADA });
+    const v = view(DEFI, (s) => { s.uncollected = '5000000000'; }, { payouts: [{ lovelace: 900_000n * ADA, at: null }] });
     expect(v.blocks[0].notes).toEqual(['Paid by the treasury, not collected by the contract yet: 5,000 ₳.']);
+  });
+
+  it('compares with the payouts known when the snapshot was taken', () => {
+    const late = { lovelace: 30_000_000n * ADA, at: AT / 1000 + 3600 };
+    const v = view(C2, undefined, { payouts: [{ lovelace: PAID[C2], at: AT / 1000 - 86_400 }, late] });
+    expect(v.blocks[0].notes[0]).toBe('46,129,768 ₳ of this did not come directly from the treasury.');
+  });
+
+  it('leaves the comparison out while a payout is not collected yet', () => {
+    const v = view(C2, (s) => { s.uncollected = String(30_000_000n * ADA); });
+    expect(v.blocks[0].notes).toEqual(['Paid by the treasury, not collected by the contract yet: 30,000,000 ₳.', 'The two sources differ by 17 ₳ here.']);
+  });
+
+  it('says when an entry also holds unknown tokens', () => {
+    const v = view(C1, (s) => {
+      s.payments = [{ ...s.payments[0], amounts: { ada: '1200000' }, otherAssets: true }];
+      s.projects = [{ ...s.projects[0], milestones: [{ ...s.projects[0].milestones[0], amounts: { ada: '1200000' }, otherAssets: true }] }];
+    });
+    expect(v.payments[0].amounts).toBe('1 ₳ and other tokens');
+    expect(v.projects[0].milestones[0].amounts).toBe('1 ₳ and other tokens');
+    expect(v.projects[0].withdrawn).toBe('other tokens');
   });
 
   it('is stale after 7 days and not before', () => {

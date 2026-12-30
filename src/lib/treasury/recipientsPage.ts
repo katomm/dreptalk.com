@@ -203,7 +203,7 @@ export function findRecipient(
   for (const s of summaries) {
     const named = contractNames?.get(s.address ?? '');
     if (s.address && named?.status === 'named' && named.instance) {
-      contracts.set(named.instance, { name: displayName(s, labelFor(s, cfg.network, labels), named).text, address: s.address });
+      contracts.set(named.instance, { name: addressName(s, labelFor(s, cfg.network, labels), named), address: s.address });
     }
   }
   const slugs = new Map(rows.map((r) => [r.id, r.slug]));
@@ -217,10 +217,11 @@ export async function loadRecipientPage(db: D1Database, cfg: NetworkConfig, addr
 
 /** What the contract behind a recipient address did with the money, null without a checked snapshot. */
 export async function loadContractFlows(db: D1Database, cfg: NetworkConfig, page: RecipientPageData, now: number): Promise<FlowsView | null> {
-  const { address, paid, key } = page.summary;
+  const { address, shares, key } = page.summary;
   if (!address || key?.credType !== 'scriptHash') return null;
   const flow = await getContractFlow(db, address);
-  return flow ? buildFlowsView({ ...flow, paid, now, network: cfg.network, contracts: page.contracts }) : null;
+  const payouts = shares.filter((s) => s.action.status === 'enacted').map((s) => ({ lovelace: s.lovelace, at: s.paidAt }));
+  return flow ? buildFlowsView({ ...flow, payouts, now, network: cfg.network, contracts: page.contracts }) : null;
 }
 
 export interface FlowLink {

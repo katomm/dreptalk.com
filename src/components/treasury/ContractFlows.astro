@@ -47,7 +47,7 @@ const groups = rest.length > 0 ? [first, rest] : [first];
       ))}
       {view.otherAssets && <p class="cf__note">The contract also holds or paid other tokens, which are not shown.</p>}
 
-      {view.projects.length > 0 && (
+      {(view.projects.length > 0 || view.hiddenProjects) && (
         <>
           <h3 class="cf__h3">Projects ({view.projects.length})</h3>
           {groups.map((group, i) => {
@@ -87,7 +87,7 @@ const groups = rest.length > 0 ? [first, rest] : [first];
         </>
       )}
 
-      {view.payments.length > 0 && (
+      {(view.payments.length > 0 || view.hiddenPayments) && (
         <>
           <h3 class="cf__h3">Direct payments ({view.payments.length})</h3>
           <ul class="cf__list">

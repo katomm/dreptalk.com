@@ -98,6 +98,14 @@ describe('syncContractFlows', () => {
     expect(await errorOf(C1)).toBe('not in the source');
   });
 
+  it('counts a contract that had data and vanished from the source as failed', async () => {
+    await seedNames([C1, DEFI]);
+    await syncContractFlows(deps());
+    const s = broken((r) => { r.data.instances = []; });
+    expect(await syncContractFlows(deps({ source: s, now: NOW + 60 * MIN }))).toEqual({ checked: 0, failed: 2 });
+    expect((await getContractFlow(env.DB, ADDRESS[C1]))?.verifiedAt).toBe(NOW);
+  });
+
   it('keeps the old snapshot and date when a later check fails, and the others go on', async () => {
     await seedNames([C1, C2, DEFI]);
     await syncContractFlows(deps());

@@ -1,8 +1,10 @@
 // Page model of "Where the money went next": turns one checked snapshot into
 // the finished texts of the section. Pure, and the only place that decides
-// wording, sorting and what is left out. Every asset keeps its own block.
+// figures, sorting, what is left out and every text that depends on the data.
+// Fixed explanations live in the component. Every asset keeps its own block.
 import { txExplorerUrl, type CardanoNetwork } from '../config/network.js';
 import { formatAda, formatAdaCompact } from '../format/ada.js';
+import { pct4 } from '../format/pct.js';
 import { formatEpochDate } from '../governance/view.js';
 import { FLOW_ASSETS, sumAmounts, type Amounts, type AssetKey, type FlowMilestone, type FlowSnapshot } from './contractFlows.js';
 
@@ -64,17 +66,21 @@ const PART_LABELS: Record<FlowPartKey, string> = {
 
 function flowAmount(asset: AssetKey, units: bigint): FlowAmount {
   const symbol = FLOW_ASSETS.find((a) => a.key === asset)?.symbol ?? '';
-  // All known assets have six decimals, so the ada formatters fit and only the symbol changes.
-  const named = (s: string | null) => (s ?? '').replace('₳', symbol);
-  return { text: named(formatAdaCompact(String(units))), title: named(formatAda(String(units))) };
+  // All known assets have six decimals, so the ada formatters fit.
+  return { text: formatAdaCompact(String(units), 1, symbol) ?? '', title: formatAda(String(units), symbol) ?? '' };
 }
 
-const isKnown = (key: AssetKey, a: Amounts) => a[key] != null;
+/** The amounts of one entry. Unknown tokens are named without a figure, or their small ada deposit would read as the whole amount. */
+function amountsText({ amounts, otherAssets }: { amounts: Amounts; otherAssets: boolean }): string {
+  const all = [...sumAmounts([amounts])];
+  const whole = all.filter(([, units]) => units >= UNIT);
+  const texts = (whole.length > 0 ? whole : all).map(([key, units]) => flowAmount(key, units).title);
+  return withOtherTokens(texts, otherAssets);
+}
 
-function amountsText(a: Amounts): string {
-  const all = FLOW_ASSETS.filter(({ key }) => isKnown(key, a)).map(({ key }) => ({ key, units: BigInt(a[key] ?? '0') }));
-  const shown = all.some((x) => x.units >= UNIT) ? all.filter((x) => x.units >= UNIT) : all;
-  return shown.map((x) => flowAmount(x.key, x.units).title).join(', ') || 'other tokens';
+function withOtherTokens(texts: string[], otherAssets: boolean): string {
+  if (texts.length === 0) return 'other tokens';
+  return texts.join(', ') + (otherAssets ? ' and other tokens' : '');
 }
 
 const isSmall = (sums: Map<AssetKey, bigint>, otherAssets: boolean) => !otherAssets && [...sums.values()].every((v) => v < SMALL);
@@ -94,15 +100,15 @@ export interface FlowsViewInput {
   snapshot: FlowSnapshot;
   /** Unix ms of the check that produced the snapshot. */
   verifiedAt: number;
-  /** Lovelace the treasury paid to the address, from our own records. */
-  paid: bigint;
+  /** What the treasury paid to the address by our own records, `at` in unix seconds, null when unknown. */
+  payouts: { lovelace: bigint; at: number | null }[];
   now: number;
   network: CardanoNetwork;
   /** Contracts with their own page, by instance id. */
   contracts: Map<string, { name: string; address: string }>;
 }
 
-function buildBlocks({ snapshot: s, paid }: FlowsViewInput): FlowBlock[] {
+function buildBlocks({ snapshot: s, payouts, verifiedAt }: FlowsViewInput): FlowBlock[] {
   const milestones = s.projects.flatMap((p) => p.milestones);
   const sums: Record<FlowPartKey, Map<AssetKey, bigint>> = {
     withdrawn: sumAmounts(milestones.filter((m) => m.status === 'Withdrawn').map((m) => m.amounts)),
@@ -119,13 +125,17 @@ function buildBlocks({ snapshot: s, paid }: FlowsViewInput): FlowBlock[] {
     const all = (Object.keys(PART_LABELS) as FlowPartKey[]).map((key) => ({ key, units: sums[key].get(asset) ?? 0n }));
     const total = all.reduce((n, p) => n + p.units, 0n);
     const shown = all.filter((p) => p.units >= UNIT);
-    const shownTotal = Number(shown.reduce((n, p) => n + p.units, 0n));
+    const shownTotal = shown.reduce((n, p) => n + p.units, 0n);
     const notes: string[] = [];
     if (asset === 'ada') {
       const uncollected = BigInt(s.uncollected);
-      const elsewhere = received - (paid - uncollected);
+      // The snapshot is older than our records, so only payouts it can already
+      // contain count. While one is uncollected our record of it may still be
+      // missing, so there is no comparison at all.
+      const paid = payouts.filter((p) => p.at == null || p.at * 1000 <= verifiedAt).reduce((n, p) => n + p.lovelace, 0n);
+      const elsewhere = received - paid;
       if (uncollected > UNIT) notes.push(`Paid by the treasury, not collected by the contract yet: ${flowAmount(asset, uncollected).title}.`);
-      if (elsewhere > UNIT) notes.push(`${flowAmount(asset, elsewhere).title} of this did not come directly from the treasury.`);
+      else if (elsewhere > UNIT) notes.push(`${flowAmount(asset, elsewhere).title} of this did not come directly from the treasury.`);
     }
     const diff = received > total ? received - total : total - received;
     if (diff > UNIT) notes.push(`The two sources differ by ${flowAmount(asset, diff).title} here.`);
@@ -133,7 +143,7 @@ function buildBlocks({ snapshot: s, paid }: FlowsViewInput): FlowBlock[] {
       {
         asset,
         received: flowAmount(asset, received),
-        parts: shown.map((p) => ({ key: p.key, label: PART_LABELS[p.key], amount: flowAmount(asset, p.units), pct: (Number(p.units) / shownTotal) * 100 })),
+        parts: shown.map((p) => ({ key: p.key, label: PART_LABELS[p.key], amount: flowAmount(asset, p.units), pct: pct4(p.units, shownTotal) })),
         notes,
       },
     ];
@@ -173,11 +183,11 @@ export function buildFlowsView(inp: FlowsViewInput): FlowsView {
       const cancelled = count('Cancelled');
       return {
         label: p.label ?? `Project ${p.id}`,
-        withdrawn: budget.map(([key, units]) => `${flowAmount(key, p.withdrawn.get(key) ?? 0n).text} of ${flowAmount(key, units).text}`).join(', ') || 'other tokens',
+        withdrawn: withOtherTokens(budget.map(([key, units]) => `${flowAmount(key, p.withdrawn.get(key) ?? 0n).text} of ${flowAmount(key, units).text}`), p.milestones.some((m) => m.otherAssets)),
         progress: `${count('Withdrawn')} of ${p.milestones.length} withdrawn${cancelled > 0 ? `, ${cancelled} cancelled` : ''}`,
         milestones: p.milestones.map((m, i) => ({
           label: m.label ?? `Milestone ${i + 1}`,
-          amounts: amountsText(m.amounts),
+          amounts: amountsText(m),
           state: milestoneState(m),
           href: m.tx ? txExplorerUrl(network, m.tx) : null,
         })),
@@ -188,7 +198,7 @@ export function buildFlowsView(inp: FlowsViewInput): FlowsView {
       const target = p.toInstance ? contracts.get(p.toInstance) : undefined;
       return {
         label: p.label ?? 'Payment',
-        amounts: amountsText(p.amounts),
+        amounts: amountsText(p),
         date: formatEpochDate(p.at),
         href: txExplorerUrl(network, p.tx),
         to: target ? { name: target.name, href: `/treasury/recipients/${target.address}/` } : null,

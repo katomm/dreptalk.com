@@ -3,7 +3,7 @@
 // snapshot per contract. A contract that fails its check keeps the snapshot it
 // had, so the page never shows figures that did not add up.
 import type { NetworkConfig } from '../config/network.js';
-import { lastFlowAttempt, markFlowAttempts, saveFlowError, saveFlowSnapshot } from '../db/treasuryContractFlows.js';
+import { lastFlowAttempt, listFlowAddresses, markFlowAttempts, saveFlowError, saveFlowSnapshot } from '../db/treasuryContractFlows.js';
 import { listContractNames } from '../db/treasuryContractNames.js';
 import { parseStakeAddress } from '../governance/treasuryWithdrawals.js';
 import { readBodyLimited } from '../http/bodyLimit.js';
@@ -67,10 +67,10 @@ export interface SyncContractFlowsDeps {
 }
 
 export async function syncContractFlows({ db, koios, source, cfg, now }: SyncContractFlowsDeps): Promise<{ checked: number; failed: number }> {
-  const known = await candidates(db, cfg);
-  if (known.length === 0) return { checked: 0, failed: 0 };
   const last = await lastFlowAttempt(db);
   if (last != null && now - last < FLOWS_INTERVAL_MS) return { checked: 0, failed: 0 };
+  const known = await candidates(db, cfg);
+  if (known.length === 0) return { checked: 0, failed: 0 };
   // Before the first request, so every kind of failure waits for the interval too.
   await markFlowAttempts(db, known, now);
 
@@ -87,7 +87,13 @@ export async function syncContractFlows({ db, koios, source, cfg, now }: SyncCon
       else absent.push(c.stakeAddress);
     }
     await saveFlowError(db, absent, 'not in the source');
-    if (matched.length === 0) return { checked: 0, failed: 0 };
+    // Most contracts were never in the source. One that had data and is gone
+    // means the source changed, and its page would quietly grow old.
+    const withData = absent.length > 0 ? await listFlowAddresses(db) : new Set<string>();
+    const vanished = absent.filter((a) => withData.has(a));
+    if (vanished.length > 0) console.warn(`[treasury-flows] no longer in the source: ${vanished.join(', ')}`);
+    let failed = vanished.length;
+    if (matched.length === 0) return { checked: 0, failed };
 
     const addresses = matched.map((m) => m.address);
     const sweeps = matched.flatMap((m) => m.instance.treasuryHistory.outflows.filter((o) => o.kind === 'Sweep').map((o) => o.transaction));
@@ -98,7 +104,6 @@ export async function syncContractFlows({ db, koios, source, cfg, now }: SyncCon
     ]);
     const donations = new Map(donationRows.map((d) => [d.txHash, d.donation]));
 
-    let failed = 0;
     for (const { address, instance } of matched) {
       const balance = balances.find((b) => b.stakeAddress === address);
       const result = balance
