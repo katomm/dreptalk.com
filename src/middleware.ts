@@ -9,7 +9,7 @@ import { runWithRequestDb } from './lib/db/requestDb.js';
 import { crossOriginWriteResponse } from './lib/http/origin.js';
 import { applySecurityHeaders, relaxStyleSrc } from './lib/http/securityHeaders.js';
 import { trailingSlashRedirect } from './lib/http/trailingSlash.js';
-import { internalErrorResponse, isDatabaseUnavailable, serviceUnavailableResponse } from './lib/http/serviceUnavailable.js';
+import { extractMessage, internalErrorResponse, isDatabaseUnavailable, serviceUnavailableResponse } from './lib/http/serviceUnavailable.js';
 import {
   pageCacheKey,
   isCacheableRequest,
@@ -129,7 +129,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
       response = await runWithRequestDb(context.request, next);
     } catch (err) {
       if (isDatabaseUnavailable(err)) {
-        console.error('Serving 503 (database temporarily unavailable):', err);
+        console.error(`Serving 503 (database temporarily unavailable): ${extractMessage(err)}`, err);
         response = serviceUnavailableResponse(url.pathname);
       } else {
         console.error(`Serving 500 for ${url.pathname}:`, err);

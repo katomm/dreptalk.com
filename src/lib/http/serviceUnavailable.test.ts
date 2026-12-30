@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { internalErrorResponse, isDatabaseUnavailable, serviceUnavailableResponse } from './serviceUnavailable.js';
+import { extractMessage, internalErrorResponse, isDatabaseUnavailable, serviceUnavailableResponse } from './serviceUnavailable.js';
 
 describe('isDatabaseUnavailable', () => {
   it('matches the real D1 internal-error outage', () => {
@@ -34,6 +34,14 @@ describe('isDatabaseUnavailable', () => {
     expect(isDatabaseUnavailable(undefined)).toBe(false);
     expect(isDatabaseUnavailable(42)).toBe(false);
     expect(isDatabaseUnavailable('')).toBe(false);
+  });
+});
+
+describe('extractMessage', () => {
+  it('names the D1 fault, including one wrapped as a cause', () => {
+    const fault = new Error('D1_ERROR: D1 DB is overloaded. Too many requests queued.');
+    expect(extractMessage(fault)).toBe(fault.message);
+    expect(extractMessage(new Error('render failed', { cause: fault }))).toBe(`render failed ${fault.message}`);
   });
 });
 

@@ -30,8 +30,9 @@ const INFRA_SIGNATURES = [
 
 // Pull a message out of whatever was thrown: an Error, a string, or an object
 // carrying a `message`/`cause`. D1 surfaces failures as Error instances (often
-// with a wrapped `cause`), so both levels are checked.
-function extractMessage(err: unknown): string {
+// with a wrapped `cause`), so both levels are checked. The middleware also logs
+// it next to a 503, because Workers Logs keep only the stack of a D1 error.
+export function extractMessage(err: unknown): string {
   if (typeof err === 'string') return err;
   if (err && typeof err === 'object') {
     const parts: string[] = [];
