@@ -27,10 +27,8 @@ interface PendingVoteParams {
 }
 
 /**
- * Stores the text of a rationale written on this site. The sync only fetches
- * rationales above a voting power floor, so a smaller DRep's text would
- * otherwise never show. The document is read from D1 and checked against the
- * anchor hash, an anchor hosted elsewhere is left to the sync.
+ * Stores the text of a rationale hosted here, so it shows at once. If this
+ * fails, the sync loads it later. Anchors hosted elsewhere are left to the sync.
  */
 async function storeHostedRationale(db: D1Database, drepId: string, params: PendingVoteParams): Promise<void> {
   const { gaId, anchorUrl, anchorHashHex } = params;
