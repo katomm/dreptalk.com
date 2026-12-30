@@ -10,8 +10,8 @@ import { readBodyLimited } from '../http/bodyLimit.js';
 import type { createKoiosClient } from '../koios/client.js';
 import { evaluateInstance, FLOW_ASSETS, FLOWS_QUERY, parseSource, type SourceInstance } from './contractFlows.js';
 
-/** Hourly. The five minutes absorb the drift of the cron clock, which would otherwise skip to the next quarter hour. */
-export const FLOWS_INTERVAL_MS = 55 * 60_000;
+/** Daily, contracts pay out a few times a month. The five minutes absorb the drift of the cron clock, which would otherwise push each run a quarter hour later. */
+export const FLOWS_INTERVAL_MS = 24 * 3_600_000 - 5 * 60_000;
 const SOURCE_TIMEOUT_MS = 15_000;
 const SOURCE_MAX_BYTES = 2_000_000;
 const MAX_INDEXER_LAG_S = 600;

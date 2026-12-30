@@ -9,7 +9,7 @@ import koiosFlows from './fixtures/koios-flows.json';
 
 const cfg = resolveNetwork('mainnet');
 const NOW = 1_798_000_000_000;
-const MIN = 60_000;
+const HOUR = 3_600_000;
 
 async function seedNames(ids: string[]) {
   for (const id of ids) await saveContractName(env.DB, ADDRESS[id], { status: 'named', instance: id, label: 'x', publishTx: 't' }, 0);
@@ -40,9 +40,9 @@ describe('syncContractFlows', () => {
     await seedNames([DEFI]);
     const d = deps();
     await syncContractFlows(d);
-    expect(await syncContractFlows({ ...d, now: NOW + 54 * MIN })).toEqual({ checked: 0, failed: 0 });
+    expect(await syncContractFlows({ ...d, now: NOW + 23 * HOUR })).toEqual({ checked: 0, failed: 0 });
     expect(d.source.load).toHaveBeenCalledTimes(1);
-    await syncContractFlows({ ...d, now: NOW + 56 * MIN });
+    await syncContractFlows({ ...d, now: NOW + 24 * HOUR });
     expect(d.source.load).toHaveBeenCalledTimes(2);
   });
 
@@ -63,7 +63,7 @@ describe('syncContractFlows', () => {
     expect(await syncContractFlows(deps({ source: s }))).toEqual({ checked: 0, failed: 1 });
     expect(await errorOf(C1)).toBeTruthy();
     expect(await errorOf(DEFI)).toBeTruthy();
-    await syncContractFlows(deps({ source: s, now: NOW + 15 * MIN }));
+    await syncContractFlows(deps({ source: s, now: NOW + 1 * HOUR }));
     expect(s.load).toHaveBeenCalledTimes(1);
   });
 
@@ -102,7 +102,7 @@ describe('syncContractFlows', () => {
     await seedNames([C1, DEFI]);
     await syncContractFlows(deps());
     const s = broken((r) => { r.data.instances = []; });
-    expect(await syncContractFlows(deps({ source: s, now: NOW + 60 * MIN }))).toEqual({ checked: 0, failed: 2 });
+    expect(await syncContractFlows(deps({ source: s, now: NOW + 24 * HOUR }))).toEqual({ checked: 0, failed: 2 });
     expect((await getContractFlow(env.DB, ADDRESS[C1]))?.verifiedAt).toBe(NOW);
   });
 
@@ -110,7 +110,7 @@ describe('syncContractFlows', () => {
     await seedNames([C1, C2, DEFI]);
     await syncContractFlows(deps());
     const off = koios((r) => { r.account_info = r.account_info.map((a) => (a.stake_address === ADDRESS[C1] ? { ...a, utxo: '1' } : a)); });
-    const later = NOW + 60 * MIN;
+    const later = NOW + 24 * HOUR;
     expect(await syncContractFlows(deps({ koios: off, now: later }))).toEqual({ checked: 3, failed: 1 });
     expect((await getContractFlow(env.DB, ADDRESS[C1]))?.verifiedAt).toBe(NOW);
     expect((await getContractFlow(env.DB, ADDRESS[C2]))?.verifiedAt).toBe(later);
