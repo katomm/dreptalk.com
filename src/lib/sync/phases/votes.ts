@@ -159,6 +159,7 @@ export const votePhases: readonly SyncPhaseDef<VoteSyncContext>[] = [
     run: async (ctx) => {
       const gc = await gcVoteRationale(ctx.db, {
         olderThanSec: Math.floor(Date.now() / 1000) - VOTE_RATIONALE_GC_GRACE_SEC,
+        anchoredOnChain: (hashes) => ctx.koios.voteAnchoredHashes(hashes),
       });
       if (gc.deleted > 0) console.log(`[vote-rationale-gc] scanned=${gc.scanned} deleted=${gc.deleted}`);
       return { items: gc.deleted };

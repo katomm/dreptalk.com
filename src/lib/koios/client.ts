@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { chunked } from '../db/sql';
 import { KOIOS_BATCH_CONCURRENCY, mapLimit } from './concurrency';
 import { parseKoiosJson } from './json';
 
@@ -39,6 +40,9 @@ function parseRetryAfter(header: string | null): number | null {
 // Koios caps the /drep_info POST body. Send sub-batches under that cap; the
 // client halves and retries on a 413, so even a lower cap still completes.
 const DREP_INFO_MAX = 50;
+// 50 hashes keep the vote_list query URL near 3 KB. The page is Koios' row cap.
+const VOTE_ANCHOR_BATCH = 50;
+const VOTE_ANCHOR_PAGE = 1000;
 
 // A lovelace amount. Koios sends it as a decimal string today and as a JSON
 // number from v1.5. parseKoiosJson already turned any number above 2^53 into
@@ -937,6 +941,25 @@ export function createKoiosClient(opts: KoiosClientOptions) {
         .map((row) => JSON.stringify(row.proposal_description).toLowerCase());
       for (const hash of wanted) {
         if (constitutions.some((text) => text.includes(hash))) found.add(hash);
+      }
+      return found;
+    },
+
+    // Which of the given document hashes any vote ever cast on chain anchors,
+    // superseded votes and every voter role included. The rationale cleanup asks
+    // this before it deletes. A full page may be cut off, so then every hash of
+    // that batch counts as anchored.
+    async voteAnchoredHashes(hashes: readonly string[]): Promise<Set<string>> {
+      const found = new Set<string>();
+      const wanted = hashes.filter((h) => /^[0-9a-f]{64}$/.test(h));
+      for (const batch of chunked(wanted, VOTE_ANCHOR_BATCH)) {
+        const data = await request(
+          `/vote_list?select=meta_hash&meta_hash=in.(${batch.join(',')})&limit=${VOTE_ANCHOR_PAGE}`,
+          { method: 'GET' },
+        );
+        const rows = z.array(z.object({ meta_hash: z.string() })).parse(data);
+        const cutOff = rows.length >= VOTE_ANCHOR_PAGE;
+        for (const hash of cutOff ? batch : rows.map((r) => r.meta_hash.toLowerCase())) found.add(hash);
       }
       return found;
     },
