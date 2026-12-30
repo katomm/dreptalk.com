@@ -13,6 +13,8 @@ import { parseNativeScriptJson, nativeScriptHash } from '@/lib/cardano/nativeScr
 import { encodeBech32 } from '@/lib/crypto/bech32';
 import { DREP_SCRIPT_HEADER } from '@/lib/cardano/identity';
 import { createPendingMultisig, getPendingMultisig } from '@/lib/db/pendingMultisigTx';
+import { buildVoteRationale } from '@/lib/governance/voteRationale';
+import { putVoteRationale } from '@/lib/db/voteRationale';
 import { POST } from '../submitted';
 
 // ---------------------------------------------------------------------------
@@ -154,6 +156,8 @@ beforeEach(async () => {
   await env.DB.prepare('DELETE FROM pending_multisig_tx').run();
   await env.DB.prepare('DELETE FROM users').run();
   await env.DB.prepare('DELETE FROM drep_votes').run();
+  await env.DB.prepare('DELETE FROM action_rationale').run();
+  await env.DB.prepare('DELETE FROM vote_rationale').run();
 });
 
 describe('POST /api/drep/multisig/[id]/submitted', () => {
@@ -297,5 +301,36 @@ describe('POST /api/drep/multisig/[id]/submitted', () => {
     expect(vote).not.toBeNull();
     expect(vote!.vote).toBe('no');
     expect(vote!.meta_url).toBeNull();
+  });
+
+  describe('rationale text', () => {
+    const built = buildVoteRationale({ rationale: 'We support this **withdrawal**.' });
+    const hostedUrl = `https://dreptalk.com/vote-rationale/${built.hash}.json`;
+
+    async function submitWithAnchor(anchorUrl: string, anchorHashHex: string) {
+      await seedRow({ actionParams: JSON.stringify({ gaId: GA_ID, vote: 'yes', anchorUrl, anchorHashHex }) });
+      await seedMemberUser();
+      const res = await POST(makeCtx({ user: { id: MEMBER_USER_ID, roles: ['drep'] }, id: ROW_ID, body: { txHash: VALID_TX_HASH } }));
+      expect(res.status).toBe(200);
+      return env.DB.prepare('SELECT body_text, source, anchor_url, status FROM action_rationale WHERE ga_id = ? AND voter_id = ?')
+        .bind(GA_ID, SCRIPT_DREP_ID)
+        .first<{ body_text: string; source: string; anchor_url: string; status: string }>();
+    }
+
+    it('stores the text of a rationale hosted here, whatever the voting power', async () => {
+      await putVoteRationale(env.DB, { hash: built.hash, body: built.body, drepId: SCRIPT_DREP_ID, gaId: GA_ID, createdAt: NOW });
+      const row = await submitWithAnchor(hostedUrl, built.hash);
+      expect(row).toMatchObject({ source: 'dreptalk', anchor_url: hostedUrl, status: 'ok' });
+      expect(row!.body_text).toContain('We support this withdrawal.');
+    });
+
+    it('stores nothing when the hosted document does not match the anchor hash', async () => {
+      await putVoteRationale(env.DB, { hash: built.hash, body: built.body, drepId: SCRIPT_DREP_ID, gaId: GA_ID, createdAt: NOW });
+      expect(await submitWithAnchor(hostedUrl, 'f'.repeat(64))).toBeNull();
+    });
+
+    it('leaves a rationale hosted elsewhere to the sync', async () => {
+      expect(await submitWithAnchor(ANCHOR_URL, built.hash)).toBeNull();
+    });
   });
 });
