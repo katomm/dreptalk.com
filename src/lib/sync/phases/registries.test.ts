@@ -218,7 +218,9 @@ describe('votePhases', () => {
 
   it('runs the hosted rationale GC only on the hourly tick', () => {
     expect(activePhaseNames(votePhases, voteCtx())).not.toContain('vote-rationale-gc');
+    expect(activePhaseNames(votePhases, voteCtx())).not.toContain('short-lived-rows-gc');
     expect(activePhaseNames(votePhases, voteCtx({ hourly: true }))).toContain('vote-rationale-gc');
+    expect(activePhaseNames(votePhases, voteCtx({ hourly: true }))).toContain('short-lived-rows-gc');
   });
 
   it('skips the pool-avatar mirror when the R2 binding is missing', () => {

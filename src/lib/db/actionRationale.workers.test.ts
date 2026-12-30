@@ -98,6 +98,18 @@ describe('action_rationale', () => {
     expect(ids).not.toContain('drep1small'); // below threshold
   });
 
+  it('queues a rationale hosted here whatever the voting power', async () => {
+    const ga = `${'5'.repeat(63)}a#0`;
+    const hash = '12'.repeat(32);
+    await env.DB.batch([
+      env.DB.prepare(`INSERT OR REPLACE INTO vote_rationale (hash, body, drep_id, ga_id, created_at) VALUES (?, '{}', 'drep1hosted', ?, 0)`).bind(hash, ga),
+      env.DB.prepare(`INSERT OR REPLACE INTO dreps (drep_id, hex, voting_power, status, last_synced_at, created_at) VALUES ('drep1hosted','ae','10','active',0,0)`),
+      env.DB.prepare(`INSERT OR REPLACE INTO drep_votes (ga_id, voter_role, voter_id, vote, meta_url, meta_hash, block_time, synced_at) VALUES (?,?,?,?,?,?,?,?)`).bind(ga, 'DRep', 'drep1hosted', 'Yes', `https://dreptalk.com/vote-rationale/${hash}.json`, hash, 1700000000, 1700000100),
+    ]);
+    const jobs = await getRationaleFetchQueue(env.DB, { minPower: 1_000_000_000_000, limit: 50 });
+    expect(jobs.map((j) => j.voterId)).toContain('drep1hosted');
+  });
+
   it('retries a failed fetch after a wait that grows with every attempt', async () => {
     const ga = `${'6'.repeat(63)}f#0`;
     const MIN = 60 * 1000;

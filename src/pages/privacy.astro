@@ -6,7 +6,7 @@ import { getLegalInfo } from '@/lib/legal';
 export const prerender = false;
 
 const legal = getLegalInfo();
-const lastUpdated = '18 December 2026';
+const lastUpdated = '30 December 2026';
 Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600');
 ---
 <Layout
@@ -49,12 +49,15 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600'
       described below. When you delegate through this site, we also store the DRep you
       delegated to and the transaction hash while the chain confirms the delegation, so the
       dashboard can show it as pending. We stop using that record after 60 hours and delete
-      it with the next daily refresh. When an account is created, we store one coarse word
+      it with the next daily refresh. Delegations started from a
+      DRep's yearly recap page are counted by transaction hash and DRep, without your
+      account, and kept once confirmed. When an account is created, we store one coarse word
       describing where it came from, for example the delegation dialog or the DRep match
       quiz, to understand which parts of the site bring new members. That word is set once
       and never updated, and we store no referrer, no advertising identifiers and no
-      tracking cookie. For every account we also keep the time of its last activity, which
-      only feeds aggregate participation counts.
+      tracking cookie. For every account we also keep the time of its last activity. It feeds
+      aggregate participation counts, and for DReps and SPOs it is also used to show
+      publicly who was recently active and how long ago.
       Legal basis: Art. 6(1)(b) GDPR (providing the service you request) and (f)
       (legitimate interest in operating a forum with verifiable on-chain roles, and in
       understanding how new members find the site).
@@ -62,8 +65,11 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600'
 
     <h3>Content you publish</h3>
     <p>
-      Topics, posts, and reactions you create are public and are stored, attributed to
-      your public on-chain identifier. Legal basis: Art. 6(1)(b) and (f) GDPR.
+      Topics, posts, reactions, and vote rationales you create are public and are stored,
+      attributed to your public on-chain identifier. We also store your answers to
+      temperature checks, your reports about posts, and invitations to write in a thread or
+      draft with the identifiers of both sides. Used and revoked invitations are kept as a
+      record of who was allowed to write. Legal basis: Art. 6(1)(b) and (f) GDPR.
     </p>
 
     <h3>Session cookie and signed-in devices</h3>
@@ -73,8 +79,8 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600'
       store a coarse label derived from your browser's User-Agent header (for example the
       browser and operating system), the sign-in time, and the last time the session was
       used, so you can review and revoke your sessions on the devices page. When you pair
-      a new device, the pairing request holds that device's User-Agent for at most ten
-      minutes. We set no advertising or tracking cookies, so no consent banner is required.
+      a new device, the pairing request holds that device's User-Agent. It is valid for
+      ten minutes and deleted within about an hour after that. We set no advertising or tracking cookies, so no consent banner is required.
       Legal basis: Art. 6(1)(f) GDPR and &sect; 25(2) TDDDG (strictly necessary).
     </p>
 
@@ -108,7 +114,7 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600'
     <p>
       The bot also moderates the public DRepTalk Telegram group against spam. For
       accounts that have just joined, it keeps the Telegram user ID together with a
-      count of messages for up to 24 hours, then deletes it. Messages from such an
+      count of messages for about 24 hours, then deletes it. Messages from such an
       account that contain links, mentions or forwards are removed, and an account
       that repeats this is removed from the group. Message contents are not stored.
       Legal basis: Art. 6(1)(f) GDPR (legitimate interest in keeping the group free
@@ -151,8 +157,9 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600'
     <h3>Public blockchain data</h3>
     <p>
       To verify your role and to show governance information and DRep profiles, we read
-      public data from the Cardano blockchain through the Koios API. We do not transmit
-      personal data to Koios beyond public on-chain identifiers. Profile details (name,
+      public data from the Cardano blockchain through the Koios API. We send
+      Koios only public on-chain identifiers and, to check a treasury withdrawal or
+      parameter change before you sign it, the unsigned transaction. Profile details (name,
       description, image) that DReps publish on-chain via CIP-119 are displayed here;
       profile images are served through our own cache, so your browser never contacts
       the third-party hosts these images come from and your IP address is not revealed
@@ -181,7 +188,8 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600'
     </p>
     <ul>
       <li>Cloudflare, Inc.: hosting, content delivery, security, cookieless analytics, and delivery of contact form emails and the contact form spam check (Turnstile), under a data processing agreement.</li>
-      <li>Koios: a public, read-only Cardano data API; we send only public on-chain identifiers.</li>
+      <li>Koios: a public, read-only Cardano data API; what we send is described above.</li>
+      <li>Pinata: publishes the governance action documents you submit here to IPFS.</li>
       <li>Browser push services (Google, Mozilla, or Apple, depending on your browser): deliver the push notifications you enable; content is end-to-end encrypted, so they handle only delivery metadata.</li>
       <li>Telegram: delivers notifications if you link a Telegram account; these messages are readable by Telegram.</li>
     </ul>
@@ -219,6 +227,11 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600'
       for good, since the chain keeps referring to it. A hosted group profile that no
       transaction on chain points to is deleted about 7 days after it was stored, once
       no open group action uses it any more.
+    </p>
+    <p>
+      For votes of a multisig DRep, we store the transaction, its signatures and the account
+      that started the vote. A vote that is not submitted is deleted after about 36 hours,
+      the record of a submitted one is kept.
     </p>
 
     <h2>Your rights</h2>

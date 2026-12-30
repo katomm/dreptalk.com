@@ -11,7 +11,7 @@ faqs:
   - q: "Why do ratified withdrawals not count as paid?"
     a: "A withdrawal moves ada only when it is enacted. A ratified action waits for the next epoch boundary, and the page counts it once the chain has carried it out."
   - q: "Who decides the names of the addresses?"
-    a: "Nobody at DRepTalk invents them. A name comes from the text of a governance action that cited the address, from the contract's own on-chain registration, or from a proposer that both submitted and received every withdrawal."
+    a: "Nobody at DRepTalk invents them. A name comes from the text of a governance action that cited the address, or from the contract's own on-chain registration. When a known proposer both submitted and received every withdrawal, the page adds that as a note."
   - q: "Why does an address I know have no name?"
     a: "Every name needs proof that ties it to this exact address. Without that proof the page shows the shortened address rather than a guess."
   - q: "Is the runway a forecast?"
@@ -34,7 +34,7 @@ A stake address carries no name on chain, so every name on the page comes with a
 
 **Named by its contract.** Treasury contracts built on the open TOM metadata standard publish a name for themselves on chain when they are registered. DRepTalk only accepts that name when the contract has proven it controls the address: one of its own transactions withdrew from this stake account, which only the contract itself can authorize, and its registry names the same script. The source links to the transaction that published the name. When an address already has a name from a proposal, the contract's own name appears as a second line, "On chain", under the heading of the address page.
 
-**Same address as the proposer.** When every withdrawal naming an address was submitted by that same address, and the address belongs to a [known proposer](/help/proposers/), the page shows the proposer's name. That is a weaker statement than the other two: it says who asked for the money and received it, not what the budget is for.
+**Same address as the proposer.** When every withdrawal naming an address was submitted by that same address, and the address belongs to a [known proposer](/help/proposers/), the address page notes the proposer's name under the shortened address. That is a weaker statement than the other two: it says who asked for the money and received it, not what the budget is for.
 
 Anything else is shown as a shortened address. A name that someone attached to an address elsewhere, in a forum post, a website or a transaction that the contract did not sign, is not enough. That is why an address can stay unnamed here even if an explorer shows a name for it.
 

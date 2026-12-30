@@ -182,6 +182,24 @@ const RETRY_AFTER_LATER_MS = 24 * 60 * 60 * 1000;
 // fetched_at plus the wait that applies after this many attempts.
 const RETRY_DUE_SQL = `r.fetched_at + CASE r.attempts WHEN 1 THEN ?4 WHEN 2 THEN ?5 ELSE ?6 END`;
 
+// Shared by the presence probe and the queue query. The power floor bounds
+// outside fetches, so a DRep rationale hosted here skips it: that document is
+// read from D1.
+const FETCH_QUEUE_WHERE = `v.meta_url IS NOT NULL AND v.meta_url != ''
+           AND v.meta_hash IS NOT NULL AND v.meta_hash != ''
+           AND (
+             (v.voter_role = 'DRep' AND (
+               CAST(d.voting_power AS INTEGER) >= ?1
+               OR EXISTS (SELECT 1 FROM vote_rationale h WHERE h.hash = v.meta_hash)
+             ))
+             OR (v.voter_role = 'SPO' AND v.voted_power >= ?1)
+           )
+           AND (
+             r.ga_id IS NULL
+             OR (r.status = 'failed' AND r.attempts < ?2 AND ${RETRY_DUE_SQL} < ?3)
+             OR IFNULL(r.anchor_url, '') <> v.meta_url
+           )`;
+
 /**
  * Above-threshold DRep and SPO votes that have an anchor (url + hash) and no
  * successful rationale row yet (or a failed one that is due for a retry). A row
@@ -212,17 +230,7 @@ export async function getRationaleFetchQueue(
          FROM drep_votes v
          LEFT JOIN dreps d ON d.drep_id = v.voter_id
          LEFT JOIN action_rationale r ON r.ga_id = v.ga_id AND r.voter_id = v.voter_id
-        WHERE v.meta_url IS NOT NULL AND v.meta_url != ''
-          AND v.meta_hash IS NOT NULL AND v.meta_hash != ''
-          AND (
-            (v.voter_role = 'DRep' AND CAST(d.voting_power AS INTEGER) >= ?1)
-            OR (v.voter_role = 'SPO' AND v.voted_power >= ?1)
-          )
-          AND (
-            r.ga_id IS NULL
-            OR (r.status = 'failed' AND r.attempts < ?2 AND ${RETRY_DUE_SQL} < ?3)
-            OR IFNULL(r.anchor_url, '') <> v.meta_url
-          )
+        WHERE ${FETCH_QUEUE_WHERE}
         LIMIT 1`,
     )
     .bind(opts.minPower, MAX_ATTEMPTS, now, RETRY_AFTER_1_MS, RETRY_AFTER_2_MS, RETRY_AFTER_LATER_MS)
@@ -236,17 +244,7 @@ export async function getRationaleFetchQueue(
          FROM drep_votes v
          LEFT JOIN dreps d ON d.drep_id = v.voter_id
          LEFT JOIN action_rationale r ON r.ga_id = v.ga_id AND r.voter_id = v.voter_id
-         WHERE v.meta_url IS NOT NULL AND v.meta_url != ''
-           AND v.meta_hash IS NOT NULL AND v.meta_hash != ''
-           AND (
-             (v.voter_role = 'DRep' AND CAST(d.voting_power AS INTEGER) >= ?1)
-             OR (v.voter_role = 'SPO' AND v.voted_power >= ?1)
-           )
-           AND (
-             r.ga_id IS NULL
-             OR (r.status = 'failed' AND r.attempts < ?2 AND ${RETRY_DUE_SQL} < ?3)
-             OR IFNULL(r.anchor_url, '') <> v.meta_url
-           )
+         WHERE ${FETCH_QUEUE_WHERE}
          ORDER BY CASE WHEN r.ga_id IS NULL OR IFNULL(r.anchor_url, '') <> v.meta_url THEN 0 ELSE r.attempts END,
                   CASE v.voter_role WHEN 'DRep' THEN CAST(d.voting_power AS INTEGER) ELSE v.voted_power END DESC, v.voter_id
          LIMIT ?7`,
