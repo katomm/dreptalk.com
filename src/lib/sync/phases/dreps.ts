@@ -222,9 +222,10 @@ export const drepPhases: readonly SyncPhaseDef<DrepSyncContext>[] = [
     },
   },
   {
-    // Sweep historical re-votes into drep_vote_history (drives the vote-change
-    // stat and the "changed from X" chips for changes that predate live
-    // tracking). A few actions drain per run; no-op once every action is swept.
+    // Complete drep_vote_history from the chain with the superseded votes the
+    // live tracking missed (drives the vote-change stat and the "changed from X"
+    // chips). Active actions are swept on every run, decided ones once more
+    // after their final vote pull.
     name: 'vote-history-sweep',
     run: async (ctx) => {
       const sweep = await backfillVoteHistorySweep({ koios: ctx.koios, db: ctx.db, now: Date.now() });
