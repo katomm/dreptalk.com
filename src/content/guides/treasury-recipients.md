@@ -7,7 +7,7 @@ order: 94
 updated: 2026-12-30
 faqs:
   - q: "Does paid mean the money was spent?"
-    a: "No. Paid means the treasury sent the ada to the recipient address. Many recipients are treasury contracts that hold the funds and pay vendors later, so the money can still sit there."
+    a: "No. Paid means the treasury sent the ada to the recipient address. Many recipients are treasury contracts that hold the funds and pay vendors later, so the money can still sit there. Where project data is public, the address page shows how much has been withdrawn since."
   - q: "Why do ratified withdrawals not count as paid?"
     a: "A withdrawal moves ada only when it is enacted. A ratified action waits for the next epoch boundary, and the page counts it once the chain has carried it out."
   - q: "Who decides the names of the addresses?"
@@ -24,7 +24,7 @@ The [treasury recipients page](/treasury/recipients/) follows the ada that left 
 
 Paid counts enacted withdrawals only. A treasury withdrawal moves ada once the chain enacts it, at the epoch boundary after ratification. Actions that are still open, ratified but not yet enacted, expired or dropped never moved any ada, so they appear in an address's history with their status but add nothing to its paid total. The table marks requests that can still be paid as "still open", separate from the ones that ended without a payout.
 
-Paid also describes the treasury side only. Several recipients are treasury contracts, smart contracts that receive a budget in one withdrawal and pay vendors and milestones from it over time. The page shows what the treasury sent to such a contract. What the contract has paid out since is not part of these figures. A large share for a contract address means a large budget was entrusted to it, the spending behind it happens later and further down the line.
+Paid also describes the treasury side only. Several recipients are treasury contracts, smart contracts that receive a budget in one withdrawal and pay vendors and milestones from it over time. The paid figures show what the treasury sent to such a contract. For contracts with public project data, the address page also shows where the money went next: withdrawn by projects, still committed, paid directly, returned to the treasury or still held. Withdrawn means a project took the payment out of its contract. It does not say whether the work was accepted. A large share for a contract address means a large budget was entrusted to it, the spending behind it happens later and further down the line.
 
 ## How addresses get their names
 
