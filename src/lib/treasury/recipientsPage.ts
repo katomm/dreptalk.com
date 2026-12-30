@@ -3,7 +3,7 @@
 // bar, chart, table, CSV and share card all read one result. The loader only
 // does the three reads.
 import type { RecipientLabel } from '../../../config/treasury-recipients.js';
-import { txExplorerUrl, type CardanoNetwork, type NetworkConfig } from '../config/network.js';
+import type { NetworkConfig } from '../config/network.js';
 import { listEpochBalances } from '../db/governanceEpochStats.js';
 import { getProtocolParams } from '../db/protocolParams.js';
 import { countEnactedWithoutPayload, listAllTreasuryRows } from '../db/treasury.js';
@@ -54,15 +54,12 @@ export interface RunwaySection {
 }
 
 export interface RecipientsPageData {
-  network: CardanoNetwork;
   summaries: RecipientSummary[];
   labels: Map<string, AddressLabel | null>;
   /** Stored contract names by stake address, any status. */
   contractNames: Map<string, StoredContractName>;
   /** Recipients whose page shows where the money went next. */
   flowLinks: FlowLink[];
-  /** Live topic slug by action id, for label source links. */
-  slugs: Map<string, string | null>;
   totalPaid: bigint;
   /** Addresses that received a payout. */
   paidAddressCount: number;
@@ -138,12 +135,10 @@ export function buildRecipientsPage(inp: BuildInput): RecipientsPageData {
   }
 
   return {
-    network: inp.cfg.network,
     summaries,
     labels,
     contractNames,
     flowLinks: flowLinks(summaries, labels, contractNames, inp.withFlows ?? new Set()),
-    slugs: new Map(inp.rows.map((r) => [r.id, r.slug])),
     totalPaid: sumPaid(summaries),
     paidAddressCount: counts.paid,
     requestedOnlyCount: counts.requestedOnly,
@@ -304,7 +299,7 @@ export interface DisplayName {
 /**
  * How an address is named everywhere: the proposal-text label, else the name
  * its contract published on chain, else the shortened stake address. The
- * proposer relation is a badge, never a name.
+ * proposer relation is a note, never a name.
  */
 export function displayName(s: RecipientSummary, label: AddressLabel | null, contract: StoredContractName | undefined): DisplayName {
   const named = contract?.status === 'named' && contract.label ? contract : null;
@@ -324,23 +319,18 @@ export interface RecipientRowView {
   name: string;
   /** Full stake address under the name whenever the name is not the address itself. */
   showAddress: boolean;
-  badge: { kind: 'proposal' | 'contract' | 'proposer'; text: string; href: string | null } | null;
+  /** Set when nothing names the address but the proposer of an action owns it. */
+  proposerNote: string | null;
 }
 
-/** One row of the recipient table. */
-export function recipientRowView(
-  s: RecipientSummary,
-  label: AddressLabel | null,
-  contract: StoredContractName | undefined,
-  network: CardanoNetwork,
-  sourceSlug: string | null = null,
-): RecipientRowView {
+/** One row of the recipient table. Where a name comes from is shown on the address page. */
+export function recipientRowView(s: RecipientSummary, label: AddressLabel | null, contract: StoredContractName | undefined): RecipientRowView {
   const n = displayName(s, label, contract);
-  let badge: RecipientRowView['badge'] = null;
-  if (n.source === 'proposal') badge = { kind: 'proposal', text: 'Named in proposal', href: sourceSlug ? `/t/${sourceSlug}/` : null };
-  else if (n.source === 'contract' && n.publishTx) badge = { kind: 'contract', text: 'Named by its contract', href: txExplorerUrl(network, n.publishTx) };
-  else if (label?.kind === 'proposer') badge = { kind: 'proposer', text: `Same address as the proposer, ${label.name}`, href: null };
-  return { name: n.text, showAddress: n.source !== 'address' && s.address != null, badge };
+  return {
+    name: n.text,
+    showAddress: n.source !== 'address' && s.address != null,
+    proposerNote: n.source === 'address' && label?.kind === 'proposer' ? `Same address as the proposer, ${label.name}` : null,
+  };
 }
 
 /** "Submitted by Intersect (46), Input Output (11) and 3 more". */

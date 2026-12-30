@@ -28,11 +28,11 @@ Paid also describes the treasury side only. Several recipients are treasury cont
 
 ## How addresses get their names
 
-A stake address carries no name on chain, so every name on the page comes with a source, shown as a small badge next to it. DRepTalk only uses sources that tie a name to one exact address.
+A stake address carries no name on chain, so every name on the page comes with a source, shown under the heading of the address page. DRepTalk only uses sources that tie a name to one exact address.
 
-**Named in proposal.** The proposer of a governance action wrote this exact address into the action's text and said what it is, for example the budget address of a named project. DRepTalk keeps a curated list of these, each entry with the quoted passage from the action, and the badge links to that action's discussion.
+**Named in proposal.** The proposer of a governance action wrote this exact address into the action's text and said what it is, for example the budget address of a named project. DRepTalk keeps a curated list of these, each entry with the quoted passage from the action, and the source links to that action's discussion.
 
-**Named by its contract.** Treasury contracts built on the open TOM metadata standard publish a name for themselves on chain when they are registered. DRepTalk only accepts that name when the contract has proven it controls the address: one of its own transactions withdrew from this stake account, which only the contract itself can authorize, and its registry names the same script. The badge links to the transaction that published the name. When an address already has a name from a proposal, the contract's own name appears as a second line, "On chain", under the heading of the address page.
+**Named by its contract.** Treasury contracts built on the open TOM metadata standard publish a name for themselves on chain when they are registered. DRepTalk only accepts that name when the contract has proven it controls the address: one of its own transactions withdrew from this stake account, which only the contract itself can authorize, and its registry names the same script. The source links to the transaction that published the name. When an address already has a name from a proposal, the contract's own name appears as a second line, "On chain", under the heading of the address page.
 
 **Same address as the proposer.** When every withdrawal naming an address was submitted by that same address, and the address belongs to a [known proposer](/help/proposers/), the page shows the proposer's name. That is a weaker statement than the other two: it says who asked for the money and received it, not what the budget is for.
 

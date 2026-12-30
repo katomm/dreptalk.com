@@ -247,9 +247,12 @@ describe('contract names', () => {
     const { recipientRowView } = await import('./recipientsPage.js');
     const d = buildRecipientsPage({ rows: [row('enacted', pay([A, 1]))], balances: [], currentEpoch: null, cfg, nowSec: now, labels: [] });
     const s = d.summaries[0];
-    const v = recipientRowView(s, null, contract(s.address as string), 'mainnet');
-    expect(v).toMatchObject({ name: 'Hlabs Treasury', showAddress: true, badge: { kind: 'contract', href: expect.stringContaining('p'.repeat(64)) } });
-    expect(recipientRowView(s, null, undefined, 'mainnet')).toMatchObject({ showAddress: false, badge: null });
+    const v = recipientRowView(s, null, contract(s.address as string));
+    expect(v).toEqual({ name: 'Hlabs Treasury', showAddress: true, proposerNote: null });
+    expect(recipientRowView(s, null, undefined)).toMatchObject({ showAddress: false, proposerNote: null });
+    const proposer = { kind: 'proposer' as const, name: 'Intersect' };
+    expect(recipientRowView(s, proposer, undefined).proposerNote).toBe('Same address as the proposer, Intersect');
+    expect(recipientRowView(s, proposer, contract(s.address as string)).proposerNote).toBeNull();
   });
 
   it('writes contract_name in the CSV', () => {

@@ -91,7 +91,7 @@ const statCards: VitalCard[] = data
             <h2 class="tr-h2">Recipient addresses</h2>
             <a href="/treasury/recipients.csv" class="tr-csv">CSV</a>
           </div>
-          <RecipientTable summaries={data.summaries} labels={data.labels} slugs={data.slugs} contractNames={data.contractNames} network={data.network} />
+          <RecipientTable summaries={data.summaries} labels={data.labels} contractNames={data.contractNames}/>
         </section>
       )}
     </>
