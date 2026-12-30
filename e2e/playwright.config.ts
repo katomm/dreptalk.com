@@ -20,6 +20,10 @@ if (tier === 'write' && runnerProcess && process.argv.filter((a) => a.endsWith('
   throw new Error('DREPTALK_E2E_CHAIN=write runs exactly one spec file, name it on the command line');
 }
 
+// The chain specs a read run may collect. An allow list, so a new chain spec
+// counts as a write spec until it is named here.
+const READ_SPECS = ['drep-login.spec.ts'];
+
 const devServer = {
   command: `npm run dev -- --host 127.0.0.1 --port ${PORT}`,
   cwd: '..',
@@ -38,6 +42,7 @@ const koiosFixture = {
 export default defineConfig({
   testDir: tier === 'mock' ? 'tests' : 'tests/chain',
   testIgnore: tier === 'mock' ? 'chain/**' : undefined,
+  testMatch: tier === 'read' ? READ_SPECS.map((file) => `**/${file}`) : undefined,
   timeout: 90_000,
   workers: 1,
   outputDir: '../test-results',
