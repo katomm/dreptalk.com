@@ -73,7 +73,7 @@ describe('buildRecipientsPage', () => {
 
   it('shows the newest synced balance on the tile and keeps the runway at the closed epoch', () => {
     const d = buildRecipientsPage({
-      rows: [], balances: balances(500, 670), currentEpoch: 671, latestTreasury: { epoch: 671, lovelace: 9n }, cfg, nowSec: now, labels: [],
+      rows: [], balances: balances(500, 670), currentEpoch: 671, latestTreasury: { epoch: 671, treasury: 9n }, cfg, nowSec: now, labels: [],
     });
     expect([d.treasury, d.treasuryEpoch]).toEqual([9n, 671]);
     expect(d.runway?.inputs.lastClosedEpoch).toBe(670);

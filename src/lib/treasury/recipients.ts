@@ -5,6 +5,7 @@
 // start of its enactment epoch, a request to its submission time.
 import { epochStartUnix, type NetworkConfig } from '../config/network.js';
 import { pct4 } from '../format/pct.js';
+import { OPEN_STATUSES } from '../governance/view.js';
 import { recipientKeyId, recipientKeyToBech32, treasuryEntries, type RecipientKey } from '../governance/onchain.js';
 
 /** One TreasuryWithdrawals row of governance_actions, payload as raw text. */
@@ -52,7 +53,8 @@ export interface RecipientSummary {
 
 export const UNKNOWN_RECIPIENT_ID = 'unknown';
 
-const OPEN_STATUSES = new Set(['active', 'pending', 'ratified']);
+/** In voting, or ratified and waiting for enactment. */
+const PAYABLE_STATUSES = new Set<string>([...OPEN_STATUSES, 'ratified']);
 
 function parsePayload(text: string): unknown {
   try {
@@ -112,7 +114,7 @@ export function groupRecipients(rows: TreasuryActionRow[], cfg: NetworkConfig): 
         }
       } else {
         notPaid += s.lovelace;
-        if (OPEN_STATUSES.has(s.action.status)) open += s.lovelace;
+        if (PAYABLE_STATUSES.has(s.action.status)) open += s.lovelace;
       }
       proposers.set(s.action.returnAddress, (proposers.get(s.action.returnAddress) ?? 0) + 1);
     }

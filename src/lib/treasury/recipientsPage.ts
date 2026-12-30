@@ -80,7 +80,7 @@ export interface BuildInput {
   balances: EpochBalance[];
   currentEpoch: number | null;
   /** Newest synced treasury balance, from the protocol params row. */
-  latestTreasury?: { epoch: number; lovelace: bigint } | null;
+  latestTreasury?: { epoch: number; treasury: bigint } | null;
   cfg: NetworkConfig;
   nowSec: number;
   labels?: readonly RecipientLabel[];
@@ -90,12 +90,16 @@ export interface BuildInput {
   contractNames?: Map<string, StoredContractName>;
 }
 
-function paidAddressCount(summaries: RecipientSummary[]): number {
-  return summaries.filter((s) => s.id !== UNKNOWN_RECIPIENT_ID && s.paid > 0n).length;
+/** Known addresses with a payout, and those only ever requested for. */
+function addressCounts(summaries: RecipientSummary[]): { paid: number; requestedOnly: number } {
+  const known = summaries.filter((s) => s.id !== UNKNOWN_RECIPIENT_ID);
+  const paid = known.filter((s) => s.paid > 0n).length;
+  return { paid, requestedOnly: known.length - paid };
 }
 
 export function buildRecipientsPage(inp: BuildInput): RecipientsPageData {
   const summaries = groupRecipients(inp.rows, inp.cfg);
+  const counts = addressCounts(summaries);
   const labels = new Map(summaries.map((s) => [s.id, labelFor(s, inp.cfg.network, inp.labels)]));
   const segments = concentrationSegments(summaries);
   const L = inp.currentEpoch != null ? inp.currentEpoch - 1 : null;
@@ -104,7 +108,7 @@ export function buildRecipientsPage(inp: BuildInput): RecipientsPageData {
   const tileLimit = L ?? Math.max(...inp.balances.map((b) => b.epoch)) - 1;
 
   const closed = inp.balances.filter((b) => b.epoch <= tileLimit);
-  const lastTreasury = [...closed].reverse().find((b) => b.treasury != null);
+  const tile = inp.latestTreasury ?? [...closed].reverse().find((b) => b.treasury != null);
 
   let undatedPayouts = 0;
   for (const r of inp.rows) if (r.status === 'enacted' && r.enactedEpoch == null) undatedPayouts++;
@@ -133,10 +137,10 @@ export function buildRecipientsPage(inp: BuildInput): RecipientsPageData {
     contractNames: inp.contractNames ?? new Map(),
     slugs: new Map(inp.rows.map((r) => [r.id, r.slug])),
     totalPaid: sumPaid(summaries),
-    paidAddressCount: paidAddressCount(summaries),
-    requestedOnlyCount: summaries.filter((s) => s.id !== UNKNOWN_RECIPIENT_ID && s.paid === 0n).length,
-    treasury: inp.latestTreasury?.lovelace ?? lastTreasury?.treasury ?? null,
-    treasuryEpoch: inp.latestTreasury?.epoch ?? lastTreasury?.epoch ?? null,
+    paidAddressCount: counts.paid,
+    requestedOnlyCount: counts.requestedOnly,
+    treasury: tile?.treasury ?? null,
+    treasuryEpoch: tile?.epoch ?? null,
     paidLast12: L != null ? paidInEpochs(summaries, L - (EPOCHS_PER_YEAR - 1), L) : 0n,
     segments,
     quarters: paidByQuarter(summaries, segments.map((s) => s.id), inp.nowSec),
@@ -155,7 +159,7 @@ export async function loadRecipientsPage(db: D1Database, cfg: NetworkConfig, now
   ]);
   const latestTreasury =
     params?.treasuryLovelace && params.treasuryEpoch != null
-      ? { epoch: params.treasuryEpoch, lovelace: BigInt(params.treasuryLovelace) }
+      ? { epoch: params.treasuryEpoch, treasury: BigInt(params.treasuryLovelace) }
       : null;
   return buildRecipientsPage({ rows, balances, currentEpoch: params?.epoch ?? null, latestTreasury, cfg, nowSec, enactedWithoutPayload, contractNames });
 }
@@ -216,16 +220,17 @@ export function recipientsTeaser(
   const segments = concentrationSegments(summaries);
   const [top] = segments;
   if (!top?.summary) return null;
-  const label = labelFor(top.summary, cfg.network, labels);
+  const labelById = new Map(summaries.map((s) => [s.id, labelFor(s, cfg.network, labels)]));
+  const label = labelById.get(top.id) ?? null;
   const name = displayName(top.summary, label, contractNames?.get(top.summary.address ?? ''));
   return {
     totalPaid: sumPaid(summaries),
-    addressCount: paidAddressCount(summaries),
+    addressCount: addressCounts(summaries).paid,
     topName: name.text,
     topNamed: name.source !== 'address',
     topPct: top.pct,
     segments,
-    labels: new Map(summaries.map((s) => [s.id, labelFor(s, cfg.network, labels)])),
+    labels: labelById,
     contractNames: contractNames ?? new Map(),
   };
 }

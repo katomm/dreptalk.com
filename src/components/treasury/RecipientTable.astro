@@ -36,7 +36,7 @@ const rows = summaries.map((s) => {
     who: proposersLine(s),
     paid: formatAda(String(s.paid)),
     open: s.open > 0n ? formatAda(String(s.open)) : null,
-    notPaid: s.notPaid > s.open ? formatAda(String(s.notPaid - s.open)) : null,
+    ended: s.notPaid > s.open ? formatAda(String(s.notPaid - s.open)) : null,
     search: [view.name, s.address, contractNames.get(s.address ?? '')?.label, view.badge?.text, proposersLine(s, Infinity)]
       .filter(Boolean)
       .join(' ')
@@ -91,7 +91,7 @@ const rest = rows.slice(10);
         <div class="rtab__amt">
           <div>{r.paid}</div>
           {r.open && <div class="rtab__open-amt">{r.open} still open</div>}
-          {r.notPaid && <div class="rtab__open-amt">{r.notPaid} not paid</div>}
+          {r.ended && <div class="rtab__open-amt">{r.ended} not paid</div>}
         </div>
       </div>
     ));
