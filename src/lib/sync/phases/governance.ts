@@ -5,6 +5,7 @@
 // its own trigger, phases/notifications.ts, so it gets its own D1 query budget.
 
 import { syncContractNames, type ContractNameKoios } from '../../treasury/contractNamesSync.js';
+import { syncContractFlows, type FlowKoios, type FlowSource } from '../../treasury/contractFlowsSync.js';
 import { bytesToHex } from '../../crypto/hex.js';
 import {
   syncGovernanceActions,
@@ -62,10 +63,14 @@ export interface GovernanceSyncContext extends CoreSyncContext {
    * which gates the review-announce phase out. */
   site: SiteFetcher | null;
   /**
-   * Koios client for the treasury-contract-names phase: no retries and a short
-   * timeout, so its request budget bounds the real requests of a tick.
+   * Koios client for the treasury-contract-names and treasury-flows phases: no
+   * retries and a short timeout, so the requests a phase makes are the real
+   * requests of a tick.
    */
-  contractNamesKoios: ContractNameKoios;
+  contractNamesKoios: ContractNameKoios & FlowKoios;
+  /** SundaeSwap's treasury API. Null while SUNDAE_TREASURY_URL is unset or
+   * empty, which gates the treasury-flows phase out entirely. */
+  flowSource: FlowSource | null;
   state: GovernanceSyncState;
   /** Counts every D1 query of the run, so the DRep groups phase sizes its work to what is left. */
   meter: QueryMeter;
@@ -458,6 +463,18 @@ export const governancePhases: readonly SyncPhaseDef<GovernanceSyncContext>[] = 
     run: async (ctx) => {
       const r = await syncContractNames({ db: ctx.db, koios: ctx.contractNamesKoios, cfg: ctx.cfg, now: ctx.now });
       return { items: r.checked ? 1 : 0, failed: r.failed };
+    },
+  },
+  {
+    // What the treasury contracts did with their money, at most hourly: one
+    // request to the treasury API and three to Koios. Before drep-groups,
+    // which must stay last.
+    name: 'treasury-flows',
+    when: (ctx) => ctx.heavy && ctx.flowSource != null,
+    run: async (ctx) => {
+      if (!ctx.flowSource) return { items: 0, failed: 0 };
+      const r = await syncContractFlows({ db: ctx.db, koios: ctx.contractNamesKoios, source: ctx.flowSource, cfg: ctx.cfg, now: ctx.now });
+      return { items: r.checked, failed: r.failed };
     },
   },
   {
