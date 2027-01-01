@@ -32,13 +32,15 @@ const { category, categories, stats, now, pager } = Astro.props;
 
 <Breadcrumbs items={[{ label: category.name }]} />
 
-<div style="display:flex;justify-content:space-between;align-items:baseline;gap:1rem;margin-bottom:1.5rem;">
-  <div>
+<div class="cat-head">
+  <div class="cat-head__text">
     <h1 style="margin:0 0 0.25rem;">{category.name}</h1>
     <p style="margin:0;color:var(--muted);font-size:0.875rem;">
       {category.description}
     </p>
   </div>
+  {/* One optional action for the category, top right, below the text on phones. */}
+  <slot name="head-action" />
 </div>
 
 <div class="cat-layout">
@@ -65,6 +67,20 @@ const { category, categories, stats, now, pager } = Astro.props;
 </div>
 
 <style>
+  .cat-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem 1rem;
+    margin-bottom: 1.5rem;
+  }
+  /* The basis makes the action wrap below the text on phones. */
+  .cat-head__text {
+    flex: 1 1 20rem;
+    min-width: 0;
+  }
+
   /* Category two-column layout: sidebar on the left, list in the main column.
      Single column below 60rem; the sidebar is hidden there in favor of the
      mobile category chip row. */

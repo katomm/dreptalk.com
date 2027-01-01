@@ -335,6 +335,9 @@ const breadcrumbLd = {
     )}
 
     <CategoryShell category={category} categories={allCategories} stats={catStats} now={now} pager={pager}>
+      {isProposalDraftsCategory && canInviteDrafters && (
+        <a slot="head-action" class="btn btn-secondary" href="/home/#draft-invites">Invite someone to draft</a>
+      )}
       {isGovernanceCategory ? (
         <>
           <div class="ga-controls">
@@ -515,8 +518,7 @@ const breadcrumbLd = {
           )}
           {isProposalDraftsCategory && canInviteDrafters && (
             <p class="svy-help">
-              Know someone without a governance role who wants feedback on a proposal?{' '}
-              <a href="/home/#draft-invites">Invite them to open a draft</a>.{' '}
+              Know someone without a governance role who wants feedback on a proposal? Invite them to open a draft.{' '}
               <a href="/help/get-feedback-on-a-proposal/">How proposal drafts work</a>.
             </p>
           )}
