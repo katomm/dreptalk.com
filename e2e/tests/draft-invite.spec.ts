@@ -21,7 +21,7 @@ const BODY_EDITED = `The revised version of an invited draft, run ${RUN}.`;
 const REPLY = `Reply from the invited author, run ${RUN}`;
 const DRAFTS = '/c/proposal-drafts/';
 const NO_INVITE_HINT = 'Opening a draft takes a governance role or an invite.';
-const INVITE_LINK = 'Invite them to open a draft';
+const INVITE_LINK = 'Invite someone to draft';
 
 /** A topic create POST, as the category composer sends it. */
 const isCreateTopic = (r: { url(): string; request(): { method(): string } }): boolean =>
