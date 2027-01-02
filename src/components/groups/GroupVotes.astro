@@ -29,8 +29,9 @@ const pageHref = (n: number): string => `/groups/${groupId}/${sectionPageQuery(s
 ---
 
 {rows.length > 0 && (
-  <section class="gv" id="votes">
-    <h2 class="gv__h">Votes</h2>
+  <section class="gv">
+    {/* The anchor sits on the heading: a hash link opens every details inside its target. */}
+    <h2 class="gv__h" id="votes">Votes</h2>
     <p class="gv__note">How the members voted, each with their own DRep. Decided actions show who was a member when voting ended.</p>
     <table class="gv__table">
       <thead>
@@ -92,8 +93,8 @@ const pageHref = (n: number): string => `/groups/${groupId}/${sectionPageQuery(s
 )}
 
 <style>
-  .gv { margin: 0 0 2rem; scroll-margin-top: 5rem; }
-  .gv__h { font-size: 1.125rem; margin: 0 0 0.25rem; }
+  .gv { margin: 0 0 2rem; }
+  .gv__h { font-size: 1.125rem; margin: 0 0 0.25rem; scroll-margin-top: 5rem; }
   .gv__note { color: var(--muted); font-size: 0.875rem; margin: 0 0 0.75rem; }
   .gv__table { width: 100%; border-collapse: collapse; }
   .gv__table th { text-align: left; font-size: 0.75rem; font-weight: 600; color: var(--muted); padding: 0.4rem 0.75rem 0.4rem 0; border-bottom: 1px solid var(--border); vertical-align: bottom; }
