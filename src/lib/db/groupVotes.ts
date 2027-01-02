@@ -1,11 +1,11 @@
 /// <reference types="@cloudflare/workers-types" />
 // Reads for how the members of DRep groups voted: the vote section of a group page and the groups
 // on the Votes tab of an action. The rules of who counts live in ../groups/groupVotes.ts.
-import type { EventRef } from 'drep-groups';
+import { comparePos, type EventRef, effectiveClose } from 'drep-groups';
 import { resolveNetwork } from '../config/network.js';
 import { lateVoterIds } from '../governance/lateVotes.js';
-import { CONCLUDED_STATUSES, OPEN_STATUSES } from '../governance/view.js';
-import { refBinds, refFromCols, type Row } from '../groups/codec.js';
+import { CONCLUDED_STATUSES, governanceActionTitle, OPEN_STATUSES } from '../governance/view.js';
+import { instanceFromRow, optNum, optStr, posOrNull, refBinds, refFromCols, type Row } from '../groups/codec.js';
 import {
   countingMembers,
   countVotes,
@@ -16,42 +16,37 @@ import {
   sameVote,
   type VoteCounts,
   type VotedAction,
-  votingEndEpoch,
+  concludedEndEpoch,
 } from '../groups/groupVotes.js';
 import { groupIdString } from '../groups/ids.js';
+import { certPos } from '../groups/store/commit.js';
 import { KEYED, KEYED_WIDTH } from '../groups/store/queries.js';
 import { keyedStatements } from '../groups/store/recovery.js';
 import { pageRead } from './drepGroups.js';
 import { type Drep, getDrepsByIds } from './dreps.js';
-import { liveVoteSql } from './drepVotes.js';
+import { type ActionVote, liveVoteSql } from './drepVotes.js';
 import { chunked, D1_MAX_BINDS, sqlPlaceholders } from './sql.js';
 
 /** Actions on one page of a group's votes. */
 export const GROUP_VOTES_PAGE_SIZE = 20;
 /** Members an action needs before its group shows on the Votes tab. */
-export const ACTION_GROUP_MIN_MEMBERS = 2;
+const ACTION_GROUP_MIN_MEMBERS = 2;
 
-const optNum = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
-const optStr = (v: unknown): string | null => (v === null || v === undefined ? null : String(v));
 
 /** Every confirmed stay in each group by group id, in join order. */
-export async function groupMemberships(db: D1Database, groups: EventRef[]): Promise<Map<string, Membership[]>> {
+async function groupMemberships(db: D1Database, groups: EventRef[]): Promise<Map<string, Membership[]>> {
   const stmts = keyedStatements(db, KEYED.memberships, KEYED_WIDTH.memberships, groups, refBinds);
   const out = new Map<string, Membership[]>();
   if (stmts.length === 0) return out;
-  const rows = (await db.batch<Row>(stmts)).flatMap((r) => r.results ?? []);
-  const cols = ['joined_h', 'joined_ti', 'joined_ph', 'joined_ix'] as const;
-  rows.sort((a, b) => cols.reduce((d, c) => d || Number(a[c]) - Number(b[c]), 0));
-  for (const r of rows) {
-    const id = groupIdString(refFromCols(r.group_tx, r.group_ix));
-    // The earliest event ends the stay. Block times grow with the chain position.
-    const ends = [r.closed_time, r.dissolved_time, r.retired_time].flatMap((t) => optNum(t) ?? []);
-    const stay: Membership = {
-      drepId: String(r.drep_id),
-      from: optNum(r.from_time),
-      to: ends.length > 0 ? Math.min(...ends) : null,
-      open: r.closed_h === null && r.dissolved_h === null && r.retired_h === null,
-    };
+  const rows = (await db.batch<Row>(stmts))
+    .flatMap((r) => r.results ?? [])
+    .map((r) => ({ r, inst: instanceFromRow(r) }))
+    .sort((a, b) => comparePos(a.inst.joinedAt, b.inst.joinedAt));
+  for (const { r, inst } of rows) {
+    const id = groupIdString(inst.group);
+    const end = effectiveClose(inst, posOrNull(r, 'dis'), r.u_h === null ? null : certPos(r));
+    const endTime = end?.reason === 'retired' ? r.retired_time : end?.reason === 'dissolved' ? r.dissolved_time : r.closed_time;
+    const stay: Membership = { drepId: String(r.drep_id), from: optNum(r.from_time), to: end ? optNum(endTime) : null, open: end === null };
     const list = out.get(id);
     if (list) list.push(stay);
     else out.set(id, [stay]);
@@ -61,7 +56,7 @@ export async function groupMemberships(db: D1Database, groups: EventRef[]): Prom
 
 export interface GroupVoteRow {
   id: string;
-  title: string | null;
+  title: string;
   slug: string | null;
   open: boolean;
   /** The epoch voting ended in, null while it is open. */
@@ -91,7 +86,7 @@ export async function groupVotesPage(db: D1Database, group: EventRef, network: s
       groupMemberships(db, [group]),
       db
         .prepare(
-          `SELECT g.id, g.status, g.ratified_epoch, g.decided_epoch, g.expiry_epoch, g.title, t.slug FROM governance_actions g
+          `SELECT g.id, g.status, g.ratified_epoch, g.decided_epoch, g.expiry_epoch, g.type, g.title, t.slug FROM governance_actions g
            LEFT JOIN topics t ON t.id = g.topic_id AND t.deleted = 0 WHERE g.status IN (${sqlPlaceholders(statuses)})`,
         )
         .bind(...statuses)
@@ -102,9 +97,9 @@ export async function groupVotesPage(db: D1Database, group: EventRef, network: s
     const cfg = resolveNetwork(network);
     const actions = (actionRows.results ?? [])
       .map((r) => {
-        const action: VotedAction = { id: String(r.id), status: String(r.status), ratifiedEpoch: optNum(r.ratified_epoch), decidedEpoch: optNum(r.decided_epoch) };
+        const action: VotedAction = { id: String(r.id), status: String(r.status), ratifiedEpoch: optNum(r.ratified_epoch), decidedEpoch: optNum(r.decided_epoch), expiryEpoch: optNum(r.expiry_epoch) };
         // Open actions sort by their expiry, so the ones submitted last come first like the decided ones.
-        return { action, title: optStr(r.title), slug: optStr(r.slug), sort: votingEndEpoch(action) ?? Number(r.expiry_epoch ?? 0), members: countingMembers(stays, action, cfg) };
+        return { action, title: governanceActionTitle({ title: optStr(r.title), type: String(r.type), id: action.id }), slug: optStr(r.slug), sort: concludedEndEpoch(action) ?? action.expiryEpoch ?? 0, members: countingMembers(stays, action, cfg) };
       })
       .filter((a) => a.members.length > 0)
       .sort((a, b) => Number(isOpenAction(b.action)) - Number(isOpenAction(a.action)) || b.sort - a.sort || (a.action.id < b.action.id ? -1 : 1));
@@ -128,14 +123,15 @@ export async function groupVotesPage(db: D1Database, group: EventRef, network: s
       ),
       getDrepsByIds(db, drepIds),
     ]);
-    const votes = new Map<string, Array<{ voter_id: string; vote: string; block_time: number | null }>>(gaIds.map((id) => [id, []]));
+    const votes = new Map(gaIds.map((id) => [id, new Map<string, { voter_id: string; vote: string; block_time: number | null }>()]));
     for (const r of voteRows.flatMap((x) => x.results ?? [])) {
-      votes.get(String(r.ga_id))?.push({ voter_id: String(r.voter_id), vote: String(r.vote), block_time: optNum(r.block_time) });
+      const voterId = String(r.voter_id);
+      votes.get(String(r.ga_id))?.set(voterId, { voter_id: voterId, vote: String(r.vote), block_time: optNum(r.block_time) });
     }
     const rows = onPage.map(({ action, title, slug, members }): GroupVoteRow => {
-      const cast = votes.get(action.id) ?? [];
-      const mv = memberVotes(members, new Map(cast.map((v) => [v.voter_id, v])), lateVoterIds(cast, action, network));
-      return { id: action.id, title, slug, open: isOpenAction(action), epoch: votingEndEpoch(action), votes: mv, counts: countVotes(mv), same: sameVote(mv) };
+      const cast = votes.get(action.id) ?? new Map();
+      const mv = memberVotes(members, cast, lateVoterIds([...cast.values()], action, network));
+      return { id: action.id, title, slug, open: isOpenAction(action), epoch: concludedEndEpoch(action), votes: mv, counts: countVotes(mv), same: sameVote(mv) };
     });
     return { rows, dreps, page: shown, totalPages };
   });
@@ -155,7 +151,7 @@ export interface ActionGroup {
 export async function actionGroups(
   db: D1Database,
   action: VotedAction,
-  votes: ReadonlyMap<string, { role: string; vote: string; block_time: number | null }>,
+  votes: ReadonlyMap<string, Pick<ActionVote, 'role' | 'vote' | 'block_time'>>,
   network: string,
 ): Promise<ActionGroup[]> {
   const voters = [...votes].flatMap(([id, v]) => (v.role === 'DRep' ? [{ voter_id: id, block_time: v.block_time }] : []));
@@ -172,15 +168,14 @@ export async function actionGroups(
     const cfg = resolveNetwork(network);
     const late = lateVoterIds(voters, action, network);
     return [...groups]
+      .sort(([idA, a], [idB, b]) => (a.power > b.power ? -1 : a.power < b.power ? 1 : idA < idB ? -1 : 1))
       .map(([groupId, g]) => ({
         groupId,
         name: g.name,
         image: g.image,
-        power: g.power,
         counts: countVotes(memberVotes(countingMembers(memberships.get(groupId) ?? [], action, cfg), votes, late)),
       }))
       .filter((g) => g.counts.members >= ACTION_GROUP_MIN_MEMBERS && g.counts.voted + g.counts.late > 0)
-      .sort((a, b) => b.counts.voted - a.counts.voted || (a.power > b.power ? -1 : a.power < b.power ? 1 : 0) || (a.groupId < b.groupId ? -1 : 1))
-      .map(({ power: _, ...g }) => g);
+      .sort((a, b) => b.counts.voted - a.counts.voted);
   });
 }

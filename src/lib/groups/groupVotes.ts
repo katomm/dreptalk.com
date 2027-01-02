@@ -1,7 +1,8 @@
 // How the members of a DRep group voted: who counts for an action and the head counts of their
 // votes. A group casts no vote of its own, so nothing here is weighted or called a group position.
 import { epochStartUnix, type NetworkConfig } from '../config/network.js';
-import { CONCLUDED_STATUSES, OPEN_STATUSES } from '../governance/view.js';
+import { CONCLUDED_STATUSES, OPEN_STATUSES, voteBucket } from '../governance/view.js';
+import { classificationEndEpoch } from '../governance/voteTrendAssembly.js';
 
 /** One stay of a DRep in a group. Times are unix seconds, null when unknown or, for `to`, not ended. */
 export interface Membership {
@@ -17,6 +18,7 @@ export interface VotedAction {
   status: string;
   ratifiedEpoch: number | null;
   decidedEpoch: number | null;
+  expiryEpoch: number | null;
 }
 
 export interface MemberVote {
@@ -41,9 +43,9 @@ export interface VoteCounts {
 export const isOpenAction = (a: Pick<VotedAction, 'status'>): boolean => (OPEN_STATUSES as readonly string[]).includes(a.status);
 
 /** The epoch at whose start voting on a concluded action ended. Null for an open or a dropped action. */
-export function votingEndEpoch(a: VotedAction): number | null {
+export function concludedEndEpoch(a: VotedAction): number | null {
   if (!(CONCLUDED_STATUSES as readonly string[]).includes(a.status)) return null;
-  return a.ratifiedEpoch ?? a.decidedEpoch;
+  return classificationEndEpoch(a);
 }
 
 /**
@@ -55,7 +57,7 @@ export function countingMembers(memberships: Membership[], action: VotedAction, 
   if (isOpenAction(action)) {
     counts = (m) => m.open;
   } else {
-    const epoch = votingEndEpoch(action);
+    const epoch = concludedEndEpoch(action);
     if (epoch === null) return [];
     const end = epochStartUnix(epoch, cfg);
     counts = (m) => m.from !== null && m.from < end && (m.to === null ? m.open : m.to >= end);
@@ -77,9 +79,7 @@ export function countVotes(rows: MemberVote[]): VoteCounts {
     else if (r.late) c.late++;
     else {
       c.voted++;
-      if (r.vote === 'Yes') c.yes++;
-      else if (r.vote === 'No') c.no++;
-      else c.abstain++;
+      c[voteBucket(r.vote)]++;
     }
   }
   return c;

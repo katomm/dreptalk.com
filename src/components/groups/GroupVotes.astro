@@ -44,7 +44,7 @@ const pageHref = (n: number): string => `/groups/${groupId}/${sectionPageQuery(s
         {rows.map((r) => (
           <tr>
             <td class="gv__action">
-              {r.slug ? <a class="gv__title" href={`/t/${r.slug}/`}>{r.title ?? r.id}</a> : <span class="gv__title">{r.title ?? r.id}</span>}
+              {r.slug ? <a class="gv__title" href={`/t/${r.slug}/`}>{r.title}</a> : <span class="gv__title">{r.title}</span>}
               <span class="gv__meta">
                 {r.open ? <span class="gv__live">Live</span> : <span>Epoch {r.epoch}</span>}
                 {r.same && <span>Same vote</span>}
@@ -115,8 +115,8 @@ const pageHref = (n: number): string => `/groups/${groupId}/${sectionPageQuery(s
     .gv__table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .gv__table tr { padding: 0.75rem 0; border-bottom: 1px solid var(--border); }
     .gv__table td { padding: 0; border: 0; }
-    .gv__vote { display: flex !important; align-items: center; gap: 0.5rem; margin-top: 0.4rem; font-size: 0.875rem; }
-    .gv__vote--absent { display: none !important; }
+    .gv__table .gv__vote { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.4rem; font-size: 0.875rem; }
+    .gv__table .gv__vote--absent { display: none; }
     .gv__who { display: inline; min-width: 0; overflow-wrap: anywhere; }
   }
 </style>

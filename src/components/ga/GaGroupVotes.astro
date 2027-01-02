@@ -12,34 +12,28 @@ interface Props {
 
 const { groups } = Astro.props;
 const SHOWN = 5;
-const parts = [groups.slice(0, SHOWN), groups.slice(SHOWN)];
-const line = (g: ActionGroup) => ({
-  // The members without a vote are in "N of M voted" already.
-  words: countWords({ ...g.counts, notVoted: 0 }),
-  turnout: `${g.counts.voted + g.counts.late} of ${g.counts.members} members voted`,
-});
 ---
 
 {groups.length > 0 && (
   <section class="ga-groups" aria-label="DRep groups">
     <h3 class="ga-groups__h">Groups</h3>
-    {parts.map((list, i) => {
-      if (list.length === 0) return null;
-      const ul = (
+    {[groups.slice(0, SHOWN), groups.slice(SHOWN)].map((shown, rest) => {
+      const list = (
         <ul class="ga-groups__list">
-          {list.map((g) => (
+          {shown.map((g) => (
             <li>
               <a class="ga-groups__name" href={`/groups/${g.groupId}/#votes`}>
                 <Avatar seed={groupIdentSeedOf(g.groupId)} imageHash={hostedAvatarHash(g.image)} size={20} />
                 <span>{g.name ?? shortGroupId(g.groupId)}</span>
               </a>
-              <span class="ga-groups__words">{line(g).words}</span>
-              <span class="ga-groups__turnout">{line(g).turnout}</span>
+              {/* The members without a vote are in the turnout already. */}
+              <span class="ga-groups__words">{countWords({ ...g.counts, notVoted: 0 })}</span>
+              <span class="ga-groups__turnout">{g.counts.members - g.counts.notVoted} of {g.counts.members} members voted</span>
             </li>
           ))}
         </ul>
       );
-      return i === 0 ? ul : <details><summary>Show all groups</summary>{ul}</details>;
+      return rest ? shown.length > 0 && <details><summary>Show all groups</summary>{list}</details> : list;
     })}
   </section>
 )}

@@ -29,6 +29,16 @@ const VERDICT_TIME = 'COALESCE(t.block_time, (SELECT l.block_time FROM drep_grou
 // The block time of a label tx, null before its backfill.
 const txTime = (col: string): string => `(SELECT t.block_time FROM drep_group_txs t WHERE t.tx_hash = ${col})`;
 
+// The first applied unreg of a member after the join as u, over an instance alias and its tracked row t.
+const firstAppliedUnreg = (inst: string): string => `LEFT JOIN drep_group_ledger u ON u.rowid = (
+      SELECT l.rowid FROM drep_group_ledger l
+      WHERE l.cred = ${inst}.cred AND l.kind = 'unreg'
+        AND (l.block_height, l.tx_index, l.cert_index) > (${inst}.joined_h, ${inst}.joined_ti, CASE WHEN ${inst}.joined_ph = 0 THEN ${inst}.joined_ix ELSE ${MAX} END)
+        AND (l.block_height, l.tx_index, l.cert_index) <= (t.applied_h, t.applied_ti, CASE WHEN t.applied_ph = 0 THEN t.applied_ix ELSE ${MAX} END)
+      ORDER BY l.block_height, l.tx_index, l.cert_index LIMIT 1)`;
+// A stay that counts, over instances i: joined an open group or approved, as countedAs in commit.ts.
+const CONFIRMED = `(i.mode = 'open' OR i.approved_h IS NOT NULL)`;
+
 const LIVE_LEASE = `id = 1 AND token = ? AND expires_at > ${DB_NOW_MS}`;
 
 /** A VALUES list of `rows` tuples of `width` placeholders. */
@@ -107,29 +117,22 @@ export const KEYED = Object.freeze({
     JOIN drep_group_instances i ON i.drep_id = k.id AND i.counted_as = 'open'
     JOIN drep_groups g ON g.group_tx = i.group_tx AND g.group_ix = i.group_ix AND g.status = 'active'
     ${PROFILE_JOIN}`,
-  // Every confirmed stay of a DRep in each group: where it began, and every event that may have ended it
-  // (explicit close, dissolution, first applied retirement after the join). Read from the stored events like
-  // the member list, never from the counted_as and eff caches, which a job fills later. Unordered.
+  // Every confirmed stay of a DRep in each group with what effectiveClose needs, as in instancePass, and the
+  // block times of the join or approval and of each possible end. Unordered.
   memberships: (n: number) => `WITH k(gtx, gix) AS (VALUES ${values(2, n)})
-    SELECT i.group_tx, i.group_ix, i.drep_id, i.joined_h, i.joined_ti, i.joined_ph, i.joined_ix,
-      ${txTime('COALESCE(i.approved_tx, i.joined_tx)')} AS from_time,
-      i.closed_h, ${txTime('i.closed_tx')} AS closed_time,
-      g.dissolved_h, ${txTime('g.dissolved_tx')} AS dissolved_time,
-      u.block_height AS retired_h, u.block_time AS retired_time
+    SELECT i.*, ${txTime('COALESCE(i.approved_tx, i.joined_tx)')} AS from_time, ${txTime('i.closed_tx')} AS closed_time,
+      g.dissolved_h AS dis_h, g.dissolved_ti AS dis_ti, g.dissolved_ph AS dis_ph, g.dissolved_ix AS dis_ix, g.dissolved_tx AS dis_tx,
+      ${txTime('g.dissolved_tx')} AS dissolved_time,
+      u.block_height AS u_h, u.tx_index AS u_ti, u.cert_index AS u_ix, u.tx_hash AS u_tx, u.block_time AS retired_time
     FROM k
-    JOIN drep_group_instances i ON i.group_tx = k.gtx AND i.group_ix = k.gix AND (i.mode = 'open' OR i.approved_h IS NOT NULL)
+    JOIN drep_group_instances i ON i.group_tx = k.gtx AND i.group_ix = k.gix AND ${CONFIRMED}
     JOIN drep_groups g ON g.group_tx = i.group_tx AND g.group_ix = i.group_ix
     LEFT JOIN drep_group_tracked t ON t.cred = i.cred
-    LEFT JOIN drep_group_ledger u ON u.rowid = (
-      SELECT l.rowid FROM drep_group_ledger l
-      WHERE l.cred = i.cred AND l.kind = 'unreg'
-        AND (l.block_height, l.tx_index, l.cert_index) > (i.joined_h, i.joined_ti, CASE WHEN i.joined_ph = 0 THEN i.joined_ix ELSE ${MAX} END)
-        AND (l.block_height, l.tx_index, l.cert_index) <= (t.applied_h, t.applied_ti, CASE WHEN t.applied_ph = 0 THEN t.applied_ix ELSE ${MAX} END)
-      ORDER BY l.block_height, l.tx_index, l.cert_index LIMIT 1)`,
+    ${firstAppliedUnreg('i')}`,
   // The listed groups each DRep has a confirmed stay in, past ones included. A group comes back once per DRep.
   listedGroupsOf: (n: number) => `WITH k(id) AS (VALUES ${values(1, n)})
     SELECT g.group_tx, g.group_ix, CAST(g.member_power AS TEXT) AS member_power, p.name, p.image FROM k
-    JOIN drep_group_instances i ON i.drep_id = k.id AND (i.mode = 'open' OR i.approved_h IS NOT NULL)
+    JOIN drep_group_instances i ON i.drep_id = k.id AND ${CONFIRMED}
     JOIN drep_groups g ON g.group_tx = i.group_tx AND g.group_ix = i.group_ix AND ${LISTED}
     ${PROFILE_JOIN}`,
   profileDocs: (n: number) => `WITH k(hash) AS (VALUES ${values(1, n)})
@@ -774,7 +777,6 @@ export const PHASE_PARTS: Readonly<Record<RecoveryMode, Readonly<Record<string, 
   },
 });
 
-
 /** Phase order of each recovery kind. */
 export const PHASE_ORDER: Readonly<Record<RecoveryMode, readonly string[]>> = Object.freeze({
   truncate: ['jobs', 'raw', 'state', 'undo', 'versions', 'credentials', 'flags', 'cursors'],
@@ -863,12 +865,7 @@ const instancePass = (where: string, extra = { cols: '', joins: '' }): string =>
     FROM p
     LEFT JOIN drep_groups g ON g.group_tx = p.group_tx AND g.group_ix = p.group_ix
     LEFT JOIN drep_group_tracked t ON t.cred = p.cred${extra.joins}
-    LEFT JOIN drep_group_ledger u ON u.rowid = (
-      SELECT l.rowid FROM drep_group_ledger l
-      WHERE l.cred = p.cred AND l.kind = 'unreg'
-        AND (l.block_height, l.tx_index, l.cert_index) > (p.joined_h, p.joined_ti, CASE WHEN p.joined_ph = 0 THEN p.joined_ix ELSE ${MAX} END)
-        AND (l.block_height, l.tx_index, l.cert_index) <= (t.applied_h, t.applied_ti, CASE WHEN t.applied_ph = 0 THEN t.applied_ix ELSE ${MAX} END)
-      ORDER BY l.block_height, l.tx_index, l.cert_index LIMIT 1)`;
+    ${firstAppliedUnreg('p')}`;
 // A member page: the instance pass with the DRep's name, slug, voting power, credential and avatar, whether the member is
 // retiring, and whether a stored ledger row of the member lies above its applied position.
 const MEMBER_EXTRA = {
@@ -1128,7 +1125,6 @@ const READY_TRACKED = `SELECT cred, applied_h, applied_ti, applied_ph, applied_i
   FROM drep_group_tracked
   WHERE complete = 1 AND known = ? AND next_h IS NOT NULL AND (next_h, next_ti, next_ph, next_ix) <= (?, ?, ?, ?)
   ORDER BY next_h, next_ti, next_ph, next_ix LIMIT ?`;
-
 
 // One page of the due queue, stale rows included so that the LIMIT bounds what is read. A profile due row is
 // stale when its group is gone, has no member or has no anchor, a website due row when the group is gone or
@@ -1488,7 +1484,7 @@ export const Q = Object.freeze({
   },
   // Binds the group. The group with its stored profile and the block time of its founding tx.
   groupRow: {
-    sql: `SELECT ${GROUP_READ}, ${PROFILE_READ}, (SELECT t.block_time FROM drep_group_txs t WHERE t.tx_hash = g.group_tx) AS created_time FROM drep_groups g ${PROFILE_JOIN} WHERE g.group_tx = ? AND g.group_ix = ?`,
+    sql: `SELECT ${GROUP_READ}, ${PROFILE_READ}, ${txTime('g.group_tx')} AS created_time FROM drep_groups g ${PROFILE_JOIN} WHERE g.group_tx = ? AND g.group_ix = ?`,
   },
   // Binds the group, counted_as, the cursor and the limit. One member list by join position.
   memberPage: { sql: instancePass('group_tx = ? AND group_ix = ? AND counted_as = ?', MEMBER_EXTRA) },

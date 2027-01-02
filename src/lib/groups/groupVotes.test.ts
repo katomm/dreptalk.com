@@ -1,21 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { epochStartUnix, resolveNetwork } from '../config/network.js';
-import { countingMembers, countVotes, countWords, type Membership, memberVotes, sameVote, type VotedAction, votingEndEpoch } from './groupVotes.js';
+import { countingMembers, countVotes, countWords, type Membership, memberVotes, sameVote, type VotedAction, concludedEndEpoch } from './groupVotes.js';
 
 const cfg = resolveNetwork('mainnet');
 const end = epochStartUnix(677, cfg);
-const action = (o: Partial<VotedAction> = {}): VotedAction => ({ id: 'a#0', status: 'expired', ratifiedEpoch: null, decidedEpoch: 677, ...o });
+const action = (o: Partial<VotedAction> = {}): VotedAction => ({ id: 'a#0', status: 'expired', ratifiedEpoch: null, decidedEpoch: 677, expiryEpoch: null, ...o });
 const stay = (drepId: string, from: number | null, to: number | null = null, open = to === null): Membership => ({ drepId, from, to, open });
 const ids = (ms: Membership[], a = action()): string[] => countingMembers(ms, a, cfg);
 
-describe('votingEndEpoch', () => {
+describe('concludedEndEpoch', () => {
   it('takes the ratified epoch before the decided one, which may be the enactment', () => {
-    expect(votingEndEpoch(action({ status: 'enacted', ratifiedEpoch: 676 }))).toBe(676);
-    expect(votingEndEpoch(action())).toBe(677);
+    expect(concludedEndEpoch(action({ status: 'enacted', ratifiedEpoch: 676 }))).toBe(676);
+    expect(concludedEndEpoch(action())).toBe(677);
+    expect(concludedEndEpoch(action({ expiryEpoch: 676 }))).toBe(676);
   });
   it('has none for an open or a dropped action', () => {
-    expect(votingEndEpoch(action({ status: 'active', decidedEpoch: null }))).toBeNull();
-    expect(votingEndEpoch(action({ status: 'dropped' }))).toBeNull();
+    expect(concludedEndEpoch(action({ status: 'active', decidedEpoch: null }))).toBeNull();
+    expect(concludedEndEpoch(action({ status: 'dropped' }))).toBeNull();
   });
 });
 

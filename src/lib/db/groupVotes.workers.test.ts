@@ -161,13 +161,13 @@ describe('groupVotesPage', () => {
     await db.prepare('ALTER TABLE drep_group_instances RENAME TO drep_group_instances_off').run();
     await vote('live', 1, 'Yes', 1);
     expect((await page(5001)).rows).toEqual([]);
-    expect(await actionGroups(db, { id: 'live', status: 'active', ratifiedEpoch: null, decidedEpoch: null }, await getVotesByGaId(db, 'live'), NET)).toEqual([]);
+    expect(await actionGroups(db, { id: 'live', status: 'active', ratifiedEpoch: null, decidedEpoch: null, expiryEpoch: null }, await getVotesByGaId(db, 'live'), NET)).toEqual([]);
     await db.prepare('ALTER TABLE drep_group_instances_off RENAME TO drep_group_instances').run();
   });
 });
 
 describe('actionGroups', () => {
-  const live = { id: 'live', status: 'active', ratifiedEpoch: null, decidedEpoch: null };
+  const live = { id: 'live', status: 'active', ratifiedEpoch: null, decidedEpoch: null, expiryEpoch: null };
   const read = async (a = live) => actionGroups(db, a, await getVotesByGaId(db, a.id), NET);
 
   it('lists groups with two members and a vote, most voting members first', async () => {
@@ -193,7 +193,7 @@ describe('actionGroups', () => {
   });
 
   it('marks late votes from all voters and gives no groups for a dropped action', async () => {
-    const a = { id: 'rat', status: 'ratified', ratifiedEpoch: 605, decidedEpoch: 605 };
+    const a = { id: 'rat', status: 'ratified', ratifiedEpoch: 605, decidedEpoch: 605, expiryEpoch: 606 };
     await action('rat', 'ratified', { ratified: 605, decided: 605 });
     await tx(5101, at(600));
     await group(5001);
