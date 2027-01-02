@@ -70,6 +70,8 @@ import { basisEpoch } from '@/lib/governance/basisEpoch.js';
 import { loadBasisData } from '@/lib/governance/paramBasisData.js';
 import { lateVoterIds } from '@/lib/governance/lateVotes.js';
 import { getVotesByGaId, getActionVoters, countActionVoters, getViewerVote, getActionSpoVoters, countActionSpoVoters, getActionVoterRank, getVoteTrendRows, listDrepVotePowers, listPassCandidates, type ActionVoterRow, type TrendVoteRow } from '@/lib/db/drepVotes.js';
+import { actionGroups } from '@/lib/db/groupVotes.js';
+import { drepGroupsAvailable } from '@/lib/groups/gate.js';
 import { getCommitteeVotes, getCommitteeTimeline } from '@/lib/db/committee.js';
 import { buildVoteConcentration, requiredYesPower, type VoteConcentrationView } from '@/lib/analytics/voteConcentration.js';
 import { buildActionVoteChanges, describeActionVoteChanges } from '@/lib/analytics/voteChangeView.js';
@@ -744,6 +746,11 @@ const notCountedVoters = govAction
   ? lateVoterIds([...positionVoters, ...spoVoters], govAction, network)
   : new Set<string>();
 
+// Groups of the DReps who voted, over all votes and not only the voters of this page.
+const groupVotes = db && govAction && tab === 'positions' && positionsRole === 'drep' && positionsPage === 1 && drepGroupsAvailable(network)
+  ? await actionGroups(db, govAction, govVotes, network)
+  : [];
+
 const rationaleCount = round2.rationaleCount;
 
 // Total active DRep voting power: the denominator for the Voting Information card's
@@ -1164,6 +1171,7 @@ if (isDraftTopic && db && topic) {
                 spoChanges={spoChanges}
                 drepChangeLine={drepChangeLine}
                 voteReplies={round2.voteReplies}
+                groupVotes={groupVotes}
                 passList={
                   positionsRole === 'drep' && positionsPage === 1
                     ? drepPassList(govAction, params, {

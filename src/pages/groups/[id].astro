@@ -11,6 +11,7 @@ import DrepStatCard from '@/components/DrepStatCard.astro';
 import JsonLd from '@/components/JsonLd.astro';
 import ShareButton from '@/components/ShareButton.astro';
 import GroupActions from '@/components/groups/GroupActions.js';
+import GroupVotes from '@/components/groups/GroupVotes.astro';
 import PolicyKeyList from '@/components/groups/PolicyKeyList.astro';
 import NotFoundPage from '../404.astro';
 import { currentNetwork } from '@/lib/api/response';
@@ -31,8 +32,9 @@ import {
   statusNote,
   treasuryScripts,
 } from '@/lib/db/drepGroups.js';
+import { groupVotesPage } from '@/lib/db/groupVotes.js';
 import { isHttpUrl } from '@/lib/governance/metadata.js';
-import { cacheControlForSynced, clipExcerpt, formatAda, formatAdaCompact, SITE_ORIGIN, truncateIdMiddle } from '@/lib/forum/view.js';
+import { cacheControlForSynced, clipExcerpt, formatAda, formatAdaCompact, parsePage, SITE_ORIGIN, truncateIdMiddle } from '@/lib/forum/view.js';
 import { formatEpochDate, formatSubmittedDateTime } from '@/lib/governance/view.js';
 import { buildBreadcrumbLd } from '@/lib/jsonld/breadcrumb.js';
 import { AVATAR_SIZE } from '@/lib/forum/avatarSizes.js';
@@ -93,7 +95,7 @@ const addresses = profile?.paymentAddresses ?? [];
 const treasuryHashes = [...new Set(addresses.flatMap((a) => (a.paymentScript ? [a.paymentScript] : [])))];
 const policyHashes = group ? [group.controlHash, ...(group.admissionHash ? [group.admissionHash] : [])] : [];
 
-const [note, verification, sections, history, notApplied, displays, treasury] =
+const [note, verification, sections, history, notApplied, displays, treasury, votes] =
   group && db
     ? await Promise.all([
         statusNote(db),
@@ -112,8 +114,9 @@ const [note, verification, sections, history, notApplied, displays, treasury] =
         listVerdicts(db, group.ref, false, RETENTION_KEEP_NOT_APPLIED),
         scriptDisplays(db, policyHashes),
         treasuryScripts(db, treasuryHashes),
+        groupVotesPage(db, group.ref, net.network, parsePage(Astro.url.searchParams.get('votes'))),
       ])
-    : [null, null, [], { events: [], versions: [], signers: new Map<string, string[]>() }, [], new Map<string, string>(), { displays: new Map<string, string>(), scripts: new Map() }];
+    : [null, null, [], { events: [], versions: [], signers: new Map<string, string[]>() }, [], new Map<string, string>(), { displays: new Map<string, string>(), scripts: new Map() }, null];
 
 const control = group ? scriptFromJson(displays.get(group.controlHash)) : null;
 const admission = group?.admissionHash ? scriptFromJson(displays.get(group.admissionHash)) : null;
@@ -435,6 +438,8 @@ const metaDescription = clipExcerpt(metaFull, 300);
         pageStatus={group.closing ? 'dissolved' : group.status}
       />
     </div>
+
+    {votes && <GroupVotes groupId={group.groupId} votes={votes} search={Astro.url.searchParams} />}
 
     <section class="ocd gr-ocd">
       <h2 class="ocd__h">{dissolved ? 'Last policies before dissolution' : 'Policies'}</h2>

@@ -1,0 +1,121 @@
+---
+// The votes of a group's members, one row per action: a column per member while the page names a few,
+// else the head counts that open to the names. On phones a member column becomes a line under the title.
+import Pager from '@/components/Pager.astro';
+import VoteBadge from '@/components/VoteBadge.astro';
+import type { GroupVoteRow, GroupVotesPage } from '@/lib/db/groupVotes.js';
+import { drepPath } from '@/lib/dreps/profile.js';
+import { truncateId } from '@/lib/forum/view.js';
+import { countWords } from '@/lib/groups/groupVotes.js';
+import { sectionPageQuery } from '@/lib/groups/pageQuery.js';
+
+interface Props {
+  groupId: string;
+  votes: GroupVotesPage;
+  search: URLSearchParams;
+}
+
+const { groupId, votes, search } = Astro.props;
+const { rows, dreps, page, totalPages } = votes;
+
+/** Members that still fit as columns. */
+const MAX_COLUMNS = 4;
+const ids = [...new Set(rows.flatMap((r) => r.votes.map((v) => v.drepId)))];
+const columns = ids.length <= MAX_COLUMNS ? ids : null;
+const nameOf = (id: string): string => dreps.get(id)?.name ?? truncateId(id);
+const hrefOf = (id: string): string => drepPath({ drepId: id, slug: dreps.get(id)?.slug });
+const voteOf = (r: GroupVoteRow, id: string) => r.votes.find((v) => v.drepId === id);
+const pageHref = (n: number): string => `/groups/${groupId}/${sectionPageQuery(search, 'votes', String(n))}#votes`;
+---
+
+{rows.length > 0 && (
+  <section class="gv" id="votes">
+    <h2 class="gv__h">Votes</h2>
+    <p class="gv__note">How the members voted, each with their own DRep. Decided actions show who was a member when voting ended.</p>
+    <table class="gv__table">
+      <thead>
+        <tr>
+          <th scope="col">Governance action</th>
+          {columns ? columns.map((id) => <th scope="col" class="gv__col"><a href={hrefOf(id)}>{nameOf(id)}</a></th>) : <th scope="col">Members</th>}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr>
+            <td class="gv__action">
+              {r.slug ? <a class="gv__title" href={`/t/${r.slug}/`}>{r.title ?? r.id}</a> : <span class="gv__title">{r.title ?? r.id}</span>}
+              <span class="gv__meta">
+                {r.open ? <span class="gv__live">Live</span> : <span>Epoch {r.epoch}</span>}
+                {r.same && <span>Same vote</span>}
+              </span>
+            </td>
+            {columns ? columns.map((id) => {
+              const v = voteOf(r, id);
+              return (
+                <td class:list={['gv__vote', { 'gv__vote--absent': !v }]}>
+                  <span class="gv__who">{nameOf(id)}</span>
+                  {!v
+                    ? <span class="gv__none">Not a member then</span>
+                    : v.vote
+                      ? <><VoteBadge vote={v.vote} compact />{v.late && <span class="gv__none" title="Cast after ratification; not counted in the tally">Not counted</span>}</>
+                      : <span class="gv__none">Not voted</span>}
+                </td>
+              );
+            }) : (
+              <td class="gv__vote">
+                <details>
+                  <summary>{countWords(r.counts)}</summary>
+                  <ul class="gv__names">
+                    {r.votes.map((v) => (
+                      <li>
+                        <a href={hrefOf(v.drepId)}>{nameOf(v.drepId)}</a>
+                        {v.vote ? <VoteBadge vote={v.vote} compact /> : <span class="gv__none">Not voted</span>}
+                        {v.late && <span class="gv__none">Not counted</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              </td>
+            )}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    <Pager
+      prevHref={page > 1 ? pageHref(page - 1) : null}
+      nextHref={page < totalPages ? pageHref(page + 1) : null}
+      page={page}
+      totalPages={totalPages}
+      label="Votes pagination"
+    />
+  </section>
+)}
+
+<style>
+  .gv { margin: 0 0 2rem; scroll-margin-top: 5rem; }
+  .gv__h { font-size: 1.125rem; margin: 0 0 0.25rem; }
+  .gv__note { color: var(--muted); font-size: 0.875rem; margin: 0 0 0.75rem; }
+  .gv__table { width: 100%; border-collapse: collapse; }
+  .gv__table th { text-align: left; font-size: 0.75rem; font-weight: 600; color: var(--muted); padding: 0.4rem 0.75rem 0.4rem 0; border-bottom: 1px solid var(--border); vertical-align: bottom; }
+  .gv__table td { padding: 0.65rem 0.75rem 0.65rem 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .gv__col { width: 8.5rem; overflow-wrap: anywhere; }
+  .gv__title { font-weight: 600; overflow-wrap: anywhere; }
+  .gv__meta { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; margin-top: 0.15rem; font-size: 0.8125rem; color: var(--muted); }
+  .gv__live { color: var(--accent); font-weight: 600; }
+  .gv__none { font-size: 0.8125rem; color: var(--muted); }
+  .gv__vote > .gv__none:not(:first-child) { display: block; }
+  .gv__who { display: none; }
+  .gv__vote summary { cursor: pointer; font-size: 0.875rem; }
+  .gv__names { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.35rem; font-size: 0.875rem; }
+  .gv__names li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
+
+  @media (max-width: 640px) {
+    .gv__table, .gv__table tbody, .gv__table tr, .gv__table td { display: block; }
+    .gv__table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .gv__table tr { padding: 0.75rem 0; border-bottom: 1px solid var(--border); }
+    .gv__table td { padding: 0; border: 0; }
+    .gv__vote { display: flex !important; align-items: center; gap: 0.5rem; margin-top: 0.4rem; font-size: 0.875rem; }
+    .gv__vote--absent { display: none !important; }
+    .gv__who { display: inline; min-width: 0; overflow-wrap: anywhere; }
+  }
+</style>
