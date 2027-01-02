@@ -26,6 +26,9 @@ export interface RegisteredQuery {
 // The block time of a verdict's tx: the stored label tx, else the ledger row of a certificate tx.
 const VERDICT_TIME = 'COALESCE(t.block_time, (SELECT l.block_time FROM drep_group_ledger l WHERE l.tx_hash = v.tx_hash LIMIT 1))';
 
+// The block time of a label tx, null before its backfill.
+const txTime = (col: string): string => `(SELECT t.block_time FROM drep_group_txs t WHERE t.tx_hash = ${col})`;
+
 const LIVE_LEASE = `id = 1 AND token = ? AND expires_at > ${DB_NOW_MS}`;
 
 /** A VALUES list of `rows` tuples of `width` placeholders. */
@@ -34,6 +37,13 @@ export const values = (width: number, rows: number): string =>
 
 /** Member avatars a row of the group list shows. */
 const LISTED_FACES = 3;
+
+// The listing, for the page readers and the website checks. A listed group counts at least LISTED_MIN_MEMBERS
+// DReps, each DRep counting only toward its oldest open membership (counted_members, migration 0128). The partial index drep_groups_listed covers
+// counted_members >= 1 and orders by member power and then the group key. SQLite uses a partial index only when
+// the query names its predicate term as written, so that term stays literal and a higher threshold is a second
+// filter. member_power can exceed 2^53, so it is read as TEXT and bound as CAST(? AS INTEGER).
+const LISTED = `g.counted_members >= 1${LISTED_MIN_MEMBERS > 1 ? ` AND g.counted_members >= ${LISTED_MIN_MEMBERS}` : ''}`;
 
 // Statements over a VALUES list of keys, built per chunk length. The registry holds the one row text.
 const PROFILE_JOIN = 'LEFT JOIN drep_group_profiles p ON p.group_tx = g.group_tx AND p.group_ix = g.group_ix';
@@ -97,6 +107,31 @@ export const KEYED = Object.freeze({
     JOIN drep_group_instances i ON i.drep_id = k.id AND i.counted_as = 'open'
     JOIN drep_groups g ON g.group_tx = i.group_tx AND g.group_ix = i.group_ix AND g.status = 'active'
     ${PROFILE_JOIN}`,
+  // Every confirmed stay of a DRep in each group: where it began, and every event that may have ended it
+  // (explicit close, dissolution, first applied retirement after the join). Read from the stored events like
+  // the member list, never from the counted_as and eff caches, which a job fills later. Unordered.
+  memberships: (n: number) => `WITH k(gtx, gix) AS (VALUES ${values(2, n)})
+    SELECT i.group_tx, i.group_ix, i.drep_id, i.joined_h, i.joined_ti, i.joined_ph, i.joined_ix,
+      ${txTime('COALESCE(i.approved_tx, i.joined_tx)')} AS from_time,
+      i.closed_h, ${txTime('i.closed_tx')} AS closed_time,
+      g.dissolved_h, ${txTime('g.dissolved_tx')} AS dissolved_time,
+      u.block_height AS retired_h, u.block_time AS retired_time
+    FROM k
+    JOIN drep_group_instances i ON i.group_tx = k.gtx AND i.group_ix = k.gix AND (i.mode = 'open' OR i.approved_h IS NOT NULL)
+    JOIN drep_groups g ON g.group_tx = i.group_tx AND g.group_ix = i.group_ix
+    LEFT JOIN drep_group_tracked t ON t.cred = i.cred
+    LEFT JOIN drep_group_ledger u ON u.rowid = (
+      SELECT l.rowid FROM drep_group_ledger l
+      WHERE l.cred = i.cred AND l.kind = 'unreg'
+        AND (l.block_height, l.tx_index, l.cert_index) > (i.joined_h, i.joined_ti, CASE WHEN i.joined_ph = 0 THEN i.joined_ix ELSE ${MAX} END)
+        AND (l.block_height, l.tx_index, l.cert_index) <= (t.applied_h, t.applied_ti, CASE WHEN t.applied_ph = 0 THEN t.applied_ix ELSE ${MAX} END)
+      ORDER BY l.block_height, l.tx_index, l.cert_index LIMIT 1)`,
+  // The listed groups each DRep has a confirmed stay in, past ones included. A group comes back once per DRep.
+  listedGroupsOf: (n: number) => `WITH k(id) AS (VALUES ${values(1, n)})
+    SELECT g.group_tx, g.group_ix, CAST(g.member_power AS TEXT) AS member_power, p.name, p.image FROM k
+    JOIN drep_group_instances i ON i.drep_id = k.id AND (i.mode = 'open' OR i.approved_h IS NOT NULL)
+    JOIN drep_groups g ON g.group_tx = i.group_tx AND g.group_ix = i.group_ix AND ${LISTED}
+    ${PROFILE_JOIN}`,
   profileDocs: (n: number) => `WITH k(hash) AS (VALUES ${values(1, n)})
     SELECT d.hash, d.body FROM k JOIN drep_group_profile_docs d ON d.hash = k.hash`,
   // The first LISTED_FACES active members of each group by join position, with their name and avatar. The
@@ -126,6 +161,8 @@ export const KEYED_WIDTH: Readonly<Record<keyof typeof KEYED, number>> = Object.
   treasuryScripts: 1,
   drepNames: 1,
   drepGroupsOf: 1,
+  memberships: 2,
+  listedGroupsOf: 1,
   profileDocs: 1,
   listedFaces: 2,
 });
@@ -1092,12 +1129,6 @@ const READY_TRACKED = `SELECT cred, applied_h, applied_ti, applied_ph, applied_i
   WHERE complete = 1 AND known = ? AND next_h IS NOT NULL AND (next_h, next_ti, next_ph, next_ix) <= (?, ?, ?, ?)
   ORDER BY next_h, next_ti, next_ph, next_ix LIMIT ?`;
 
-// The listing, for the page readers and the website checks. A listed group counts at least LISTED_MIN_MEMBERS
-// DReps, each DRep counting only toward its oldest open membership (counted_members, migration 0128). The partial index drep_groups_listed covers
-// counted_members >= 1 and orders by member power and then the group key. SQLite uses a partial index only when
-// the query names its predicate term as written, so that term stays literal and a higher threshold is a second
-// filter. member_power can exceed 2^53, so it is read as TEXT and bound as CAST(? AS INTEGER).
-const LISTED = `g.counted_members >= 1${LISTED_MIN_MEMBERS > 1 ? ` AND g.counted_members >= ${LISTED_MIN_MEMBERS}` : ''}`;
 
 // One page of the due queue, stale rows included so that the LIMIT bounds what is read. A profile due row is
 // stale when its group is gone, has no member or has no anchor, a website due row when the group is gone or
@@ -1162,6 +1193,8 @@ export const Q = Object.freeze({
   treasuryScripts: { sql: KEYED.treasuryScripts(1) },
   drepNames: { sql: KEYED.drepNames(1) },
   drepGroupsOf: { sql: KEYED.drepGroupsOf(1) },
+  memberships: { sql: KEYED.memberships(1) },
+  listedGroupsOf: { sql: KEYED.listedGroupsOf(1) },
   listedFaces: { sql: KEYED.listedFaces(1) },
   // Binds the key hash. The active groups with the key in their control or admission policy, with the
   // roles that list it and the resigned keys of each role.

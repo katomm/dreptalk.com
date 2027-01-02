@@ -448,7 +448,7 @@ const round2 = await awaitAll({
     : Promise.resolve([] as RelatedActionRow[]),
   govVotes: govAction && db
     ? getVotesByGaId(db, govAction.id)
-    : Promise.resolve(new Map<string, { role: string; vote: string; meta_url: string | null; voted_power: number | null }>()),
+    : Promise.resolve(new Map<string, { role: string; vote: string; meta_url: string | null; voted_power: number | null; block_time: number | null }>()),
   // DRep vote panel: only for logged-in DReps on votable (active) actions.
   // Gate on govAction.status === 'active', deriveStatus already accounts for expiry boundary.
   viewerVote: isDrep && isVotable && viewerDrepId && db && govAction

@@ -70,7 +70,7 @@ export interface ProfileRow {
  * rest of the site stays up until the migration is applied. Logs one line then. Any other error is
  * rethrown.
  */
-async function pageRead<T, F>(name: string, fallback: F, read: () => Promise<T>): Promise<T | F> {
+export async function pageRead<T, F>(name: string, fallback: F, read: () => Promise<T>): Promise<T | F> {
   try {
     return await read();
   } catch (err) {
