@@ -54,7 +54,7 @@
     "postinstall": "patch-package"
   },
   "dependencies": {
-    "@astrojs/cloudflare": "^14.4.3",
+    "@astrojs/cloudflare": "^15.0.0",
     "@astrojs/markdown-remark": "^7.4.0",
     "@astrojs/react": "^7.1.11",
     "@evolution-sdk/evolution": "0.8.0",
