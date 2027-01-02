@@ -67,6 +67,8 @@ export const Q_SAMPLE_BINDS: Readonly<Record<keyof typeof Q, unknown[]>> = Objec
   treasuryScripts: [new Uint8Array(28)],
   drepNames: ['drep1x'],
   drepGroupsOf: ['drep1x'],
+  memberships: [TX, 0],
+  listedGroupsOf: ['drep1x'],
   listedFaces: [TX, 0],
   groupsForPolicyKey: [new Uint8Array(28)],
   ...(Object.fromEntries(

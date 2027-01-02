@@ -1,0 +1,50 @@
+---
+// The DRep groups whose members voted on this action, one line each, linked to the group's votes.
+import Avatar from '@/components/Avatar.astro';
+import type { ActionGroup } from '@/lib/db/groupVotes.js';
+import { countWords } from '@/lib/groups/groupVotes.js';
+import { groupIdentSeedOf } from '@/lib/groups/ids.js';
+import { hostedAvatarHash, shortGroupId } from '@/lib/groups/view.js';
+
+interface Props {
+  groups: ActionGroup[];
+}
+
+const { groups } = Astro.props;
+const SHOWN = 2;
+---
+
+{groups.length > 0 && (
+  <section class="ga-groups" aria-label="DRep groups">
+    <h3 class="ga-groups__h">Groups</h3>
+    {[groups.slice(0, SHOWN), groups.slice(SHOWN)].map((shown, rest) => {
+      const list = (
+        <ul class="ga-groups__list">
+          {shown.map((g) => (
+            <li>
+              <a class="ga-groups__name" href={`/groups/${g.groupId}/#votes`}>
+                <Avatar seed={groupIdentSeedOf(g.groupId)} imageHash={hostedAvatarHash(g.image)} size={20} />
+                <span>{g.name ?? shortGroupId(g.groupId)}</span>
+              </a>
+              {/* The members without a vote are in the turnout already. */}
+              <span class="ga-groups__words">{countWords({ ...g.counts, notVoted: 0 })}</span>
+              <span class="ga-groups__turnout">{g.counts.members - g.counts.notVoted} of {g.counts.members} members voted</span>
+            </li>
+          ))}
+        </ul>
+      );
+      return rest ? shown.length > 0 && <details><summary>Show all groups</summary>{list}</details> : list;
+    })}
+  </section>
+)}
+
+<style>
+  .ga-groups { margin: 0 0 1rem; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); }
+  .ga-groups__h { margin: 0 0 0.4rem; font-size: 0.875rem; }
+  .ga-groups__list { list-style: none; margin: 0; padding: 0; font-size: 0.875rem; }
+  .ga-groups__list li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.75rem; padding: 0.25rem 0; }
+  .ga-groups__name { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; flex: 1 1 12rem; overflow-wrap: anywhere; }
+  .ga-groups__words { font-weight: 600; }
+  .ga-groups__turnout { color: var(--muted); }
+  .ga-groups summary { cursor: pointer; font-size: 0.875rem; padding-top: 0.25rem; }
+</style>

@@ -69,7 +69,9 @@ import { buildParamImpact, inForceRow, onchainOldValuesJson } from '@/lib/govern
 import { basisEpoch } from '@/lib/governance/basisEpoch.js';
 import { loadBasisData } from '@/lib/governance/paramBasisData.js';
 import { lateVoterIds } from '@/lib/governance/lateVotes.js';
-import { getVotesByGaId, getActionVoters, countActionVoters, getViewerVote, getActionSpoVoters, countActionSpoVoters, getActionVoterRank, getVoteTrendRows, listDrepVotePowers, listPassCandidates, type ActionVoterRow, type TrendVoteRow } from '@/lib/db/drepVotes.js';
+import { getVotesByGaId, getActionVoters, countActionVoters, getViewerVote, getActionSpoVoters, countActionSpoVoters, getActionVoterRank, getVoteTrendRows, listDrepVotePowers, listPassCandidates, type ActionVote, type ActionVoterRow, type TrendVoteRow } from '@/lib/db/drepVotes.js';
+import { actionGroups } from '@/lib/db/groupVotes.js';
+import { drepGroupsAvailable } from '@/lib/groups/gate.js';
 import { getCommitteeVotes, getCommitteeTimeline } from '@/lib/db/committee.js';
 import { buildVoteConcentration, requiredYesPower, type VoteConcentrationView } from '@/lib/analytics/voteConcentration.js';
 import { buildActionVoteChanges, describeActionVoteChanges } from '@/lib/analytics/voteChangeView.js';
@@ -391,6 +393,8 @@ function needsPassCandidates(a: GovernanceAction): boolean {
   return !(thr != null && a.drepYesPct != null && a.drepYesPct > thr);
 }
 
+const govVotesP = govAction && db ? getVotesByGaId(db, govAction.id) : Promise.resolve(new Map<string, ActionVote>());
+
 const round2 = await awaitAll({
   identities: db ? loadAuthorIdentities(db, [topic?.author_id, ...pagePosts.map((p) => p.author_id)]) : Promise.resolve(null),
   // Co-proposer mandate badges: one batched lookup for the topic and every post
@@ -446,9 +450,11 @@ const round2 = await awaitAll({
   related: govAction && db
     ? getRelatedActions(db, { excludeId: govAction.id, returnAddress: govAction.returnAddress, limit: 6 })
     : Promise.resolve([] as RelatedActionRow[]),
-  govVotes: govAction && db
-    ? getVotesByGaId(db, govAction.id)
-    : Promise.resolve(new Map<string, { role: string; vote: string; meta_url: string | null; voted_power: number | null }>()),
+  govVotes: govVotesP,
+  // Groups of the DReps who voted, over all votes and not only the voters of this page.
+  groupVotes: db && govAction && tab === 'positions' && positionsRole === 'drep' && drepGroupsAvailable(network)
+    ? Promise.all([govVotesP, positionsPageP]).then(([votes, page]) => (page === 1 ? actionGroups(db, govAction, votes, network) : []))
+    : Promise.resolve([]),
   // DRep vote panel: only for logged-in DReps on votable (active) actions.
   // Gate on govAction.status === 'active', deriveStatus already accounts for expiry boundary.
   viewerVote: isDrep && isVotable && viewerDrepId && db && govAction
@@ -1164,6 +1170,7 @@ if (isDraftTopic && db && topic) {
                 spoChanges={spoChanges}
                 drepChangeLine={drepChangeLine}
                 voteReplies={round2.voteReplies}
+                groupVotes={round2.groupVotes}
                 passList={
                   positionsRole === 'drep' && positionsPage === 1
                     ? drepPassList(govAction, params, {

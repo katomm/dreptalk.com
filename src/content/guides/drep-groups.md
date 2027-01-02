@@ -4,7 +4,7 @@ description: "How DRep groups work on DRepTalk: open and permissioned groups, fo
 cardLabel: "DRep groups"
 category: "For DReps"
 order: 7
-updated: 2026-12-30
+updated: 2027-01-02
 faqs:
   - q: "Does a DRep group vote?"
     a: "No. A group records which DReps belong together. Every member votes with their own DRep and their own rationale, and joining or leaving a group changes no delegation."
@@ -150,6 +150,22 @@ who is an active member. Two are shown, further groups are counted as "+1" or
 more, and pointing at an image shows the group's name. The DRep's profile and
 [My DRep](/my-drep/), the page delegators see for their own DRep, show the
 groups by name with a link to each group page.
+
+## How a group voted
+
+The group page has a **Votes** section. It lists the governance actions with
+the vote of each member, live actions first. A group casts no vote of its own,
+so you see single votes and head counts, and no position of the group.
+
+- For a live action the current members count.
+- For a decided action the members at the end of voting count. A vote cast
+  before the DRep joined counts as well, as long as they were a member then.
+- **Not counted** marks a vote cast after the action was ratified.
+- Actions dropped before their voting ended are left out.
+
+The **Votes** tab of a governance action shows the same from the other side:
+under **Groups** you see the groups with at least two members of whom at least
+one voted, for example "4 Yes, 1 No" and "5 of 7 members voted".
 
 ## Approve requests
 

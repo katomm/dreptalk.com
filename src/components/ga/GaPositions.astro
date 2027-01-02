@@ -4,7 +4,9 @@
 // SPOs by vote time. Each row shows identity, vote badge, vote time, and power.
 // Rows with a rationale become expandable via native <details> (no inline script, CSP-safe).
 // A role segment (DReps / SPOs) toggles which voter list is shown.
+import GaGroupVotes from './GaGroupVotes.astro';
 import GaPassList from './GaPassList.astro';
+import type { ActionGroup } from '@/lib/db/groupVotes.js';
 import type { PassListView } from '@/lib/governance/passPathView.js';
 import AuthorIdentity from '@/components/AuthorIdentity.astro';
 import Avatar from '@/components/Avatar.astro';
@@ -74,11 +76,13 @@ interface Props {
   drepChangeLine: string | null;
   /** Open actions short of the DRep threshold: the fewest DReps whose switch would reach it. */
   passList?: PassListView | null;
+  /** DRep groups whose members voted, for the first page of the DRep list. */
+  groupVotes?: ActionGroup[];
   /** Vote reply slots of the action and the viewer's part in them, null when not loaded. */
   voteReplies?: VoteRepliesView | null;
 }
 
-const { voters, dreps, spoVoters, pools, spoTotal, total, page, pageSize, role, sort, sortInUrl, slug, rationales, notCounted, voteHistory, now, ccRows, ccUncounted, ccProfileKeys, ccTotal, concentration, concentrationThresholdPct, drepChanges, spoChanges, drepChangeLine, passList = null, voteReplies = null, ccVoteHref = null } = Astro.props;
+const { voters, dreps, spoVoters, pools, spoTotal, total, page, pageSize, role, sort, sortInUrl, slug, rationales, notCounted, voteHistory, now, ccRows, ccUncounted, ccProfileKeys, ccTotal, concentration, concentrationThresholdPct, drepChanges, spoChanges, drepChangeLine, passList = null, groupVotes = [], voteReplies = null, ccVoteHref = null } = Astro.props;
 
 // One-decimal percent for the concentration strip, matching the hub's fmtShare.
 const fmtConcPct = (pct: number): string => `${pct.toFixed(1)}%`;
@@ -291,6 +295,8 @@ const ccLists: { counted: boolean; rows: CcListRow[] }[] = [
   )}
 
   {role === 'drep' && page === 1 && passList && <GaPassList list={passList} />}
+
+  {role === 'drep' && <GaGroupVotes groups={groupVotes} />}
 
   {role === 'drep' && total > 1 && (
     <div class="ga-positions__sort">

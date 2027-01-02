@@ -586,6 +586,15 @@ export async function countActionSpoVoters(db: D1Database, gaId: string): Promis
   return row?.n ?? 0;
 }
 
+/** One recorded vote on an action. */
+export interface ActionVote {
+  role: string;
+  vote: string;
+  meta_url: string | null;
+  voted_power: number | null;
+  block_time: number | null;
+}
+
 /**
  * Returns the votes on one action keyed by voter id, for the per-post badge.
  * The thread view matches each post author's drep_id / pool_id / cc_cred here.
@@ -593,20 +602,20 @@ export async function countActionSpoVoters(db: D1Database, gaId: string): Promis
 export async function getVotesByGaId(
   db: D1Database,
   gaId: string,
-): Promise<Map<string, { role: string; vote: string; meta_url: string | null; voted_power: number | null }>> {
+): Promise<Map<string, ActionVote>> {
   const rows = (
     await db
       .prepare(
-        `SELECT voter_id, voter_role, vote, meta_url, voted_power FROM drep_votes
+        `SELECT voter_id, voter_role, vote, meta_url, voted_power, block_time FROM drep_votes
          WHERE ga_id = ? AND ${liveVoteSql()}`,
       )
       .bind(gaId)
-      .all<{ voter_id: string; voter_role: string; vote: string; meta_url: string | null; voted_power: number | null }>()
+      .all<{ voter_id: string; voter_role: string; vote: string; meta_url: string | null; voted_power: number | null; block_time: number | null }>()
   ).results ?? [];
 
-  const map = new Map<string, { role: string; vote: string; meta_url: string | null; voted_power: number | null }>();
+  const map = new Map<string, ActionVote>();
   for (const r of rows) {
-    map.set(r.voter_id, { role: r.voter_role, vote: r.vote, meta_url: r.meta_url ?? null, voted_power: r.voted_power ?? null });
+    map.set(r.voter_id, { role: r.voter_role, vote: r.vote, meta_url: r.meta_url ?? null, voted_power: r.voted_power ?? null, block_time: r.block_time ?? null });
   }
   return map;
 }

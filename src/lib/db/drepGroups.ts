@@ -22,6 +22,8 @@ import {
   instanceFromRow,
   type Key,
   optHashFromCol,
+  optNum,
+  optStr,
   posOrNull,
   refBinds,
   refFromCols,
@@ -70,7 +72,7 @@ export interface ProfileRow {
  * rest of the site stays up until the migration is applied. Logs one line then. Any other error is
  * rethrown.
  */
-async function pageRead<T, F>(name: string, fallback: F, read: () => Promise<T>): Promise<T | F> {
+export async function pageRead<T, F>(name: string, fallback: F, read: () => Promise<T>): Promise<T | F> {
   try {
     return await read();
   } catch (err) {
@@ -245,8 +247,6 @@ interface VerdictRow {
 
 export type StatusNote = 'correcting' | 'rebuilding' | null;
 
-const optNum = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
-const optStr = (v: unknown): string | null => (v === null || v === undefined ? null : String(v));
 
 function groupFromRow(r: Row): GroupRow {
   const ref = refFromCols(r.group_tx, r.group_ix);

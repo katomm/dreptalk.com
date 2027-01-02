@@ -59,6 +59,10 @@ export function hashFromCol(v: unknown): string {
 }
 
 const optHash = (hex: string | null): Uint8Array | null => (hex === null ? null : hashBytes(hex));
+/** A nullable number or text column. */
+export const optNum = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
+export const optStr = (v: unknown): string | null => (v === null || v === undefined ? null : String(v));
+
 export const optHashFromCol = (v: unknown): string | null => (v === null ? null : hashFromCol(v));
 
 // A stored credential key is one kind byte and the hash, so key sorts before script as in credKey.
